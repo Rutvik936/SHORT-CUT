@@ -61,8 +61,11 @@ func _run() -> void:
 	_press(KEY_G)
 	await _advance()
 	_check(prop.is_carried and prop.position.z > -5.6, "Blocked release keeps prop on player's side")
+	_check(not prop.visible and interaction.prompt.text.contains("Prop held"),
+		"No room at wall temporarily suppresses mesh and reports held state")
 
 	await _aim(Vector3(0.0, 0.05, -2.6), Vector3(0.0, 1.6, -5.0))
+	_check(prop.visible and interaction.carried_prop == prop, "Same prop reappears in clear space")
 	_press(KEY_G)
 	await _advance()
 	_check(not prop.is_carried and not prop.freeze and prop.collision_mask == 1
@@ -107,8 +110,63 @@ func _run() -> void:
 	Input.action_release("move_back")
 	_check(player.position.distance_to(exit_position) > 0.3, "Movement resumes after exit")
 
+	await _check_hiding_with_prop(click)
+
 	print("B02 interaction checks: %d passed, %d failed." % [checks - failures, failures])
 	quit(0 if failures == 0 else 1)
+
+
+func _check_hiding_with_prop(click: InputEventMouseButton) -> void:
+	var prop_id: int = prop.get_instance_id()
+	interaction.pick_up(prop)
+	await _aim(Vector3(-2.7, 0.05, -0.8), spot.global_position + Vector3.UP)
+	_check(interaction.prompt.text.contains("Hide with prop"), "Carrying shows the hide action")
+	_press(KEY_E)
+	await _advance()
+	_check(player.is_hiding() and is_instance_id_valid(prop_id) and interaction.carried_prop == prop
+		and prop.is_carried and prop.freeze, "Entry preserves the same held prop")
+
+	# Face along the cover into open space, so release would otherwise be possible.
+	player.rotation.y = -PI / 2.0
+	camera.rotation.x = 0.0
+	await _advance()
+	_check(prop.visible, "Held prop can remain visible when there is room while hiding")
+	_press(KEY_G)
+	interaction.queue_input(click)
+	var echo_queued := _press(KEY_E, true)
+	await _advance()
+	_check(not echo_queued and player.is_hiding() and interaction.carried_prop == prop
+		and prop.freeze and prop.collision_layer == 0, "Hiding blocks drop, throw and held E repeat")
+
+	# Aim directly into the back of the cover from just behind it.
+	player.rotation.y = PI
+	await _advance()
+	_check(not prop.visible or prop.global_position.z < spot.global_position.z - 0.325,
+		"Held mesh does not cross hiding cover")
+
+	var blocker = prop.duplicate()
+	blocker.set_script(null)
+	blocker.collision_layer = 1
+	blocker.position = spot.exit_position + Vector3(0.0, 0.5, 0.0)
+	spot.get_parent().add_child(blocker)
+	await _advance()
+	_press(KEY_E)
+	await _advance()
+	_check(player.is_hiding() and interaction.carried_prop == prop, "Blocked exit preserves hiding and prop")
+	blocker.queue_free()
+	await _advance()
+
+	player.rotation.y = 0.0
+	_press(KEY_E)
+	await _advance()
+	_check(not player.is_hiding() and interaction.carried_prop == prop
+		and prop.get_instance_id() == prop_id, "Clear exit retains exactly the same prop")
+	player.rotation.y = PI
+	await _advance()
+	_press(KEY_G)
+	await _advance()
+	_check(not prop.is_carried and not prop.freeze and prop.collision_layer == 1,
+		"Drop works again after exiting")
 
 
 func _aim(position: Vector3, target: Vector3) -> void:

@@ -51,13 +51,16 @@ func _target() -> Object:
 
 
 func _current_prompt(can_release: bool) -> String:
+	var carrying := is_instance_valid(carried_prop)
 	if is_hiding():
-		return "E  Leave hiding spot"
-	if is_instance_valid(carried_prop):
+		return "E  Leave hiding spot  ·  Prop held" if carrying else "E  Leave hiding spot"
+	var target := _target()
+	if carrying:
+		if target is HidingSpot:
+			return "E  Hide with prop"
 		if can_release:
 			return "G  Drop   ·   Left click  Throw"
-		return "Move or aim into open space"
-	var target := _target()
+		return "Prop held  ·  Move or aim into open space"
 	if target != null and target.has_method("interaction_prompt"):
 		return target.interaction_prompt()
 	return ""
@@ -67,9 +70,9 @@ func _interact() -> void:
 	if is_hiding():
 		_leave_hiding_spot()
 		return
-	if is_instance_valid(carried_prop):
-		return
 	var target := _target()
+	if is_instance_valid(carried_prop) and not target is HidingSpot:
+		return
 	if target != null and target.has_method("interact"):
 		target.interact(self)
 
@@ -108,13 +111,13 @@ func _update_carry_pose() -> bool:
 
 
 func _release_prop(release_velocity: Vector3) -> void:
-	if is_instance_valid(carried_prop) and _update_carry_pose():
+	if not is_hiding() and is_instance_valid(carried_prop) and _update_carry_pose():
 		carried_prop.end_carry(release_velocity)
 		carried_prop = null
 
 
 func enter_hiding_spot(spot: HidingSpot) -> void:
-	if is_hiding() or is_instance_valid(carried_prop):
+	if is_hiding():
 		return
 	if _can_stand_at(spot.hide_position) and _can_stand_at(spot.exit_position):
 		hiding_spot = spot
