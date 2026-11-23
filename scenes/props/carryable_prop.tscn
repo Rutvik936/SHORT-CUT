@@ -1,0 +1,23 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/props/carryable_prop.gd" id="1"]
+
+[sub_resource type="BoxShape3D" id="BoxShape_prop"]
+size = Vector3(0.42, 0.42, 0.42)
+
+[sub_resource type="StandardMaterial3D" id="Material_prop"]
+albedo_color = Color(0.78, 0.45, 0.17, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_prop"]
+material = SubResource("Material_prop")
+size = Vector3(0.42, 0.42, 0.42)
+
+[node name="CarryableProp" type="RigidBody3D"]
+continuous_cd = true
+script = ExtResource("1")
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+shape = SubResource("BoxShape_prop")
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+mesh = SubResource("BoxMesh_prop")

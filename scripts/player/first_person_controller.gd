@@ -7,6 +7,11 @@ extends CharacterBody3D
 const PITCH_LIMIT: float = deg_to_rad(85.0)
 
 @onready var camera: Camera3D = $Camera3D
+@onready var interaction = $Interaction
+
+
+func is_hiding() -> bool:
+	return interaction.is_hiding()
 
 
 func _ready() -> void:
@@ -27,9 +32,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			-PITCH_LIMIT,
 			PITCH_LIMIT
 		)
+	elif Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and interaction.queue_input(event):
+		get_viewport().set_input_as_handled()
 
 
 func _physics_process(delta: float) -> void:
+	if is_hiding():
+		return
+
 	# get_vector limits combined input to unit length, including diagonals.
 	var movement := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var direction := transform.basis * Vector3(movement.x, 0.0, movement.y)

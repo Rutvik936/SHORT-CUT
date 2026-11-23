@@ -1,6 +1,8 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/player/first_person_player.tscn" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/props/carryable_prop.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/props/hiding_spot.tscn" id="3"]
 
 [sub_resource type="Environment" id="Environment_room"]
 background_mode = 1
@@ -20,6 +22,12 @@ size = Vector3(12, 3, 0.4)
 
 [sub_resource type="BoxShape3D" id="BoxShape_wall"]
 size = Vector3(12, 3, 0.4)
+
+[sub_resource type="BoxMesh" id="BoxMesh_obstacle"]
+size = Vector3(1.15, 2.2, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape_obstacle"]
+size = Vector3(1.15, 2.2, 0.3)
 
 [node name="MovementRoom" type="Node3D"]
 
@@ -79,3 +87,18 @@ mesh = SubResource("BoxMesh_wall")
 
 [node name="Collision" type="CollisionShape3D" parent="EastWall"]
 shape = SubResource("BoxShape_wall")
+
+[node name="Prop" parent="." instance=ExtResource("2")]
+position = Vector3(2.5, 0.3, -2.65)
+
+[node name="HidingSpot" parent="." instance=ExtResource("3")]
+position = Vector3(-2.7, 0, -2.6)
+
+[node name="OcclusionObstacle" type="StaticBody3D" parent="."]
+position = Vector3(2.5, 1.1, -1.4)
+
+[node name="Mesh" type="MeshInstance3D" parent="OcclusionObstacle"]
+mesh = SubResource("BoxMesh_obstacle")
+
+[node name="Collision" type="CollisionShape3D" parent="OcclusionObstacle"]
+shape = SubResource("BoxShape_obstacle")
