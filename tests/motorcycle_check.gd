@@ -182,6 +182,8 @@ func _check_reverse() -> void:
 	await fixture.advance(12)
 	await _aim_at_bike()
 	await _press(KEY_E)
+	run_state.change_meter(&"stamina", -50.0)
+	await _check_recovery(12, "Stationary mounted recovery works with the engine off")
 	var initial_stamina := run_state.meter_value(&"stamina")
 	Input.action_press("move_back")
 	await fixture.advance(12)
@@ -190,6 +192,11 @@ func _check_reverse() -> void:
 	await fixture.advance(40)
 	check.call(is_equal_approx(bike.speed(), bike.max_reverse_speed) and bike.fuel == 0.0
 		and run_state.meter_value(&"stamina") < initial_stamina, "Reverse reaches cap using stamina and no fuel")
+	var before_drain := run_state.meter_value(&"stamina")
+	await fixture.advance(12)
+	check.call(is_equal_approx(run_state.meter_value(&"stamina"),
+		before_drain - bike.reverse_stamina_per_second * 12 / Engine.physics_ticks_per_second),
+		"Steady reverse uses only its stamina drain")
 	Input.action_press("move_right")
 	await fixture.advance(10)
 	Input.action_release("move_right")
@@ -202,9 +209,11 @@ func _check_reverse() -> void:
 	Input.action_release("move_back")
 	await fixture.advance(35)
 	check.call(bike.speed() < 0.01, "Releasing S smoothly stops reverse")
+	await _check_recovery(12, "Recovery resumes after reverse stops")
 
 	bike.refuel(10.0)
 	await _press(KEY_F)
+	await _check_recovery(12, "Stationary mounted recovery works with the engine on")
 	var fuel_before := bike.fuel
 	Input.action_press("move_forward")
 	Input.action_press("move_back")
@@ -216,13 +225,22 @@ func _check_reverse() -> void:
 	await fixture.advance(10)
 	check.call(bike.get_real_velocity().dot(bike.global_basis.z) > 0.0, "Forward throttle first slows reverse")
 	await fixture.advance(40)
+	await _check_recovery(12, "Forward riding recovers stamina at the shared rate")
 	Input.action_release("move_forward")
 	check.call(bike.get_real_velocity().dot(bike.global_basis.z) < 0.0, "Forward drive begins after reverse stops")
 	Input.action_press("move_back")
+	await _check_recovery(4, "Braking forward movement recovers stamina")
 	await fixture.advance(60)
 	run_state.change_meter(&"stamina", -1000.0)
 	await fixture.advance(4)
 	check.call(bike.speed() < 0.01, "Zero stamina stops reverse while S is held")
+	await _check_recovery(12, "Reverse depletion recovers while mounted without restarting reverse")
+	check.call(bike.speed() < 0.01, "Held S does not restart reverse after depletion")
+	Input.action_release("move_back")
+	await fixture.advance(2)
+	Input.action_press("move_back")
+	await fixture.advance(10)
+	check.call(bike.get_real_velocity().dot(bike.global_basis.z) > 0.0, "A fresh S press can reverse after recovery")
 	Input.action_release("move_back")
 
 	bike.position = Vector3(0, 0.05, -12.5)
@@ -232,6 +250,18 @@ func _check_reverse() -> void:
 	await _drive("move_back", 140)
 	check.call(bike.position.z < -11.25 and bike.position.z > -11.4 and bike.speed() < 0.05,
 		"Reverse collision stops at the physical barrier")
+	Input.action_press("move_back")
+	await _check_recovery(4, "A barrier that stops reverse allows mounted recovery")
+	Input.action_release("move_back")
+	await _check_recovery(60, "Mounted recovery clamps at the stamina maximum")
+
+
+func _check_recovery(ticks: int, label: String) -> void:
+	var before := run_state.meter_value(&"stamina")
+	await fixture.advance(ticks)
+	var expected := minf(run_state.meter_bounds(&"stamina").y,
+		before + run_state.balance.stamina_recovery_per_second * ticks / Engine.physics_ticks_per_second)
+	check.call(is_equal_approx(run_state.meter_value(&"stamina"), expected), label)
 
 
 func _aim_at_bike() -> void:

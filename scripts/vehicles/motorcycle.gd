@@ -31,6 +31,7 @@ var engine_running := false
 var _speed := 0.0
 var _operator: Node
 var _blocked_exit := false
+var _reverse_exhausted := false
 
 
 func _ready() -> void:
@@ -100,13 +101,12 @@ func blocks_interference(kind: StringName) -> bool:
 
 func _physics_process(delta: float) -> void:
 	var throttle := Input.get_action_strength("move_forward")
+	var brake := Input.get_action_strength("move_back")
 	var steer := Input.get_axis("move_left", "move_right")
 	if mode == Mode.RIDING:
-		_update_riding(throttle, Input.get_action_strength("move_back"), delta)
+		_update_riding(throttle, brake, delta)
 		_steer(steer, steering_rate, delta)
 	elif mode == Mode.PUSHING:
-		if is_zero_approx(throttle):
-			run_state.update_sprint(false, false, delta)
 		var available := run_state.meter_value(&"stamina") - run_state.meter_bounds(&"stamina").x
 		_speed = throttle * push_speed if available > 0.0 else 0.0
 		if push_stamina_per_second > 0.0:
@@ -126,15 +126,14 @@ func _physics_process(delta: float) -> void:
 			break
 
 	var travel := get_position_delta()
-	if mode == Mode.PUSHING and Vector2(travel.x, travel.z).length_squared() > 0.000001:
-		run_state.change_meter(&"stamina", -push_stamina_per_second * delta)
-	elif reversing and travel.dot(global_basis.z) > 0.001:
-		run_state.change_meter(&"stamina", -reverse_stamina_per_second * delta)
+	_update_stamina(throttle, reversing, travel, delta)
 	if mode != Mode.PARKED:
 		_sync_player()
 
 
 func _update_riding(throttle: float, brake: float, delta: float) -> void:
+	if brake == 0.0:
+		_reverse_exhausted = false
 	if engine_running:
 		var drive_throttle := throttle if brake == 0.0 and _speed >= 0.0 else 0.0
 		drain_fuel((idle_fuel_per_second + drive_throttle * throttle_fuel_per_second) * delta)
@@ -153,12 +152,27 @@ func _update_reverse(amount: float, delta: float) -> void:
 		_speed = 0.0
 		return
 	var available := run_state.meter_value(&"stamina") - run_state.meter_bounds(&"stamina").x
-	if available <= 0.0:
+	if available <= 0.0 or _reverse_exhausted:
+		_reverse_exhausted = true
 		_speed = 0.0
 		return
 	_speed = move_toward(_speed, -amount * max_reverse_speed, reverse_acceleration * delta)
 	if reverse_stamina_per_second > 0.0:
 		_speed = maxf(_speed, -max_reverse_speed * available / (reverse_stamina_per_second * delta))
+
+
+func _update_stamina(throttle: float, reversing: bool, travel: Vector3, delta: float) -> void:
+	if run_state == null or mode == Mode.PARKED:
+		return
+	if mode == Mode.PUSHING:
+		if is_zero_approx(throttle):
+			run_state.recover_stamina(delta)
+		elif Vector2(travel.x, travel.z).length_squared() > 0.000001:
+			run_state.change_meter(&"stamina", -push_stamina_per_second * delta)
+	elif reversing and travel.dot(global_basis.z) > 0.001:
+		run_state.change_meter(&"stamina", -reverse_stamina_per_second * delta)
+	elif not reversing or _speed == 0.0:
+		run_state.recover_stamina(delta)
 
 
 func _steer(amount: float, rate: float, delta: float) -> void:
@@ -180,5 +194,6 @@ func _try_leave() -> void:
 			mode = Mode.PARKED
 			_operator = null
 			_blocked_exit = false
+			_reverse_exhausted = false
 			return
 	_blocked_exit = true

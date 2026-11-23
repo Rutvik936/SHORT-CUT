@@ -89,8 +89,13 @@ func update_sprint(requested: bool, moving: bool, delta: float) -> bool:
 	else:
 		if requested and moving and meter_value(&"stamina") <= minimum:
 			_sprint_exhausted = true
-		change_meter(&"stamina", _positive(balance.stamina_recovery_per_second) * delta)
+		recover_stamina(delta)
 	return sprinting
+
+
+func recover_stamina(delta: float) -> void:
+	if is_finite(delta) and delta > 0.0:
+		change_meter(&"stamina", _positive(balance.stamina_recovery_per_second) * delta)
 
 
 func record_decision(decision: Decision) -> void:
