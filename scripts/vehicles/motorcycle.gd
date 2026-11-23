@@ -10,6 +10,9 @@ const DIRECT_SUPERNATURAL := &"direct_supernatural"
 @export_range(0.1, 40.0, 0.1) var brake_rate := 12.0
 @export_range(0.1, 30.0, 0.1) var coast_rate := 3.0
 @export_range(0.1, 5.0, 0.1) var steering_rate := 1.4
+@export_range(0.1, 5.0, 0.1) var max_reverse_speed := 1.0
+@export_range(0.1, 10.0, 0.1) var reverse_acceleration := 2.0
+@export_range(0.0, 100.0, 0.1) var reverse_stamina_per_second := 6.0
 @export_range(0.1, 5.0, 0.1) var push_speed := 1.5
 @export_range(0.1, 5.0, 0.1) var push_steering_rate := 1.0
 @export_range(0.0, 100.0, 0.1) var push_stamina_per_second := 12.0
@@ -68,7 +71,9 @@ func active_prompt() -> String:
 		return "Exit blocked · move the bike to clear space"
 	if mode == Mode.PUSHING:
 		return "W  Push   ·   A/D  Steer   ·   G  Release"
-	var exit_hint := "E  Dismount" if _speed == 0.0 else "S  Brake before dismounting"
+	if _speed < 0.0:
+		return "Release S to stop reversing"
+	var exit_hint := "E  Dismount   ·   S  Reverse" if _speed == 0.0 else "S  Brake before dismounting"
 	return "%s   ·   F  Engine" % exit_hint
 
 
@@ -108,6 +113,7 @@ func _physics_process(delta: float) -> void:
 			_speed *= minf(1.0, available / (push_stamina_per_second * delta))
 		_steer(steer, push_steering_rate, delta)
 
+	var reversing := mode == Mode.RIDING and _speed < 0.0
 	var horizontal := -global_basis.z * _speed
 	velocity.x = horizontal.x
 	velocity.z = horizontal.z
@@ -122,24 +128,42 @@ func _physics_process(delta: float) -> void:
 	var travel := get_position_delta()
 	if mode == Mode.PUSHING and Vector2(travel.x, travel.z).length_squared() > 0.000001:
 		run_state.change_meter(&"stamina", -push_stamina_per_second * delta)
+	elif reversing and travel.dot(global_basis.z) > 0.001:
+		run_state.change_meter(&"stamina", -reverse_stamina_per_second * delta)
 	if mode != Mode.PARKED:
 		_sync_player()
 
 
 func _update_riding(throttle: float, brake: float, delta: float) -> void:
 	if engine_running:
-		drain_fuel((idle_fuel_per_second + throttle * throttle_fuel_per_second) * delta)
-	if brake > 0.0:
+		var drive_throttle := throttle if brake == 0.0 and _speed >= 0.0 else 0.0
+		drain_fuel((idle_fuel_per_second + drive_throttle * throttle_fuel_per_second) * delta)
+	if brake > 0.0 and _speed > 0.0:
 		_speed = move_toward(_speed, 0.0, brake_rate * brake * delta)
+	elif brake > 0.0 or _speed < 0.0:
+		_update_reverse(brake, delta)
 	elif engine_running and throttle > 0.0:
 		_speed = move_toward(_speed, max_speed, acceleration * throttle * delta)
 	else:
 		_speed = move_toward(_speed, 0.0, coast_rate * delta)
 
 
+func _update_reverse(amount: float, delta: float) -> void:
+	if run_state == null:
+		_speed = 0.0
+		return
+	var available := run_state.meter_value(&"stamina") - run_state.meter_bounds(&"stamina").x
+	if available <= 0.0:
+		_speed = 0.0
+		return
+	_speed = move_toward(_speed, -amount * max_reverse_speed, reverse_acceleration * delta)
+	if reverse_stamina_per_second > 0.0:
+		_speed = maxf(_speed, -max_reverse_speed * available / (reverse_stamina_per_second * delta))
+
+
 func _steer(amount: float, rate: float, delta: float) -> void:
-	if _speed > 0.0:
-		rotate_y(-amount * rate * delta)
+	if not is_zero_approx(_speed):
+		rotate_y(-amount * rate * delta * signf(_speed))
 		_blocked_exit = false
 
 

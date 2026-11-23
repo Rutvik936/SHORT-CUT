@@ -63,12 +63,21 @@ func run(scene_fixture: Fixture, assertion: Callable) -> bool:
 	Input.action_release("move_right")
 	Input.action_release("move_forward")
 	check.call(bike.rotation.y < initial_heading - 0.2, "Steering changes heading")
-	await _drive("move_back", 30)
-	check.call(bike.speed() < 0.01, "Brake stops bike")
+	Input.action_press("move_back")
+	var reached_stop := false
+	for tick in range(30):
+		await fixture.advance(1)
+		if bike.speed() < 0.01:
+			reached_stop = true
+			break
+	Input.action_release("move_back")
+	check.call(reached_stop, "Brake stops bike before reverse begins")
+	await fixture.advance()
 
 	await _check_exits()
 	await _check_fuel_and_collision()
 	await _check_pushing()
+	await _check_reverse()
 	return true
 
 
@@ -141,6 +150,7 @@ func _check_pushing() -> void:
 	await _drive("move_forward", 12)
 	check.call(bike.fuel == 0.0 and not bike.engine_running, "Configured riding burn naturally runs the tank dry")
 	await _drive("move_back", 18)
+	await fixture.advance(35)
 	await _press(KEY_E)
 	await _aim_at_bike()
 	await _press(KEY_G)
@@ -162,6 +172,66 @@ func _check_pushing() -> void:
 	check.call(run_state.meter_value(&"stamina") > 0.0, "Resting in push mode recovers shared stamina")
 	await _press(KEY_G)
 	check.call(bike.mode == Motorcycle.Mode.PARKED and not interaction.has_vehicle(), "G releases the bike")
+
+
+func _check_reverse() -> void:
+	bike.position = Vector3(0, 0.05, -4)
+	bike.rotation.y = 0.0
+	fixture.place_player(Vector3(0, 0.05, -1.5))
+	run_state.start_new_run()
+	await fixture.advance(12)
+	await _aim_at_bike()
+	await _press(KEY_E)
+	var initial_stamina := run_state.meter_value(&"stamina")
+	Input.action_press("move_back")
+	await fixture.advance(12)
+	check.call(bike.position.z > -4.0 and bike.speed() < bike.max_reverse_speed,
+		"Engine-off empty bike ramps up reverse")
+	await fixture.advance(40)
+	check.call(is_equal_approx(bike.speed(), bike.max_reverse_speed) and bike.fuel == 0.0
+		and run_state.meter_value(&"stamina") < initial_stamina, "Reverse reaches cap using stamina and no fuel")
+	Input.action_press("move_right")
+	await fixture.advance(10)
+	Input.action_release("move_right")
+	var heading := bike.rotation.y
+	player.apply_mouse_look(Vector2(100, 0))
+	check.call(heading > 0.1 and is_equal_approx(bike.rotation.y, heading) and absf(camera.rotation.y) > 0.2,
+		"Reverse steers and mouse look stays independent")
+	await _press(KEY_E)
+	check.call(bike.mode == Motorcycle.Mode.RIDING, "Dismount is blocked in reverse")
+	Input.action_release("move_back")
+	await fixture.advance(35)
+	check.call(bike.speed() < 0.01, "Releasing S smoothly stops reverse")
+
+	bike.refuel(10.0)
+	await _press(KEY_F)
+	var fuel_before := bike.fuel
+	Input.action_press("move_forward")
+	Input.action_press("move_back")
+	await fixture.advance(60)
+	check.call(bike.engine_running and is_equal_approx(fuel_before - bike.fuel, bike.idle_fuel_per_second)
+		and bike.get_real_velocity().dot(bike.global_basis.z) > 0.8,
+		"Engine-on reverse with W held burns only baseline idle fuel")
+	Input.action_release("move_back")
+	await fixture.advance(10)
+	check.call(bike.get_real_velocity().dot(bike.global_basis.z) > 0.0, "Forward throttle first slows reverse")
+	await fixture.advance(40)
+	Input.action_release("move_forward")
+	check.call(bike.get_real_velocity().dot(bike.global_basis.z) < 0.0, "Forward drive begins after reverse stops")
+	Input.action_press("move_back")
+	await fixture.advance(60)
+	run_state.change_meter(&"stamina", -1000.0)
+	await fixture.advance(4)
+	check.call(bike.speed() < 0.01, "Zero stamina stops reverse while S is held")
+	Input.action_release("move_back")
+
+	bike.position = Vector3(0, 0.05, -12.5)
+	bike.rotation.y = 0.0
+	run_state.start_new_run()
+	await fixture.advance()
+	await _drive("move_back", 140)
+	check.call(bike.position.z < -11.25 and bike.position.z > -11.4 and bike.speed() < 0.05,
+		"Reverse collision stops at the physical barrier")
 
 
 func _aim_at_bike() -> void:
