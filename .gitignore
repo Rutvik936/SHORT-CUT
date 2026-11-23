@@ -1,0 +1,38 @@
+# Godot cache and generated platform files
+.godot/
+/android/
+/.import/
+
+# Generated builds and local tools
+/build/
+/builds/
+/dist/
+/exports/
+/local-tools/
+/.local-tools/
+*.exe
+*.pck
+*.tpz
+
+# Temporary files and editor state
+/tmp/
+/.tmp/
+*.tmp
+*.swp
+*.log
+*~
+.DS_Store
+Thumbs.db
+
+# Local credentials and signing keys
+.env
+.env.*
+!.env.example
+credentials.json
+secrets.json
+*.key
+*.pem
+*.pfx
+*.p12
+*.keystore
+*.jks
