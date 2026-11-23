@@ -1,5 +1,8 @@
 extends CharacterBody3D
 
+const RunState := preload("res://scripts/state/run_state.gd")
+
+@export var run_state: RunState
 @export_range(0.1, 20.0, 0.1) var walk_speed: float = 3.5
 @export_range(0.1, 20.0, 0.1) var sprint_speed: float = 6.0
 @export_range(0.0001, 0.02, 0.0001) var mouse_sensitivity: float = 0.0025
@@ -43,7 +46,10 @@ func _physics_process(delta: float) -> void:
 	# get_vector limits combined input to unit length, including diagonals.
 	var movement := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var direction := transform.basis * Vector3(movement.x, 0.0, movement.y)
-	var speed := sprint_speed if Input.is_action_pressed("sprint") else walk_speed
+	var sprinting := Input.is_action_pressed("sprint")
+	if run_state != null:
+		sprinting = run_state.update_sprint(sprinting, not movement.is_zero_approx(), delta)
+	var speed := sprint_speed if sprinting else walk_speed
 	velocity.x = direction.x * speed
 	velocity.z = direction.z * speed
 

@@ -4,6 +4,7 @@ const MovementRoomFixture := preload("res://tests/fixtures/movement_room_fixture
 const CASES := {
 	"b01": preload("res://tests/movement_room_check.gd"),
 	"b02": preload("res://tests/interaction_room_check.gd"),
+	"b04": preload("res://tests/run_state_check.gd"),
 }
 
 var _case_name: String
