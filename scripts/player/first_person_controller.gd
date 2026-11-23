@@ -1,0 +1,43 @@
+extends CharacterBody3D
+
+@export_range(0.1, 20.0, 0.1) var walk_speed: float = 3.5
+@export_range(0.1, 20.0, 0.1) var sprint_speed: float = 6.0
+@export_range(0.0001, 0.02, 0.0001) var mouse_sensitivity: float = 0.0025
+
+const PITCH_LIMIT: float = deg_to_rad(85.0)
+
+@onready var camera: Camera3D = $Camera3D
+
+
+func _ready() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("release_mouse"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("capture_mouse") and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		rotate_y(-event.screen_relative.x * mouse_sensitivity)
+		camera.rotation.x = clampf(
+			camera.rotation.x - event.screen_relative.y * mouse_sensitivity,
+			-PITCH_LIMIT,
+			PITCH_LIMIT
+		)
+
+
+func _physics_process(delta: float) -> void:
+	# get_vector limits combined input to unit length, including diagonals.
+	var movement := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var direction := transform.basis * Vector3(movement.x, 0.0, movement.y)
+	var speed := sprint_speed if Input.is_action_pressed("sprint") else walk_speed
+	velocity.x = direction.x * speed
+	velocity.z = direction.z * speed
+
+	if not is_on_floor():
+		velocity += get_gravity() * delta
+
+	move_and_slide()
