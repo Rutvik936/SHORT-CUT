@@ -1,0 +1,125 @@
+[gd_scene load_steps=17 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/player/first_person_player.tscn" id="1"]
+[ext_resource type="Script" path="res://scripts/state/run_state.gd" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/vehicles/motorcycle.tscn" id="3"]
+[ext_resource type="Script" path="res://scripts/prototypes/motorcycle_test_hud.gd" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/props/carryable_prop.tscn" id="5"]
+
+[sub_resource type="Environment" id="Sky"]
+background_mode = 1
+background_color = Color(0.34, 0.4, 0.48, 1)
+ambient_light_source = 3
+ambient_light_color = Color(0.85, 0.89, 1, 1)
+ambient_light_energy = 0.6
+
+[sub_resource type="StandardMaterial3D" id="Asphalt"]
+albedo_color = Color(0.19, 0.21, 0.23, 1)
+
+[sub_resource type="StandardMaterial3D" id="Concrete"]
+albedo_color = Color(0.63, 0.48, 0.29, 1)
+
+[sub_resource type="BoxMesh" id="GroundMesh"]
+size = Vector3(32, 0.4, 38)
+
+[sub_resource type="BoxShape3D" id="GroundShape"]
+size = Vector3(32, 0.4, 38)
+
+[sub_resource type="BoxMesh" id="StraightMesh"]
+size = Vector3(5, 0.025, 14)
+material = SubResource("Asphalt")
+
+[sub_resource type="BoxMesh" id="TurnMesh"]
+size = Vector3(14, 0.025, 5)
+material = SubResource("Asphalt")
+
+[sub_resource type="BoxMesh" id="BarrierMesh"]
+size = Vector3(3, 1.4, 0.55)
+material = SubResource("Concrete")
+
+[sub_resource type="BoxShape3D" id="BarrierShape"]
+size = Vector3(3, 1.4, 0.55)
+
+[sub_resource type="BoxMesh" id="PostMesh"]
+size = Vector3(0.65, 1.2, 0.65)
+material = SubResource("Concrete")
+
+[sub_resource type="BoxShape3D" id="PostShape"]
+size = Vector3(0.65, 1.2, 0.65)
+
+[node name="MotorcycleTest" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Sky")
+
+[node name="Light" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-48, -25, 0)
+light_energy = 0.9
+
+[node name="RunState" type="Node" parent="."]
+script = ExtResource("2")
+
+[node name="Player" parent="." node_paths=PackedStringArray("run_state") instance=ExtResource("1")]
+position = Vector3(0, 0.15, 0)
+run_state = NodePath("../RunState")
+
+[node name="Motorcycle" parent="." node_paths=PackedStringArray("run_state") instance=ExtResource("3")]
+position = Vector3(0, 0.08, -2.8)
+run_state = NodePath("../RunState")
+
+[node name="Prop" parent="." instance=ExtResource("5")]
+position = Vector3(2.1, 0.4, -1.0)
+
+[node name="StatusHUD" type="CanvasLayer" parent="." node_paths=PackedStringArray("bike", "run_state")]
+script = ExtResource("4")
+bike = NodePath("../Motorcycle")
+run_state = NodePath("../RunState")
+
+[node name="Readout" type="Label" parent="StatusHUD"]
+offset_left = 12.0
+offset_top = 10.0
+theme_override_constants/outline_size = 5
+
+[node name="Ground" type="StaticBody3D" parent="."]
+position = Vector3(0, -0.2, -6)
+
+[node name="Mesh" type="MeshInstance3D" parent="Ground"]
+mesh = SubResource("GroundMesh")
+
+[node name="Collision" type="CollisionShape3D" parent="Ground"]
+shape = SubResource("GroundShape")
+
+[node name="Straight" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.014, -5)
+mesh = SubResource("StraightMesh")
+
+[node name="Turn" type="MeshInstance3D" parent="."]
+position = Vector3(4.5, 0.014, -14.5)
+mesh = SubResource("TurnMesh")
+
+[node name="Barrier" type="StaticBody3D" parent="."]
+position = Vector3(0, 0.7, -10)
+
+[node name="Mesh" type="MeshInstance3D" parent="Barrier"]
+mesh = SubResource("BarrierMesh")
+
+[node name="Collision" type="CollisionShape3D" parent="Barrier"]
+shape = SubResource("BarrierShape")
+
+[node name="TurnPost" type="StaticBody3D" parent="."]
+position = Vector3(-2.2, 0.6, -13)
+
+[node name="Mesh" type="MeshInstance3D" parent="TurnPost"]
+mesh = SubResource("PostMesh")
+
+[node name="Collision" type="CollisionShape3D" parent="TurnPost"]
+shape = SubResource("PostShape")
+
+[node name="FarPost" type="StaticBody3D" parent="."]
+position = Vector3(6.5, 0.6, -14.5)
+
+[node name="Mesh" type="MeshInstance3D" parent="FarPost"]
+mesh = SubResource("PostMesh")
+
+[node name="Collision" type="CollisionShape3D" parent="FarPost"]
+shape = SubResource("PostShape")

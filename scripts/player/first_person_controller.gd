@@ -29,18 +29,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		rotate_y(-event.screen_relative.x * mouse_sensitivity)
-		camera.rotation.x = clampf(
-			camera.rotation.x - event.screen_relative.y * mouse_sensitivity,
-			-PITCH_LIMIT,
-			PITCH_LIMIT
-		)
+		apply_mouse_look(event.screen_relative)
 	elif Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and interaction.queue_input(event):
 		get_viewport().set_input_as_handled()
 
 
+func apply_mouse_look(motion: Vector2) -> void:
+	if interaction.has_vehicle():
+		camera.rotate_y(-motion.x * mouse_sensitivity)
+	else:
+		rotate_y(-motion.x * mouse_sensitivity)
+	camera.rotation.x = clampf(camera.rotation.x - motion.y * mouse_sensitivity, -PITCH_LIMIT, PITCH_LIMIT)
+
+
 func _physics_process(delta: float) -> void:
-	if is_hiding():
+	if is_hiding() or interaction.has_vehicle():
 		return
 
 	# get_vector limits combined input to unit length, including diagonals.

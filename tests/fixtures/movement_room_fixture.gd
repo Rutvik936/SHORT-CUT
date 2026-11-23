@@ -6,17 +6,19 @@ const SPAWN := Vector3(0.0, 0.15, 0.0)
 var room: Node3D
 var player: CharacterBody3D
 var _tree: SceneTree
+var _scene: PackedScene
 var _previous_mouse_mode: Input.MouseMode
 
 
-func _init(tree: SceneTree) -> void:
+func _init(tree: SceneTree, scene: PackedScene = ROOM) -> void:
 	_tree = tree
+	_scene = scene
 
 
 func setup() -> void:
 	_reset_input()
 	_previous_mouse_mode = Input.mouse_mode
-	room = ROOM.instantiate()
+	room = _scene.instantiate()
 	_tree.root.add_child(room)
 	player = room.get_node("Player")
 

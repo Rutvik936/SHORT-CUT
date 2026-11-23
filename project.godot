@@ -57,6 +57,10 @@ drop_prop={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"physical_keycode":71)]
 }
+bike_engine={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":70)]
+}
 throw_prop={
 "deadzone": 0.2,
 "events": [Object(InputEventMouseButton,"button_index":1)]

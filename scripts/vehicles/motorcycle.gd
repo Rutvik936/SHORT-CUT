@@ -1,0 +1,160 @@
+extends CharacterBody3D
+
+const RunState := preload("res://scripts/state/run_state.gd")
+enum Mode { PARKED, RIDING, PUSHING }
+const DIRECT_SUPERNATURAL := &"direct_supernatural"
+
+@export var run_state: RunState
+@export_range(0.1, 30.0, 0.1) var max_speed := 8.0
+@export_range(0.1, 30.0, 0.1) var acceleration := 4.0
+@export_range(0.1, 40.0, 0.1) var brake_rate := 12.0
+@export_range(0.1, 30.0, 0.1) var coast_rate := 3.0
+@export_range(0.1, 5.0, 0.1) var steering_rate := 1.4
+@export_range(0.1, 5.0, 0.1) var push_speed := 1.5
+@export_range(0.1, 5.0, 0.1) var push_steering_rate := 1.0
+@export_range(0.0, 100.0, 0.1) var push_stamina_per_second := 12.0
+@export_range(0.1, 1000.0, 0.1) var fuel_capacity := 20.0
+@export_range(0.0, 1000.0, 0.1) var initial_fuel := 20.0
+@export_range(0.0, 10.0, 0.01) var idle_fuel_per_second := 0.1
+@export_range(0.0, 10.0, 0.01) var throttle_fuel_per_second := 0.4
+
+@onready var ride_pose: Marker3D = $RidePose
+@onready var push_pose: Marker3D = $PushPose
+@onready var exits: Node3D = $Exits
+
+var mode: Mode = Mode.PARKED
+var fuel: float
+var engine_running := false
+var _speed := 0.0
+var _operator: Node
+var _blocked_exit := false
+
+
+func _ready() -> void:
+	fuel = clampf(initial_fuel, 0.0, fuel_capacity)
+
+
+func interaction_prompt() -> String:
+	return "E  Mount   ·   G  Push" if mode == Mode.PARKED else ""
+
+
+func interact(interactor: Node) -> void:
+	begin_use(interactor, false)
+
+
+func begin_use(interactor: Node, pushing: bool) -> bool:
+	if mode != Mode.PARKED or not is_on_floor() or (pushing and (engine_running or run_state == null)):
+		return false
+	if not interactor.attach_vehicle(self):
+		return false
+	_operator = interactor
+	mode = Mode.PUSHING if pushing else Mode.RIDING
+	_sync_player()
+	return true
+
+
+func handle_action(action: StringName) -> void:
+	if mode == Mode.RIDING:
+		if action == &"bike_engine":
+			engine_running = not engine_running and fuel > 0.0
+		elif action == &"interact" and _speed == 0.0:
+			_try_leave()
+	elif mode == Mode.PUSHING and action == &"drop_prop":
+		_try_leave()
+
+
+func active_prompt() -> String:
+	if _blocked_exit:
+		return "Exit blocked · move the bike to clear space"
+	if mode == Mode.PUSHING:
+		return "W  Push   ·   A/D  Steer   ·   G  Release"
+	var exit_hint := "E  Dismount" if _speed == 0.0 else "S  Brake before dismounting"
+	return "%s   ·   F  Engine" % exit_hint
+
+
+func speed() -> float:
+	return Vector2(get_real_velocity().x, get_real_velocity().z).length()
+
+
+func refuel(amount: float) -> void:
+	if is_finite(amount) and amount > 0.0:
+		fuel = minf(fuel + amount, fuel_capacity)
+
+
+func drain_fuel(amount: float) -> void:
+	if is_finite(amount) and amount > 0.0:
+		fuel = maxf(fuel - amount, 0.0)
+		if fuel == 0.0:
+			engine_running = false
+
+
+## Only direct supernatural interference consults this protection hook.
+func blocks_interference(kind: StringName) -> bool:
+	return kind == DIRECT_SUPERNATURAL and run_state != null and run_state.quantity(RunState.STICKER) > 0
+
+
+func _physics_process(delta: float) -> void:
+	var throttle := Input.get_action_strength("move_forward")
+	var steer := Input.get_axis("move_left", "move_right")
+	if mode == Mode.RIDING:
+		_update_riding(throttle, Input.get_action_strength("move_back"), delta)
+		_steer(steer, steering_rate, delta)
+	elif mode == Mode.PUSHING:
+		if is_zero_approx(throttle):
+			run_state.update_sprint(false, false, delta)
+		var available := run_state.meter_value(&"stamina") - run_state.meter_bounds(&"stamina").x
+		_speed = throttle * push_speed if available > 0.0 else 0.0
+		if push_stamina_per_second > 0.0:
+			_speed *= minf(1.0, available / (push_stamina_per_second * delta))
+		_steer(steer, push_steering_rate, delta)
+
+	var horizontal := -global_basis.z * _speed
+	velocity.x = horizontal.x
+	velocity.z = horizontal.z
+	if not is_on_floor():
+		velocity += get_gravity() * delta
+	move_and_slide()
+	for index in range(get_slide_collision_count()):
+		if get_slide_collision(index).get_normal().dot(Vector3.UP) < cos(floor_max_angle):
+			_speed = 0.0
+			break
+
+	var travel := get_position_delta()
+	if mode == Mode.PUSHING and Vector2(travel.x, travel.z).length_squared() > 0.000001:
+		run_state.change_meter(&"stamina", -push_stamina_per_second * delta)
+	if mode != Mode.PARKED:
+		_sync_player()
+
+
+func _update_riding(throttle: float, brake: float, delta: float) -> void:
+	if engine_running:
+		drain_fuel((idle_fuel_per_second + throttle * throttle_fuel_per_second) * delta)
+	if brake > 0.0:
+		_speed = move_toward(_speed, 0.0, brake_rate * brake * delta)
+	elif engine_running and throttle > 0.0:
+		_speed = move_toward(_speed, max_speed, acceleration * throttle * delta)
+	else:
+		_speed = move_toward(_speed, 0.0, coast_rate * delta)
+
+
+func _steer(amount: float, rate: float, delta: float) -> void:
+	if _speed > 0.0:
+		rotate_y(-amount * rate * delta)
+		_blocked_exit = false
+
+
+func _sync_player() -> void:
+	var marker := push_pose if mode == Mode.PUSHING else ride_pose
+	_operator.sync_vehicle_pose(marker.global_transform)
+
+
+func _try_leave() -> void:
+	for marker: Marker3D in exits.get_children():
+		if _operator.try_leave_vehicle(marker.global_position):
+			_speed = 0.0
+			engine_running = false
+			mode = Mode.PARKED
+			_operator = null
+			_blocked_exit = false
+			return
+	_blocked_exit = true

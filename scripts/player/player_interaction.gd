@@ -2,7 +2,8 @@ extends Node
 
 const CarryableProp = preload("res://scripts/props/carryable_prop.gd")
 const HidingSpot = preload("res://scripts/props/hiding_spot.gd")
-const INTERACTION_ACTIONS := [&"interact", &"drop_prop", &"throw_prop"]
+const Motorcycle = preload("res://scripts/vehicles/motorcycle.gd")
+const INTERACTION_ACTIONS := [&"interact", &"drop_prop", &"throw_prop", &"bike_engine"]
 
 @export_range(0.5, 8.0, 0.1) var interaction_distance: float = 2.5
 @export var carry_offset := Vector3(0.32, -0.34, -1.1)
@@ -15,11 +16,17 @@ const INTERACTION_ACTIONS := [&"interact", &"drop_prop", &"throw_prop"]
 
 var carried_prop: CarryableProp
 var hiding_spot: HidingSpot
+var vehicle: Motorcycle
+var _vehicle_collision: Vector2i
 var _pending_actions: Array[StringName] = []
 
 
 func is_hiding() -> bool:
 	return is_instance_valid(hiding_spot)
+
+
+func has_vehicle() -> bool:
+	return is_instance_valid(vehicle)
 
 
 func queue_input(event: InputEvent) -> bool:
@@ -32,9 +39,12 @@ func queue_input(event: InputEvent) -> bool:
 
 func _physics_process(_delta: float) -> void:
 	for action in _pending_actions:
+		if has_vehicle():
+			vehicle.handle_action(action)
+			continue
 		match action:
 			&"interact": _interact()
-			&"drop_prop": _release_prop(Vector3.ZERO)
+			&"drop_prop": _drop_or_push()
 			&"throw_prop": _release_prop(-camera.global_basis.z * throw_speed)
 	_pending_actions.clear()
 
@@ -51,6 +61,8 @@ func _target() -> Object:
 
 
 func _current_prompt(can_release: bool) -> String:
+	if has_vehicle():
+		return vehicle.active_prompt()
 	var carrying := is_instance_valid(carried_prop)
 	if is_hiding():
 		return "E  Leave hiding spot  ·  Prop held" if carrying else "E  Leave hiding spot"
@@ -78,10 +90,52 @@ func _interact() -> void:
 
 
 func pick_up(prop: CarryableProp) -> void:
-	if is_instance_valid(carried_prop) or is_hiding() or prop.is_carried:
+	if is_instance_valid(carried_prop) or is_hiding() or has_vehicle() or prop.is_carried:
 		return
 	carried_prop = prop
 	prop.begin_carry()
+
+
+func _drop_or_push() -> void:
+	if is_instance_valid(carried_prop):
+		_release_prop(Vector3.ZERO)
+	elif not is_hiding():
+		var target := _target()
+		if target is Motorcycle:
+			target.begin_use(self, true)
+
+
+func attach_vehicle(bike: Motorcycle) -> bool:
+	if has_vehicle() or is_hiding() or is_instance_valid(carried_prop):
+		return false
+	vehicle = bike
+	_vehicle_collision = Vector2i(player.collision_layer, player.collision_mask)
+	player.collision_layer = 0
+	player.collision_mask = 0
+	camera.rotation.y = 0.0
+	return true
+
+
+func sync_vehicle_pose(pose: Transform3D) -> void:
+	player.global_transform = pose
+	player.velocity = Vector3.ZERO
+
+
+func try_leave_vehicle(exit_position: Vector3) -> bool:
+	if not _can_stand_at(exit_position, _vehicle_collision.y):
+		return false
+	var origin := player.global_position + Vector3.UP * 0.9
+	var ray := PhysicsRayQueryParameters3D.create(origin, exit_position + Vector3.UP * 0.9,
+		_vehicle_collision.y, [player.get_rid(), vehicle.get_rid()])
+	if not player.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+		return false
+	_move_player_to(exit_position)
+	player.rotate_y(camera.rotation.y)
+	camera.rotation.y = 0.0
+	player.collision_layer = _vehicle_collision.x
+	player.collision_mask = _vehicle_collision.y
+	vehicle = null
+	return true
 
 
 func _update_carry_pose() -> bool:
@@ -136,16 +190,17 @@ func _move_player_to(position: Vector3) -> void:
 	player.reset_physics_interpolation()
 
 
-func _can_stand_at(position: Vector3) -> bool:
+func _can_stand_at(position: Vector3, mask: int = -1) -> bool:
+	var query_mask := player.collision_mask if mask == -1 else mask
 	var pose := player_collision.global_transform
 	pose.origin += position - player.global_position
 	var exclusions: Array[RID] = [player.get_rid()]
-	var query := _shape_query(player_collision.shape, pose, player.collision_mask, exclusions)
+	var query := _shape_query(player_collision.shape, pose, query_mask, exclusions)
 	var space := player.get_world_3d().direct_space_state
 	if not space.intersect_shape(query, 1).is_empty():
 		return false
 	var ground_ray := PhysicsRayQueryParameters3D.create(
-		position, position - Vector3(0.0, 0.2, 0.0), player.collision_mask, exclusions)
+		position, position - Vector3(0.0, 0.2, 0.0), query_mask, exclusions)
 	var ground := space.intersect_ray(ground_ray)
 	return not ground.is_empty() and ground.normal.dot(Vector3.UP) >= cos(player.floor_max_angle)
 
