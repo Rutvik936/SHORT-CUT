@@ -10,6 +10,7 @@ const ItemDefinition := preload("res://scripts/state/run_item_definition.gd")
 
 @export_range(0.0, 1000.0) var sprint_drain_per_second: float = 30.0
 @export_range(0.0, 1000.0) var stamina_recovery_per_second: float = 20.0
+@export_range(0.0, 10.0, 0.05) var stamina_recovery_delay: float = 0.5
 @export_range(0.0, 1000.0) var water_health: float = 20.0
 @export_range(0.0, 1000.0) var water_fear_reduction: float = 15.0
 @export_range(0.0, 1000.0) var water_bladder: float = 25.0

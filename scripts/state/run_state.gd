@@ -29,6 +29,7 @@ var _claimed_sources: Dictionary[StringName, bool] = {}
 var _karma := 0
 var _taaviz_earned := 0
 var _sprint_exhausted := false
+var _stamina_delay_remaining := 0.0
 
 
 func _ready() -> void:
@@ -55,6 +56,7 @@ func start_new_run() -> void:
 	_karma = 0
 	_taaviz_earned = 0
 	_sprint_exhausted = false
+	_stamina_delay_remaining = 0.0
 	run_started.emit()
 
 
@@ -72,6 +74,8 @@ func change_meter(meter: StringName, amount: float) -> void:
 	var limits := _bounds[meter]
 	var value := clampf(_meters[meter] + amount, limits.x, limits.y)
 	if value != _meters[meter]:
+		if meter == &"stamina" and amount < 0.0:
+			_stamina_delay_remaining = _positive(balance.stamina_recovery_delay)
 		_meters[meter] = value
 		meter_changed.emit(meter, value)
 
@@ -93,9 +97,13 @@ func update_sprint(requested: bool, moving: bool, delta: float) -> bool:
 	return sprinting
 
 
-func recover_stamina(delta: float) -> void:
-	if is_finite(delta) and delta > 0.0:
-		change_meter(&"stamina", _positive(balance.stamina_recovery_per_second) * delta)
+func recover_stamina(delta: float, allow_recovery: bool = true) -> void:
+	if not is_finite(delta) or delta <= 0.0:
+		return
+	var recovery_time := maxf(0.0, delta - _stamina_delay_remaining)
+	_stamina_delay_remaining = maxf(0.0, _stamina_delay_remaining - delta)
+	if allow_recovery and recovery_time > 0.0:
+		change_meter(&"stamina", _positive(balance.stamina_recovery_per_second) * recovery_time)
 
 
 func record_decision(decision: Decision) -> void:
@@ -192,6 +200,7 @@ func snapshot() -> Dictionary:
 		"karma": _karma,
 		"taaviz_earned": _taaviz_earned,
 		"sprint_exhausted": _sprint_exhausted,
+		"stamina_delay_remaining": _stamina_delay_remaining,
 	}
 
 

@@ -168,7 +168,7 @@ func _check_pushing() -> void:
 	run_state.change_meter(&"stamina", -1000.0)
 	await _drive("move_forward", 8)
 	check.call(bike.speed() < 0.01 and bike.fuel == 0.0, "Depleted stamina stops pushing")
-	await fixture.advance(12)
+	await fixture.advance(36)
 	check.call(run_state.meter_value(&"stamina") > 0.0, "Resting in push mode recovers shared stamina")
 	await _press(KEY_G)
 	check.call(bike.mode == Motorcycle.Mode.PARKED and not interaction.has_vehicle(), "G releases the bike")
@@ -234,7 +234,7 @@ func _check_reverse() -> void:
 	run_state.change_meter(&"stamina", -1000.0)
 	await fixture.advance(4)
 	check.call(bike.speed() < 0.01, "Zero stamina stops reverse while S is held")
-	await _check_recovery(12, "Reverse depletion recovers while mounted without restarting reverse")
+	await _check_recovery(36, "Reverse depletion recovers while mounted without restarting reverse")
 	check.call(bike.speed() < 0.01, "Held S does not restart reverse after depletion")
 	Input.action_release("move_back")
 	await fixture.advance(2)
@@ -255,12 +255,40 @@ func _check_reverse() -> void:
 	Input.action_release("move_back")
 	await _check_recovery(60, "Mounted recovery clamps at the stamina maximum")
 
+	bike.position = Vector3(0, 0.05, -4)
+	await fixture.advance()
+	Input.action_press("move_back")
+	await fixture.advance(8)
+	Input.action_release("move_back")
+	await fixture.advance(12)
+	var before_exit := run_state.meter_value(&"stamina")
+	var delay_before: float = run_state.snapshot().stamina_delay_remaining
+	await _press(KEY_E)
+	check.call(bike.mode == Motorcycle.Mode.PARKED and run_state.meter_value(&"stamina") == before_exit
+		and run_state.snapshot().stamina_delay_remaining > 0.0
+		and run_state.snapshot().stamina_delay_remaining < delay_before,
+		"Reverse cooldown survives dismount and ticks on foot")
+	fixture.place_player(Vector3(0, 0.05, -1.5))
+	await _aim_at_bike()
+	Input.action_press("move_forward")
+	Input.action_press("sprint")
+	await fixture.advance(4)
+	Input.action_release("move_forward")
+	Input.action_release("sprint")
+	var before_mount := run_state.meter_value(&"stamina")
+	await _press(KEY_E)
+	check.call(bike.mode == Motorcycle.Mode.RIDING and run_state.meter_value(&"stamina") == before_mount
+		and run_state.snapshot().stamina_delay_remaining > 0.0,
+		"Sprint cooldown survives mounting")
+
 
 func _check_recovery(ticks: int, label: String) -> void:
 	var before := run_state.meter_value(&"stamina")
+	var pending: float = run_state.snapshot().stamina_delay_remaining
 	await fixture.advance(ticks)
+	var elapsed := float(ticks) / Engine.physics_ticks_per_second
 	var expected := minf(run_state.meter_bounds(&"stamina").y,
-		before + run_state.balance.stamina_recovery_per_second * ticks / Engine.physics_ticks_per_second)
+		before + run_state.balance.stamina_recovery_per_second * maxf(0.0, elapsed - pending))
 	check.call(is_equal_approx(run_state.meter_value(&"stamina"), expected), label)
 
 

@@ -14,6 +14,7 @@ func run(fixture: Fixture, check: Callable) -> bool:
 	_check_karma(state, fixture, check)
 	_check_inventory_and_damage(state, check)
 	_check_water_and_vibhuti(state, check)
+	_check_stamina_delay(state, check)
 	await _check_movement(state, fixture, check)
 	return true
 
@@ -129,6 +130,29 @@ func _check_water_and_vibhuti(state: RunState, check: Callable) -> void:
 		"Thrown vibhuti requests only a temporary stun and consumes a limited charge")
 
 
+func _check_stamina_delay(state: RunState, check: Callable) -> void:
+	state.start_new_run()
+	state.change_meter(&"stamina", -40.0)
+	state.recover_stamina(0.25)
+	check.call(state.meter_value(&"stamina") == 60.0, "Rest within half-second delay does not recover")
+	state.change_meter(&"stamina", -5.0)
+	state.recover_stamina(0.5)
+	check.call(state.meter_value(&"stamina") == 55.0, "New consumption restarts the full delay")
+	state.recover_stamina(0.1)
+	state.recover_stamina(0.1)
+	check.call(is_equal_approx(state.meter_value(&"stamina"), 59.0),
+		"Continuous rest recovers at 20 per second without resetting delay")
+	state.change_meter(&"stamina", -1000.0)
+	state.change_meter(&"stamina", -1.0)
+	state.recover_stamina(0.6)
+	check.call(is_equal_approx(state.meter_value(&"stamina"), 2.0),
+		"Depletion clamps and a failed spend does not restart the delay")
+	state.change_meter(&"stamina", -1.0)
+	state.recover_stamina(0.6, false)
+	check.call(is_equal_approx(state.meter_value(&"stamina"), 1.0)
+		and state.snapshot().stamina_delay_remaining == 0.0, "Hiding advances time without restoring stamina")
+
+
 func _check_movement(state: RunState, fixture: Fixture, check: Callable) -> void:
 	state.start_new_run()
 	state.change_meter(&"bladder", 1000.0)
@@ -144,7 +168,7 @@ func _check_movement(state: RunState, fixture: Fixture, check: Callable) -> void
 	Input.action_release("move_forward")
 	Input.action_release("sprint")
 	var stamina_before := state.meter_value(&"stamina")
-	await fixture.advance(12)
+	await fixture.advance(36)
 	check.call(state.meter_value(&"stamina") > stamina_before, "Stamina recovers when sprint is released")
 	Input.action_press("move_back")
 	Input.action_press("sprint")

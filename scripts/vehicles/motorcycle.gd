@@ -169,10 +169,14 @@ func _update_stamina(throttle: float, reversing: bool, travel: Vector3, delta: f
 			run_state.recover_stamina(delta)
 		elif Vector2(travel.x, travel.z).length_squared() > 0.000001:
 			run_state.change_meter(&"stamina", -push_stamina_per_second * delta)
+		else:
+			run_state.recover_stamina(delta, false)
 	elif reversing and travel.dot(global_basis.z) > 0.001:
 		run_state.change_meter(&"stamina", -reverse_stamina_per_second * delta)
 	elif not reversing or _speed == 0.0:
 		run_state.recover_stamina(delta)
+	else:
+		run_state.recover_stamina(delta, false)
 
 
 func _steer(amount: float, rate: float, delta: float) -> void:

@@ -43,7 +43,11 @@ func apply_mouse_look(motion: Vector2) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if is_hiding() or interaction.has_vehicle():
+	if interaction.has_vehicle():
+		return
+	if is_hiding():
+		if run_state != null:
+			run_state.recover_stamina(delta, false)
 		return
 
 	# get_vector limits combined input to unit length, including diagonals.
