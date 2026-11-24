@@ -8,7 +8,7 @@ const MIRROR := preload("res://scenes/chapters/shortcut_mirror.tscn")
 const FRONT_WHEEL := Vector3(0.0, 0.0, -0.64)
 const CONTACT_RADIUS := 0.35
 enum RoadItem { PENDING, AVOIDED, CRUSHED }
-enum Reply { TALK, COMFORT, HUG, IGNORE, ABUSE }
+enum Reply { TALK = 0, COMFORT = 1, HUG = 2, ABUSE = 4 }
 
 signal chase_reached(payload: Dictionary)
 
@@ -21,6 +21,8 @@ signal chase_reached(payload: Dictionary)
 @onready var seller: StaticBody3D = $Seller
 @onready var signal_status: Label = $HUD/Signal
 @onready var cue: Label = $HUD/Cue
+@onready var gameplay_hud = $HUD/Gameplay
+@onready var headlight: SpotLight3D = $Headlight
 
 var active := false
 var road_item: RoadItem = RoadItem.PENDING
@@ -38,6 +40,7 @@ var finished := false
 var _opening_flags: Dictionary
 var _mirror: Node3D
 var _purchase_serial := 0
+var _streetlight_profiles: Array[Vector2] = []
 
 
 func _ready() -> void:
@@ -45,6 +48,10 @@ func _ready() -> void:
 	opening.shortcut_reached.connect(_begin)
 	$MirrorTimer.timeout.connect(_hide_silhouette)
 	$CueTimer.timeout.connect(cue.set_text.bind(""))
+	for lamp: OmniLight3D in $Lights.get_children():
+		_streetlight_profiles.append(Vector2(lamp.light_energy, lamp.omni_range))
+		var bulb: MeshInstance3D = lamp.get_node("Bulb")
+		bulb.material_override = bulb.material_override.duplicate()
 
 
 func _begin(payload: Dictionary) -> void:
@@ -60,18 +67,17 @@ func _begin(payload: Dictionary) -> void:
 	world.environment = world.environment.duplicate()
 	opening.objective.text = "Shortcut  •  Follow the road out of the city"
 	signal_status.text = "Phone: Connected"
-	opening.run_state.inventory_changed.connect(_refresh_inventory)
-	_refresh_inventory(&"", 0)
+	gameplay_hud.bind_state(opening.run_state, opening.bike)
+	headlight.reparent(opening.bike, false)
+	headlight.show()
+	_update_lighting(opening.player.global_position.z)
 
 
 func _physics_process(_delta: float) -> void:
 	if not active or finished:
 		return
 	var z := opening.player.global_position.z
-	var world: WorldEnvironment = opening.get_node("WorldEnvironment")
-	world.environment.ambient_light_energy = lerpf(0.26, 0.75, smoothstep(-72.0, -44.0, z))
-	for light: OmniLight3D in $Lights.get_children():
-		light.light_energy = 0.7 * smoothstep(-72.0, -44.0, z)
+	_update_lighting(z)
 	if not network_lost and z < -57.0:
 		network_lost = true
 		signal_status.text = "Phone: No network"
@@ -93,6 +99,24 @@ func _physics_process(_delta: float) -> void:
 			chase_reached.emit(handoff_payload())
 		else:
 			opening.objective.text = "Return to the motorcycle before continuing"
+
+
+func _update_lighting(z: float) -> void:
+	var fade := smoothstep(-72.0, -46.0, z)
+	var world: WorldEnvironment = opening.get_node("WorldEnvironment")
+	var directional: DirectionalLight3D = opening.get_node("NightLight")
+	world.environment.ambient_light_energy = lerpf(0.24, 0.44, fade)
+	directional.light_energy = lerpf(0.14, 0.32, fade)
+	for index in _streetlight_profiles.size():
+		var lamp: OmniLight3D = $Lights.get_child(index)
+		var profile := _streetlight_profiles[index]
+		lamp.light_energy = profile.x * fade
+		lamp.omni_range = lerpf(3.0, profile.y, fade)
+		lamp.visible = fade > 0.005
+		var bulb: MeshInstance3D = lamp.get_node("Bulb")
+		var material: StandardMaterial3D = bulb.material_override
+		material.emission_energy_multiplier = 2.5 * fade
+	headlight.light_energy = lerpf(3.2, 0.8, fade)
 
 
 func _update_road_item(z: float) -> void:
@@ -149,7 +173,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif seller_menu and _within_reach(seller):
 		var choice: int = event.physical_keycode - KEY_1
-		if choice in range(6):
+		if choice in [Reply.TALK, Reply.COMFORT, Reply.HUG, Reply.ABUSE, 5]:
 			if choice == 5:
 				_close_seller()
 			elif _reply_available(choice):
@@ -170,7 +194,7 @@ func _refresh_seller_choices() -> void:
 		options.append("2  Comfort")
 	if _reply_available(Reply.HUG):
 		options.append("3  Hug")
-	options.append_array(["4  Ignore", "5  Abuse", "6  Leave"])
+	options.append_array(["5  Abuse", "6  Leave"])
 	opening.choices.text = "  ·  ".join(options)
 
 
@@ -195,7 +219,6 @@ func _reply(reply: Reply) -> void:
 		Reply.HUG:
 			seller_hugged = true
 			_show_cue("Temporary reaction: The tea seller takes a shaky breath and returns the hug.")
-		Reply.IGNORE: _show_cue("Temporary subtitle: Rutvik leaves the seller alone.")
 		Reply.ABUSE:
 			_show_cue("Temporary subtitle: Rutvik snaps at the tea seller.")
 			if not abuse_recorded:
@@ -210,7 +233,7 @@ func punch_seller(interactor: Node) -> void:
 	punch_recorded = true
 	seller_interacted = true
 	_close_seller()
-	_show_cue("Temporary reaction: The tea seller flinches and backs away, frightened.")
+	_show_cue("Punch landed. Temporary reaction: The tea seller flinches and backs away, frightened.")
 	opening.run_state.record_decision(RunState.Decision.PUNCH)
 
 
@@ -227,13 +250,6 @@ func _hide_silhouette() -> void:
 func _show_cue(line: String) -> void:
 	cue.text = line
 	$CueTimer.start()
-
-
-func _refresh_inventory(_item: StringName, _count: int) -> void:
-	var state := opening.run_state
-	$HUD/Supplies.text = "Water %d  ·  Taaviz %d  ·  Sticker %d  ·  Vibhuti %d" % [
-		state.quantity(RunState.WATER), state.quantity(RunState.TAAVIZ),
-		state.quantity(RunState.STICKER), state.quantity(RunState.VIBHUTI)]
 
 
 func handoff_payload() -> Dictionary:

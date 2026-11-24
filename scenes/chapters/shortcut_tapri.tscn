@@ -2,8 +2,15 @@
 
 [ext_resource type="Script" path="res://scripts/chapters/shortcut_tapri.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/chapters/tapri_station.gd" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/ui/gameplay_hud.tscn" id="3"]
 
 [sub_resource type="BoxMesh" id="Box"]
+
+[sub_resource type="StandardMaterial3D" id="StreetBulb"]
+albedo_color = Color(0.88, 0.67, 0.36, 1)
+emission_enabled = true
+emission = Color(1, 0.70, 0.32, 1)
+emission_energy_multiplier = 2.5
 
 [sub_resource type="StandardMaterial3D" id="M0"]
 albedo_color = Color(0.16, 0.18, 0.19, 1)
@@ -261,9 +268,16 @@ material_override = SubResource("M2")
 
 [node name="Street0" type="OmniLight3D" parent="Lights"]
 position = Vector3(-3.4, 3.25, -44)
-omni_range = 11.0
+omni_range = 14.0
+omni_attenuation = 1.2
 light_color = Color(1, 0.81, 0.57, 1)
-light_energy = 0.7
+light_energy = 3.0
+shadow_enabled = false
+
+[node name="Bulb" type="MeshInstance3D" parent="Lights/Street0"]
+scale = Vector3(0.43, 0.15, 0.26)
+mesh = SubResource("Box")
+material_override = SubResource("StreetBulb")
 
 [node name="Pole1" type="MeshInstance3D" parent="."]
 position = Vector3(-3.9, 1.7, -51)
@@ -273,9 +287,16 @@ material_override = SubResource("M2")
 
 [node name="Street1" type="OmniLight3D" parent="Lights"]
 position = Vector3(-3.4, 3.25, -51)
-omni_range = 11.0
+omni_range = 13.0
+omni_attenuation = 1.2
 light_color = Color(1, 0.81, 0.57, 1)
-light_energy = 0.7
+light_energy = 2.8
+shadow_enabled = false
+
+[node name="Bulb" type="MeshInstance3D" parent="Lights/Street1"]
+scale = Vector3(0.43, 0.15, 0.26)
+mesh = SubResource("Box")
+material_override = SubResource("StreetBulb")
 
 [node name="Pole2" type="MeshInstance3D" parent="."]
 position = Vector3(-3.9, 1.7, -59)
@@ -286,8 +307,15 @@ material_override = SubResource("M2")
 [node name="Street2" type="OmniLight3D" parent="Lights"]
 position = Vector3(-3.4, 3.25, -59)
 omni_range = 11.0
+omni_attenuation = 1.2
 light_color = Color(1, 0.81, 0.57, 1)
-light_energy = 0.7
+light_energy = 2.2
+shadow_enabled = false
+
+[node name="Bulb" type="MeshInstance3D" parent="Lights/Street2"]
+scale = Vector3(0.43, 0.15, 0.26)
+mesh = SubResource("Box")
+material_override = SubResource("StreetBulb")
 
 [node name="Pole3" type="MeshInstance3D" parent="."]
 position = Vector3(-3.9, 1.7, -67)
@@ -297,15 +325,40 @@ material_override = SubResource("M2")
 
 [node name="Street3" type="OmniLight3D" parent="Lights"]
 position = Vector3(-3.4, 3.25, -67)
-omni_range = 11.0
+omni_range = 9.0
+omni_attenuation = 1.2
 light_color = Color(1, 0.81, 0.57, 1)
-light_energy = 0.7
+light_energy = 1.8
+shadow_enabled = false
+
+[node name="Bulb" type="MeshInstance3D" parent="Lights/Street3"]
+scale = Vector3(0.43, 0.15, 0.26)
+mesh = SubResource("Box")
+material_override = SubResource("StreetBulb")
 
 [node name="TapriLamp" type="OmniLight3D" parent="."]
 position = Vector3(4.35, 2.3, -83.85)
-omni_range = 7.0
+omni_range = 8.0
 light_color = Color(1, 0.78, 0.5, 1)
-light_energy = 1.5
+light_energy = 2.1
+shadow_enabled = false
+
+[node name="RestroomLamp" type="OmniLight3D" parent="."]
+position = Vector3(4.75, 2.05, -89.8)
+omni_range = 4.5
+light_color = Color(1, 0.78, 0.5, 1)
+light_energy = 1.2
+shadow_enabled = false
+
+[node name="Headlight" type="SpotLight3D" parent="."]
+visible = false
+position = Vector3(0, 1.04, -0.78)
+rotation_degrees = Vector3(-9, 0, 0)
+spot_range = 18.0
+spot_angle = 32.0
+light_color = Color(0.91, 0.94, 1, 1)
+light_energy = 0.8
+shadow_enabled = false
 
 [node name="TapriSign" type="Label3D" parent="."]
 position = Vector3(4.2, 2.1, -83.4)
@@ -315,17 +368,17 @@ pixel_size = 0.009
 outline_size = 9
 
 [node name="WaterSign" type="Label3D" parent="."]
-position = Vector3(4.95, 1.63, -83.98)
-text = "WATER"
+position = Vector3(5.12, 1.64, -83.40)
+text = "WATER · INR 20"
 billboard = 1
-pixel_size = 0.006
+pixel_size = 0.008
 outline_size = 8
 
 [node name="RestroomSign" type="Label3D" parent="."]
 position = Vector3(4.85, 2, -89.1)
 text = "RESTROOM"
 billboard = 1
-pixel_size = 0.009
+pixel_size = 0.011
 outline_size = 9
 
 [node name="EndSign" type="Label3D" parent="."]
@@ -432,10 +485,7 @@ offset_left = 16.0
 offset_top = 144.0
 theme_override_constants/outline_size = 5
 
-[node name="Supplies" type="Label" parent="HUD"]
-offset_left = 16.0
-offset_top = 172.0
-theme_override_constants/outline_size = 5
+[node name="Gameplay" parent="HUD" instance=ExtResource("3")]
 
 [node name="MirrorTimer" type="Timer" parent="."]
 one_shot = true

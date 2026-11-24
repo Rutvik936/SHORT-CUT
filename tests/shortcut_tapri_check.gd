@@ -19,6 +19,7 @@ func run(scene_fixture: Fixture, assertion: Callable) -> bool:
 	fixture = scene_fixture
 	check = assertion
 	await _enter_from_opening()
+	await _check_lighting_and_hud()
 	await _check_road(true)
 	await _check_tapri()
 	await _check_handoff(false)
@@ -77,6 +78,33 @@ func _enter_from_opening() -> void:
 	await fixture.advance(180)
 
 
+func _check_lighting_and_hud() -> void:
+	await _ride_to(Vector3(0, 0.05, -45))
+	var lamp: OmniLight3D = chapter.get_node("Lights/Street0")
+	var bulb: MeshInstance3D = lamp.get_node("Bulb")
+	var material: StandardMaterial3D = bulb.material_override
+	check.call(lamp.visible and lamp.light_energy >= 2.8 and lamp.omni_range >= 11.0
+		and not lamp.shadow_enabled, "Entrance has configured local streetlight coverage")
+	check.call(material.emission_enabled and material.emission_energy_multiplier > 1.0 and bulb.is_visible_in_tree(),
+		"Entrance bulb has visible emissive geometry")
+	for meter: StringName in RunState.METERS:
+		var previous := state.meter_value(meter)
+		var change := -3.0 if previous > 90.0 else 3.0
+		state.change_meter(meter, change)
+		var current := state.meter_value(meter)
+		check.call(is_equal_approx(chapter.gameplay_hud.meter_bars[meter].value, current)
+			and chapter.gameplay_hud.meter_labels[meter].text.contains("%.0f / 100" % current),
+			"HUD immediately updates " + String(meter))
+		state.change_meter(meter, -change)
+	check.call(chapter.gameplay_hud.inventory.text.contains("Water  1 / 4")
+		and chapter.gameplay_hud.inventory.text.contains("Taaviz  0 / 2")
+		and chapter.gameplay_hud.inventory.text.contains("Vibhuti  0 / 3")
+		and chapter.gameplay_hud.inventory.text.contains("Sticker  None"), "HUD displays quantities, capacities and sticker state")
+	check.call(chapter.gameplay_hud.bike_status.text.contains("Fuel")
+		and chapter.gameplay_hud.bike_status.text.contains("Speed")
+		and not chapter.gameplay_hud.inventory.text.contains("Karma"), "HUD displays bike data without numerical karma")
+
+
 func _check_road(crush: bool) -> void:
 	var initial_karma: int = state.snapshot().karma
 	if crush:
@@ -95,6 +123,10 @@ func _check_road(crush: bool) -> void:
 			and not chapter.cue.text.contains("whisper"), "Avoiding the charm carries no penalty")
 		await _ride_to(Vector3(0, 0.05, -53.36))
 		check.call(chapter.road_item == TapriChapter.RoadItem.AVOIDED, "Avoid outcome remains latched on return")
+	await _ride_to(Vector3(0, 0.05, -61))
+	var lamp: OmniLight3D = chapter.get_node("Lights/Street0")
+	check.call(lamp.visible and lamp.light_energy > 0.0 and lamp.light_energy < 2.0
+		and lamp.omni_range < 12.0, "Isolation progressively reduces lamp intensity and range")
 	var camera: Camera3D = opening.player.get_node("Camera3D")
 	var look := camera.rotation
 	await _ride_to(Vector3(0, 0.05, -67))
@@ -107,6 +139,16 @@ func _check_road(crush: bool) -> void:
 	await _ride_to(Vector3(0, 0.05, -65))
 	await _ride_to(Vector3(0, 0.05, -67))
 	check.call(not opening.bike.get_node("Mirror/Silhouette").visible, "Mirror expires and cannot replay")
+	await _ride_to(Vector3(0, 0.05, -73))
+	check.call(not lamp.visible and lamp.light_energy == 0.0, "Streetlight coverage ends before tapri")
+	check.call(chapter.headlight.get_parent() == opening.bike and chapter.headlight.visible
+		and chapter.headlight.spot_range >= 15.0 and chapter.headlight.light_energy > 2.0
+		and not chapter.headlight.shadow_enabled, "Dark approach uses a bike-mounted headlight")
+	var tapri_lamp: OmniLight3D = chapter.get_node("TapriLamp")
+	var restroom_lamp: OmniLight3D = chapter.get_node("RestroomLamp")
+	check.call(tapri_lamp.light_color.b < tapri_lamp.light_color.g and tapri_lamp.light_energy > 1.0
+		and restroom_lamp.light_color.b < restroom_lamp.light_color.g,
+		"Tapri and restroom retain warm local illumination")
 
 
 func _check_tapri() -> void:
@@ -129,12 +171,24 @@ func _check_tapri() -> void:
 		and not chapter.seller_hugged, "Hug remains unavailable after talk alone")
 	await _aim_and_interact(chapter.seller, Vector3(3.65, 0.05, -82.9))
 	_choice(KEY_4)
-	check.call(state.snapshot().karma == 1 and not chapter.positive_claimed, "Ignore remains neutral and permits a return")
+	check.call(chapter.seller_menu and not opening.choices.text.contains("Ignore") and state.snapshot().karma == 1,
+		"Ignore option is absent and key 4 has no effect")
+	_choice(KEY_6)
+	check.call(not chapter.seller_menu and state.snapshot().karma == 1 and not chapter.positive_claimed,
+		"Leave is neutral and permits a return")
+	await _aim_and_interact(chapter.seller, Vector3(3.65, 0.05, -82.9))
+	fixture.place_player(Vector3(0, 0.05, -81))
+	await fixture.advance()
+	check.call(not chapter.seller_menu and state.snapshot().karma == 1, "Walking away closes interaction without penalty")
 	await _aim_and_interact(chapter.seller, Vector3(3.65, 0.05, -82.9))
 	_choice(KEY_2)
 	check.call(state.snapshot().karma == 2 and state.quantity(RunState.TAAVIZ) == 1
 		and state.quantity(RunState.STICKER) == 1 and state.quantity(RunState.VIBHUTI) == 1,
-		"Comfort after ignore grants karma and all three rewards without a hug")
+		"Comfort after leaving grants karma and all three rewards without a hug")
+	check.call(chapter.gameplay_hud.inventory.text.contains("Taaviz  1 / 2")
+		and chapter.gameplay_hud.inventory.text.contains("Vibhuti  1 / 3")
+		and chapter.gameplay_hud.inventory.text.contains("Sticker  Fitted")
+		and opening.karma.text == "Karma improved", "Rewards and qualitative karma update without exposing a score")
 	check.call(opening.subtitle.text.contains("himmat") and opening.choices.text.contains("Hug")
 		and not opening.choices.text.contains("Comfort"), "Comfort displays the temporary line and unlocks optional hug")
 	_choice(KEY_6)
@@ -156,18 +210,31 @@ func _check_tapri() -> void:
 	check.call(state.snapshot().karma == 1 and state.quantity(RunState.TAAVIZ) == 1,
 		"Abuse applies one provisional negative change without duplicating or removing rewards")
 
-	for attempt in range(4):
+	await _aim_and_interact(chapter.get_node("Water"), Vector3(4.95, 0.05, -82.4))
+	check.call(chapter.get_node("WaterSign").text.contains("INR 20")
+		and chapter.cue.text.contains("INR 20 paid") and chapter.gameplay_hud.inventory.text.contains("Water  2 / 4"),
+		"Water marker, paid feedback and immediate purchase HUD")
+	for attempt in range(3):
 		await _aim_and_interact(chapter.get_node("Water"), Vector3(4.95, 0.05, -82.4))
 	check.call(state.quantity(RunState.WATER) == 4 and state.meter_value(&"health") == 60
 		and state.meter_value(&"fear") == 35 and state.meter_value(&"bladder") == 35,
 		"Water purchase adds inventory up to capacity without drinking")
+	check.call(chapter.cue.text.contains("inventory is full") and chapter.gameplay_hud.inventory.text.contains("Water  4 / 4"),
+		"Full inventory rejects purchase and reports the limit")
 	_choice(KEY_U)
 	check.call(state.quantity(RunState.WATER) == 3 and state.meter_value(&"health") == 80
 		and state.meter_value(&"fear") == 20 and state.meter_value(&"bladder") == 60,
 		"Separate drink applies the existing configured effects")
+	check.call(chapter.gameplay_hud.inventory.text.contains("Water  3 / 4")
+		and chapter.gameplay_hud.meter_bars[&"health"].value == 80
+		and chapter.gameplay_hud.meter_bars[&"fear"].value == 20
+		and chapter.gameplay_hud.meter_bars[&"bladder"].value == 60, "Drinking updates all affected HUD values")
 	await _aim_and_interact(chapter.get_node("RestroomMarker"), Vector3(4.75, 0.05, -89.2))
 	check.call(chapter.restroom_used and state.meter_value(&"bladder") == 0 and state.quantity(RunState.WATER) == 3
 		and state.meter_value(&"health") == 80 and not chapter.finished, "Restroom resets bladder and retains inventory and health")
+	check.call(chapter.cue.text.contains("Used the tapri restroom")
+		and chapter.gameplay_hud.meter_bars[&"bladder"].value == 0
+		and chapter.gameplay_hud.inventory.text.contains("Water  3 / 4"), "Restroom feedback and HUD reflect bladder reset")
 	await _aim_player(chapter.seller.global_position + Vector3.UP * 0.45, Vector3(3.65, 0.05, -83.55))
 	await _primary()
 	check.call(chapter.punch_recorded and state.quantity(RunState.TAAVIZ) == 1
@@ -193,7 +260,8 @@ func _check_punch() -> void:
 	var chest := chapter.seller.global_position + Vector3.UP * 0.45
 	await _aim_player(chest, Vector3(3.65, 0.05, -82.6))
 	await _primary()
-	check.call(not chapter.punch_recorded, "Punch respects its shorter range")
+	check.call(not chapter.punch_recorded and not chapter.cue.text.contains("Punch landed"),
+		"A punch miss respects range and gives no landed feedback")
 	var close_position := Vector3(3.65, 0.05, -83.48)
 	await _aim_player(chest, close_position)
 	var wall := StaticBody3D.new()
@@ -206,7 +274,8 @@ func _check_punch() -> void:
 	fixture.room.add_child(wall)
 	await fixture.advance()
 	await _primary()
-	check.call(not chapter.punch_recorded, "An occluder takes priority over the seller")
+	check.call(not chapter.punch_recorded and not chapter.cue.text.contains("Punch landed"),
+		"An occluder blocks the seller and landed feedback")
 	wall.queue_free()
 	await fixture.advance()
 
@@ -239,7 +308,8 @@ func _check_punch() -> void:
 	opening.player._handle_gameplay_input(_click(), true)
 	await fixture.advance()
 	check.call(chapter.punch_recorded and state.snapshot().karma == -1
-		and chapter.cue.text.contains("frightened"), "Captured left-click punches once and applies the frightened reaction")
+		and chapter.cue.text.contains("frightened") and chapter.cue.text.contains("Punch landed"),
+		"Captured left-click punches once and displays landed feedback and frightened reaction")
 	await _primary()
 	check.call(chapter.punch_recorded and state.snapshot().karma == -1 and not chapter.positive_claimed
 		and state.quantity(RunState.TAAVIZ) == 0 and state.quantity(RunState.STICKER) == 0

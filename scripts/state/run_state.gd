@@ -133,6 +133,10 @@ func quantity(item: StringName) -> int:
 	return _inventory.get(item, 0)
 
 
+func item_capacity(item: StringName) -> int:
+	return _items[item].capacity if _items.has(item) else 0
+
+
 ## A stable source ID can grant its reward once per run.
 func grant_item(item: StringName, count: int, source: StringName) -> bool:
 	if count <= 0 or source == &"" or _claimed_sources.has(source) or not _items.has(item):
