@@ -9,6 +9,12 @@ const RunState := preload("res://scripts/state/run_state.gd")
 @onready var readout: Label = $Readout
 
 
+func _ready() -> void:
+	bike.allow_pull_humor = true
+	run_state.dialogue_requested.connect($OptionalSubtitle.show_line)
+	run_state.run_started.connect($OptionalSubtitle.clear)
+
+
 func _process(_delta: float) -> void:
 	readout.text = ("Fuel %.1f / %.1f   |   Speed %.1f m/s   |   Engine %s   |   Stamina %.0f   |   Sticker %s\n"
 		+ "TEST: 1 Empty tank   ·   2 Refuel   ·   3 Grant sticker   ·   4 Deplete stamina") % [

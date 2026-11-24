@@ -9,6 +9,7 @@ signal inventory_changed(item: StringName, quantity: int)
 signal karma_notice(improved: bool)
 signal taaviz_triggered
 signal stun_requested(duration_seconds: float)
+signal dialogue_requested(subtitle: String)
 
 enum Decision { GOOD, IGNORE, ABUSE, PUNCH }
 
@@ -26,6 +27,7 @@ var _bounds: Dictionary[StringName, Vector2] = {}
 var _items: Dictionary[StringName, ItemDefinition] = {}
 var _inventory: Dictionary[StringName, int] = {}
 var _claimed_sources: Dictionary[StringName, bool] = {}
+var _played_dialogue: Dictionary[StringName, bool] = {}
 var _karma := 0
 var _taaviz_earned := 0
 var _sprint_exhausted := false
@@ -53,6 +55,7 @@ func start_new_run() -> void:
 			_items[item.id] = item
 			_inventory[item.id] = 0
 	_claimed_sources.clear()
+	_played_dialogue.clear()
 	_karma = 0
 	_taaviz_earned = 0
 	_sprint_exhausted = false
@@ -191,12 +194,21 @@ func throw_vibhuti() -> bool:
 	return true
 
 
+## Callers decide when dialogue is safe. Each ID plays once per run.
+func request_dialogue_once(event_id: StringName, subtitle: String) -> void:
+	if _played_dialogue.has(event_id):
+		return
+	_played_dialogue[event_id] = true
+	dialogue_requested.emit(subtitle)
+
+
 ## Detached values for future checkpoint work. Restore policy is deferred.
 func snapshot() -> Dictionary:
 	return {
 		"meters": _meters.duplicate(),
 		"inventory": _inventory.duplicate(),
 		"claimed_sources": _claimed_sources.duplicate(),
+		"played_dialogue": _played_dialogue.duplicate(),
 		"karma": _karma,
 		"taaviz_earned": _taaviz_earned,
 		"sprint_exhausted": _sprint_exhausted,

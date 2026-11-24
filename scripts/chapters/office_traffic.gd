@@ -43,6 +43,8 @@ var _phone_time := 0.0
 
 func _ready() -> void:
 	run_state.karma_notice.connect(_show_karma_notice)
+	run_state.dialogue_requested.connect($HUD/OptionalSubtitle.show_line)
+	run_state.run_started.connect($HUD/OptionalSubtitle.clear)
 	$HUD/NoticeTimer.timeout.connect(karma.set_text.bind(""))
 	_set_stage(Stage.OFFICE)
 
@@ -82,6 +84,7 @@ func _physics_process(delta: float) -> void:
 				shortcut_reached.emit(handoff_payload())
 		Stage.LOOP:
 			_advance_loop()
+	bike.allow_pull_humor = (stage == Stage.CHOICE or stage == Stage.LOOP) and subtitle.text.is_empty()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -224,6 +227,8 @@ func _set_gate(gate: StaticBody3D, closed: bool) -> void:
 
 func _set_stage(next: Stage) -> void:
 	stage = next
+	bike.allow_pull_humor = false
+	$HUD/OptionalSubtitle.clear()
 	subtitle.text = ""
 	choices.text = ""
 	match stage:

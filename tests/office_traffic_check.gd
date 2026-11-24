@@ -254,6 +254,14 @@ func _check_collision_and_jump() -> void:
 	Input.action_release("move_forward")
 	check.call(chapter.bike.position.z < start.z - 0.2 and absf(pushing_peak - bike_y) < 0.05,
 		"Empty bike pushes clear and pushing prevents jumping")
+	chapter.run_state.change_meter(&"stamina", 20.2 - chapter.run_state.meter_value(&"stamina"))
+	Input.action_press("move_back")
+	await fixture.advance(20)
+	Input.action_release("move_back")
+	check.call(chapter.stage == Chapter.Stage.CALL and not chapter.bike.allow_pull_humor
+		and chapter.run_state.snapshot().played_dialogue.is_empty()
+		and chapter.get_node("HUD/OptionalSubtitle").text.is_empty(),
+		"Chapter phone context blocks pulling humor without consuming it")
 
 
 func _jump_peak() -> float:

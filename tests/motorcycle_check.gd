@@ -78,6 +78,7 @@ func run(scene_fixture: Fixture, assertion: Callable) -> bool:
 	await _check_fuel_and_collision()
 	await _check_pushing()
 	await _check_reverse()
+	await _check_backward_pulling()
 	return true
 
 
@@ -280,6 +281,96 @@ func _check_reverse() -> void:
 	check.call(bike.mode == Motorcycle.Mode.RIDING and run_state.meter_value(&"stamina") == before_mount
 		and run_state.snapshot().stamina_delay_remaining > 0.0,
 		"Sprint cooldown survives mounting")
+
+
+func _check_backward_pulling() -> void:
+	await _press(KEY_E)
+	bike.position = Vector3(0, 0.05, -4)
+	bike.rotation.y = 0.0
+	fixture.place_player(Vector3(0, 0.05, -1.55))
+	run_state.start_new_run()
+	bike.drain_fuel(bike.fuel)
+	await fixture.advance(12)
+	await _aim_at_bike()
+	await _press(KEY_G)
+	check.call(bike.mode == Motorcycle.Mode.PUSHING, "G engages manual bike handling")
+	Input.action_press("move_forward")
+	await fixture.advance(18)
+	Input.action_release("move_forward")
+	Input.action_press("move_back")
+	await fixture.advance(1)
+	check.call(bike.get_real_velocity().dot(bike.global_basis.z) < 0.0,
+		"Changing to S first slows forward motion")
+	await fixture.advance(25)
+	check.call(absf(bike.speed() - bike.pull_speed) < 0.01
+		and bike.get_real_velocity().dot(bike.global_basis.z) > 0.0 and bike.fuel == 0.0
+		and not bike.engine_running, "S pulls an empty bike backward at the configured cap", bike.speed())
+	var stamina := run_state.meter_value(&"stamina")
+	await fixture.advance(12)
+	check.call(is_equal_approx(run_state.meter_value(&"stamina"),
+		stamina - bike.pull_stamina_per_second * 12 / Engine.physics_ticks_per_second),
+		"Pulling applies only the backward stamina cost")
+	var yaw := bike.rotation.y
+	Input.action_press("move_right")
+	await fixture.advance(12)
+	Input.action_release("move_right")
+	player.apply_mouse_look(Vector2(100, 0))
+	check.call(bike.rotation.y > yaw + 0.1 and absf(camera.rotation.y) > 0.2,
+		"Backward pull steers while camera look remains independent")
+	Input.action_press("move_forward")
+	var stopped := bike.position
+	await fixture.advance(10)
+	check.call(bike.position.distance_to(stopped) < 0.02, "Simultaneous W and S produce no travel")
+	Input.action_release("move_forward")
+	var player_height: float = player.global_position.y
+	Input.action_press("jump")
+	await fixture.advance(12)
+	Input.action_release("jump")
+	check.call(is_equal_approx(player.global_position.y, player_height), "Jump is disabled while pulling")
+
+	var label: Label = fixture.room.get_node("StatusHUD/OptionalSubtitle")
+	var lines: Array[String] = []
+	run_state.dialogue_requested.connect(func(line): lines.append(line))
+	bike.allow_pull_humor = false
+	run_state.change_meter(&"stamina", 20.2 - run_state.meter_value(&"stamina"))
+	await fixture.advance(8)
+	check.call(lines.is_empty() and label.text.is_empty(), "Unsafe context suppresses low-stamina humor")
+	bike.allow_pull_humor = true
+	await fixture.advance(5)
+	check.call(lines == [Motorcycle.PULL_LINE] and label.text == Motorcycle.PULL_LINE,
+		"Safe low-stamina pull displays the approved subtitle once")
+	run_state.change_meter(&"stamina", 0.01 - run_state.meter_value(&"stamina"))
+	await fixture.advance(15)
+	check.call(bike.speed() < 0.01 and run_state.meter_value(&"stamina") == 0.0,
+		"Exhausted pull stops and held input does not resume movement")
+	Input.action_release("move_back")
+	await fixture.advance(12)
+	check.call(run_state.meter_value(&"stamina") == 0.0, "Pull depletion honors the shared half-second recovery delay")
+	await fixture.advance(12)
+	check.call(run_state.meter_value(&"stamina") > 0.0, "Neutral input allows recovery after the delay")
+	Input.action_press("move_back")
+	await fixture.advance(6)
+	check.call(bike.speed() > 0.0 and lines.size() == 1, "New press resumes pull without replaying dialogue")
+	Input.action_release("move_back")
+	await fixture.advance(12)
+
+	# Pull toward the back of the existing barrier using the same bike and player.
+	bike.position = Vector3(0, 0.05, -12.5)
+	bike.rotation.y = 0.0
+	run_state.change_meter(&"stamina", 100.0)
+	await fixture.advance(8)
+	await _drive("move_back", 140)
+	check.call(bike.position.z < -11.25 and bike.position.z > -11.4 and bike.speed() < 0.05
+		and player.global_position.z < -10.6, "Barrier stops backward pull and attached player stays on the safe side")
+	var contact := bike.position
+	await _drive("move_forward", 35)
+	check.call(bike.position.z < contact.z - 0.5, "Forward pushing frees the bike after blocked pulling")
+	await _press(KEY_G)
+	check.call(bike.mode == Motorcycle.Mode.PARKED and not interaction.has_vehicle(),
+		"G safely releases the bike after pulling")
+	run_state.start_new_run()
+	run_state.request_dialogue_once(&"motorcycle_pull_low_stamina", Motorcycle.PULL_LINE)
+	check.call(lines.size() == 2, "A new run clears one-shot dialogue history")
 
 
 func _check_recovery(ticks: int, label: String) -> void:

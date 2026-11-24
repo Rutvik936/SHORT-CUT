@@ -3,6 +3,7 @@ extends CharacterBody3D
 const RunState := preload("res://scripts/state/run_state.gd")
 enum Mode { PARKED, RIDING, PUSHING }
 const DIRECT_SUPERNATURAL := &"direct_supernatural"
+const PULL_LINE := "Bhai, kaash gym kar liya hota... sirf membership lene se body nahi banti!"
 
 @export var run_state: RunState
 @export var fuel_consumption_enabled := true
@@ -15,8 +16,13 @@ const DIRECT_SUPERNATURAL := &"direct_supernatural"
 @export_range(0.1, 10.0, 0.1) var reverse_acceleration := 2.0
 @export_range(0.0, 100.0, 0.1) var reverse_stamina_per_second := 6.0
 @export_range(0.1, 5.0, 0.1) var push_speed := 1.5
+@export_range(0.1, 5.0, 0.1) var pull_speed := 0.75
+@export_range(0.1, 30.0, 0.1) var manual_acceleration := 8.0
 @export_range(0.1, 5.0, 0.1) var push_steering_rate := 1.0
 @export_range(0.0, 100.0, 0.1) var push_stamina_per_second := 12.0
+@export_range(0.0, 100.0, 0.1) var pull_stamina_per_second := 15.0
+@export_range(0.0, 1.0, 0.01) var low_pull_stamina_ratio := 0.20
+@export var allow_pull_humor := false
 @export_range(0.1, 1000.0, 0.1) var fuel_capacity := 20.0
 @export_range(0.0, 1000.0, 0.1) var initial_fuel := 20.0
 @export_range(0.0, 10.0, 0.01) var idle_fuel_per_second := 0.1
@@ -33,6 +39,7 @@ var _speed := 0.0
 var _operator: Node
 var _blocked_exit := false
 var _reverse_exhausted := false
+var _manual_exhausted := false
 
 
 func _ready() -> void:
@@ -72,7 +79,7 @@ func active_prompt() -> String:
 	if _blocked_exit:
 		return "Exit blocked · move the bike to clear space"
 	if mode == Mode.PUSHING:
-		return "W  Push   ·   A/D  Steer   ·   G  Release"
+		return "W  Push   ·   S  Pull   ·   A/D  Steer   ·   G  Release"
 	if _speed < 0.0:
 		return "Release S to stop reversing"
 	var exit_hint := "E  Dismount   ·   S  Reverse" if _speed == 0.0 else "S  Brake before dismounting"
@@ -108,13 +115,11 @@ func _physics_process(delta: float) -> void:
 		_update_riding(throttle, brake, delta)
 		_steer(steer, steering_rate, delta)
 	elif mode == Mode.PUSHING:
-		var available := run_state.meter_value(&"stamina") - run_state.meter_bounds(&"stamina").x
-		_speed = throttle * push_speed if available > 0.0 else 0.0
-		if push_stamina_per_second > 0.0:
-			_speed *= minf(1.0, available / (push_stamina_per_second * delta))
+		_update_manual_motion(throttle, brake, delta)
 		_steer(steer, push_steering_rate, delta)
 
 	var reversing := mode == Mode.RIDING and _speed < 0.0
+	var pulling := mode == Mode.PUSHING and _speed < 0.0
 	var horizontal := -global_basis.z * _speed
 	velocity.x = horizontal.x
 	velocity.z = horizontal.z
@@ -127,7 +132,7 @@ func _physics_process(delta: float) -> void:
 			break
 
 	var travel := get_position_delta()
-	_update_stamina(throttle, reversing, travel, delta)
+	_update_stamina(throttle > 0.0 or brake > 0.0, reversing, pulling, travel, delta)
 	if mode != Mode.PARKED:
 		_sync_player()
 
@@ -162,16 +167,36 @@ func _update_reverse(amount: float, delta: float) -> void:
 		_speed = maxf(_speed, -max_reverse_speed * available / (reverse_stamina_per_second * delta))
 
 
-func _update_stamina(throttle: float, reversing: bool, travel: Vector3, delta: float) -> void:
+func _update_manual_motion(forward: float, backward: float, delta: float) -> void:
+	if forward == 0.0 and backward == 0.0:
+		_manual_exhausted = false
+	var available := run_state.meter_value(&"stamina") - run_state.meter_bounds(&"stamina").x
+	if available <= 0.0 or _manual_exhausted:
+		_manual_exhausted = forward > 0.0 or backward > 0.0
+		_speed = 0.0
+		return
+	if forward > 0.0 and backward > 0.0:
+		_speed = 0.0
+		return
+	var target := forward * push_speed - backward * pull_speed
+	if target * _speed < 0.0:
+		target = 0.0
+	_speed = move_toward(_speed, target, manual_acceleration * delta)
+
+
+func _update_stamina(manual_input: bool, reversing: bool, pulling: bool, travel: Vector3, delta: float) -> void:
 	if run_state == null or mode == Mode.PARKED:
 		return
 	if mode == Mode.PUSHING:
-		if is_zero_approx(throttle):
-			run_state.recover_stamina(delta)
-		elif Vector2(travel.x, travel.z).length_squared() > 0.000001:
-			run_state.change_meter(&"stamina", -push_stamina_per_second * delta)
+		if absf(travel.dot(global_basis.z)) > 0.001:
+			var cost := pull_stamina_per_second if pulling else push_stamina_per_second
+			run_state.change_meter(&"stamina", -cost * delta)
+			if pulling and allow_pull_humor:
+				var bounds := run_state.meter_bounds(&"stamina")
+				if run_state.meter_value(&"stamina") <= lerpf(bounds.x, bounds.y, low_pull_stamina_ratio):
+					run_state.request_dialogue_once(&"motorcycle_pull_low_stamina", PULL_LINE)
 		else:
-			run_state.recover_stamina(delta, false)
+			run_state.recover_stamina(delta, not manual_input)
 	elif reversing and travel.dot(global_basis.z) > 0.001:
 		run_state.change_meter(&"stamina", -reverse_stamina_per_second * delta)
 	elif not reversing or _speed == 0.0:
@@ -200,5 +225,6 @@ func _try_leave() -> void:
 			_operator = null
 			_blocked_exit = false
 			_reverse_exhausted = false
+			_manual_exhausted = false
 			return
 	_blocked_exit = true
