@@ -66,3 +66,9 @@ position = Vector3(-1.48, 0.06, 0)
 
 [node name="Right" type="Marker3D" parent="Exits"]
 position = Vector3(1.48, 0.06, 0)
+
+[node name="Rear" type="Marker3D" parent="Exits"]
+position = Vector3(0, 0.06, 1.48)
+
+[node name="Front" type="Marker3D" parent="Exits"]
+position = Vector3(0, 0.06, -1.48)

@@ -5,6 +5,7 @@ enum Mode { PARKED, RIDING, PUSHING }
 const DIRECT_SUPERNATURAL := &"direct_supernatural"
 
 @export var run_state: RunState
+@export var fuel_consumption_enabled := true
 @export_range(0.1, 30.0, 0.1) var max_speed := 8.0
 @export_range(0.1, 30.0, 0.1) var acceleration := 4.0
 @export_range(0.1, 40.0, 0.1) var brake_rate := 12.0
@@ -134,7 +135,7 @@ func _physics_process(delta: float) -> void:
 func _update_riding(throttle: float, brake: float, delta: float) -> void:
 	if brake == 0.0:
 		_reverse_exhausted = false
-	if engine_running:
+	if engine_running and fuel_consumption_enabled:
 		var drive_throttle := throttle if brake == 0.0 and _speed >= 0.0 else 0.0
 		drain_fuel((idle_fuel_per_second + drive_throttle * throttle_fuel_per_second) * delta)
 	if brake > 0.0 and _speed > 0.0:

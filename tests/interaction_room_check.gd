@@ -88,6 +88,11 @@ func run(scene_fixture: MovementRoomFixture, check: Callable) -> bool:
 	Input.action_release("move_forward")
 	_check.call(not echo_queued and player.is_hiding() and player.position.is_equal_approx(spot.hide_position),
 		"Hiding locks movement and held E does not dispatch again")
+	Input.action_press("jump")
+	await fixture.advance(8)
+	Input.action_release("jump")
+	_check.call(player.is_hiding() and player.position.is_equal_approx(spot.hide_position),
+		"Jump is disabled while hiding")
 
 	prop.freeze = true
 	prop.global_position = spot.exit_position + Vector3(0.0, 0.5, 0.0)

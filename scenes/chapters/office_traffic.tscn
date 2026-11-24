@@ -133,6 +133,31 @@ run_state = NodePath("../RunState")
 [node name="Motorcycle" parent="." node_paths=PackedStringArray("run_state") instance=ExtResource("4")]
 position = Vector3(0, 0.08, -5.3)
 run_state = NodePath("../RunState")
+fuel_consumption_enabled = false
+
+[node name="ShortcutSign" type="Label3D" parent="."]
+position = Vector3(-1.5, 2.8, -32.2)
+pixel_size = 0.011
+billboard = 1
+outline_size = 10
+text = "SHORTCUT\n↑  STRAIGHT"
+font_size = 36
+
+[node name="MainRoadSign" type="Label3D" parent="."]
+position = Vector3(3, 2.8, -29.8)
+pixel_size = 0.011
+billboard = 1
+outline_size = 10
+text = "MAIN ROAD\n→  TRAFFIC"
+font_size = 36
+
+[node name="ReturnSign" type="Label3D" parent="."]
+position = Vector3(8, 2.8, -18)
+pixel_size = 0.011
+billboard = 1
+outline_size = 10
+text = "TRAFFIC RETURN\nFollow the lane back"
+font_size = 32
 
 [node name="Ground" type="StaticBody3D" parent="."]
 position = Vector3(4.5, -0.2, -13)

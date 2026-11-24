@@ -124,10 +124,17 @@ func sync_vehicle_pose(pose: Transform3D) -> void:
 func try_leave_vehicle(exit_position: Vector3) -> bool:
 	if not _can_stand_at(exit_position, _vehicle_collision.y):
 		return false
-	var origin := player.global_position + Vector3.UP * 0.9
-	var ray := PhysicsRayQueryParameters3D.create(origin, exit_position + Vector3.UP * 0.9,
-		_vehicle_collision.y, [player.get_rid(), vehicle.get_rid()])
-	if not player.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+	var pose := player_collision.global_transform
+	# Raise the sweep above floor contact while still testing the standing capsule width.
+	pose.origin.y += 0.06
+	var query := _shape_query(player_collision.shape, pose, _vehicle_collision.y,
+		[player.get_rid(), vehicle.get_rid()])
+	var space := player.get_world_3d().direct_space_state
+	if not space.intersect_shape(query, 1).is_empty():
+		return false
+	query.motion = exit_position - player.global_position
+	query.motion.y -= 0.06
+	if space.cast_motion(query)[0] < 1.0:
 		return false
 	_move_player_to(exit_position)
 	player.rotate_y(camera.rotation.y)

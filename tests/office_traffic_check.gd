@@ -17,10 +17,11 @@ func run(scene_fixture: Fixture, assertion: Callable) -> bool:
 	await _check_opening_route()
 	await _check_response_and_handoff()
 	for choice in [RunState.Decision.IGNORE, RunState.Decision.ABUSE, RunState.Decision.PUNCH]:
-		await fixture.cleanup()
-		fixture.setup()
-		chapter = fixture.room
+		await _fresh()
 		await _check_alternate_response(choice)
+	await _check_phone_branches()
+	await _fresh()
+	await _check_collision_and_jump()
 	return true
 
 
@@ -39,12 +40,14 @@ func _check_opening_route() -> void:
 	Input.parse_input_event(walk)
 	Input.flush_buffered_events()
 	check.call(chapter.stage == Chapter.Stage.CALL and chapter.call_triggered and not chapter.departed
-		and chapter.subtitle.text.contains("critically ill"), "Walking to the bike triggers the emergency call")
-	check.call(not chapter.get_node("ParkingGate/Collision").disabled, "Call blocks departure until acknowledged")
+		and chapter.phone == Chapter.Phone.FIRST and not chapter.subtitle.text.contains("critically ill"),
+		"Approaching the bike rings the phone without revealing the emergency")
+	check.call(not chapter.get_node("ParkingGate/Collision").disabled, "Call blocks departure until the emergency is known")
 	_choice_key(KEY_1)
 	await fixture.advance()
-	check.call(chapter.stage == Chapter.Stage.PARKING and chapter.call_acknowledged
-		and chapter.get_node("ParkingGate/Collision").disabled, "Acknowledgment unlocks the parking exit")
+	check.call(chapter.stage == Chapter.Stage.PARKING and chapter.emergency_known
+		and chapter.subtitle.text.contains("critically ill") and chapter.get_node("ParkingGate/Collision").disabled,
+		"Answering the first call reveals the emergency and unlocks the parking exit")
 	check.call(not chapter.choose(0), "Call cannot trigger again in parking")
 
 	_bike_key(KEY_E)
@@ -57,6 +60,8 @@ func _check_opening_route() -> void:
 	await fixture.advance()
 	check.call(chapter.departed and chapter.encounter_triggered and chapter.stage == Chapter.Stage.RESPONSE,
 		"Riding through parking and traffic triggers the encounter in order")
+	check.call(is_equal_approx(chapter.bike.fuel, chapter.bike.initial_fuel)
+		and not chapter.bike.fuel_consumption_enabled, "Opening ride preserves fuel")
 	check.call(chapter.subtitle.text.contains("bumps the bike") and chapter.response == -1
 		and chapter.run_state.snapshot().karma == 0 and not chapter.get_node("TrafficGate/Collision").disabled,
 		"Bump opens response choices with traffic exit gated and karma unchanged")
@@ -85,33 +90,44 @@ func _check_response_and_handoff() -> void:
 	state.change_meter(&"fear", 17.0)
 	var fuel := chapter.bike.fuel
 	_choice_key(KEY_2)
-	check.call(chapter.stage == Chapter.Stage.LOOP and chapter.refusals == 1, "Refusal opens the traffic detour")
+	check.call(chapter.stage == Chapter.Stage.CHOICE and chapter.refusals == 0,
+		"Numbered dialogue keys cannot select either road")
+	await _place_bike(Vector3(8, 0.05, -29.5))
+	check.call(chapter.stage == Chapter.Stage.LOOP and chapter.refusals == 1, "Riding into the main road starts the detour")
 	await _place_bike(Vector3(0, 0.05, -27))
 	check.call(chapter.stage == Chapter.Stage.LOOP, "Junction cannot skip the detour")
-	await _place_bike(Vector3(8, 0.05, -29.5))
+	await _place_bike(Vector3(0, 0.05, -36.5))
+	check.call(chapter.stage == Chapter.Stage.LOOP and not chapter.shortcut_accepted, "Committed detour cannot bypass its return")
 	await _place_bike(Vector3(8, 0.05, -16.4))
 	await _place_bike(Vector3(0, 0.05, -27))
-	check.call(chapter.stage == Chapter.Stage.CHOICE and notices.size() == 1
+	check.call(chapter.stage == Chapter.Stage.CHOICE and chapter.completed_detours == 1 and notices.size() == 1
 		and chapter.call_triggered and chapter.encounter_triggered,
 		"Detour returns to choice without replaying call, bump, or karma")
 	var received: Array[Dictionary] = []
 	chapter.shortcut_reached.connect(func(payload): received.append(payload))
-	_choice_key(KEY_1)
-	check.call(chapter.stage == Chapter.Stage.SHORTCUT_OPEN and chapter.shortcut_accepted,
-		"Acceptance opens the shortcut handoff")
+	await _place_bike(Vector3(8, 0.05, -29.5))
+	await _place_bike(Vector3(8, 0.05, -16.4))
+	await _place_bike(Vector3(0, 0.05, -27))
+	check.call(chapter.stage == Chapter.Stage.CHOICE and chapter.completed_detours == 2
+		and chapter.subtitle.text.contains("frustrated"), "Second completed detour raises narrative pressure")
 	await _place_bike(Vector3(0, 0.05, -36.5))
 	check.call(chapter.stage == Chapter.Stage.HANDOFF and received.size() == 1,
 		"Crossing the shortcut threshold emits exactly one handoff")
 	var payload := chapter.handoff_payload()
 	check.call(payload.run.karma == 1 and payload.run.inventory[RunState.WATER] == 1
 		and payload.run.meters[&"fear"] == 17.0 and is_equal_approx(payload.bike_fuel, fuel)
-		and payload.bike_mode == Motorcycle.Mode.RIDING and payload.flags.refusals == 1
-		and payload.flags.call_acknowledged and payload.flags.departed and payload.flags.response == 0
+		and payload.bike_mode == Motorcycle.Mode.RIDING and payload.flags.refusals == 2
+		and payload.flags.completed_detours == 2
+		and payload.flags.emergency_known and payload.flags.departed and payload.flags.response == 0
 		and payload.flags.shortcut_accepted and (received.is_empty() or received[0].flags == payload.flags),
 		"Handoff retains meters, inventory, karma, fuel, mounted state, and story flags")
 	await _place_bike(Vector3(0, 0.05, -31))
 	await _place_bike(Vector3(0, 0.05, -36.5))
 	check.call(received.size() == 1, "Reentering the handoff zone is inert")
+	_bike_key(KEY_F)
+	await fixture.advance(12)
+	check.call(chapter.bike.fuel_consumption_enabled and chapter.bike.fuel < fuel,
+		"Normal engine fuel use resumes at handoff")
 
 
 func _check_alternate_response(choice: int) -> void:
@@ -145,6 +161,113 @@ func _check_alternate_response(choice: int) -> void:
 		check.call(state.snapshot().karma > 0, label + " still allows later recovery")
 	else:
 		check.call(chapter.karma.text.is_empty(), "Ignore produces no karma notice")
+
+
+func _fresh() -> void:
+	await fixture.cleanup()
+	fixture.setup()
+	chapter = fixture.room
+
+
+func _check_phone_branches() -> void:
+	# -1 lets the phone ring out. The other entries are the numbered choices.
+	for branches in [[1, 0], [2, 1], [-1, 2], [1, -1], [-1, -1]]:
+		await _fresh()
+		chapter.ring_duration = 0.2
+		chapter.retry_delay = 0.25
+		fixture.place_player(Vector3(0, 0.05, -3.55))
+		await fixture.advance(7)
+		check.call(chapter.calls_received == 1 and not chapter.emergency_known, "First ring starts once")
+		if branches[0] >= 0:
+			chapter.choose(branches[0])
+		else:
+			await fixture.advance(12)
+		check.call(chapter.phone == Chapter.Phone.WAITING and not chapter.emergency_known
+			and not chapter.get_node("ParkingGate/Collision").disabled, "Missed first call waits without revealing emergency")
+		await fixture.advance(16)
+		check.call(chapter.phone == Chapter.Phone.SECOND and chapter.calls_received == 2
+			and not chapter.emergency_known, "Retry rings exactly once after its delay")
+		if branches[1] >= 0:
+			chapter.choose(branches[1])
+		else:
+			await fixture.advance(14)
+		await fixture.advance(3)
+		var expected := Chapter.Phone.ANSWERED if branches[1] == 0 else Chapter.Phone.TEXT
+		check.call(chapter.phone == expected and chapter.emergency_known and chapter.stage == Chapter.Stage.PARKING
+			and chapter.subtitle.text.contains("critically ill") and chapter.get_node("ParkingGate/Collision").disabled,
+			"Second call answer or text establishes emergency and releases parking gate")
+		if expected == Chapter.Phone.TEXT:
+			check.call(chapter.choose(0) and chapter.phone == Chapter.Phone.CALLBACK
+				and not chapter.choose(0), "Emergency text allows exactly one callback")
+		await fixture.advance(25)
+		check.call(chapter.run_state.snapshot().karma == 0 and chapter.calls_received == 2,
+			"No missed-call karma or duplicate rings")
+
+
+func _check_collision_and_jump() -> void:
+	await fixture.advance(16)
+	var walk_peak := await _jump_peak()
+	check.call(walk_peak > 0.36 and walk_peak < 0.55 and chapter.player.is_on_floor(),
+		"Grounded jump is low and holding Space does not auto-jump")
+	Input.action_press("move_forward")
+	Input.action_press("sprint")
+	var sprint_peak := await _jump_peak()
+	Input.action_release("move_forward")
+	Input.action_release("sprint")
+	check.call(sprint_peak > 0.36 and chapter.player.position.z < 5.0, "Jump preserves sprint traversal")
+	fixture.place_player(Vector3(0, 0.05, -9))
+	await fixture.advance()
+	Input.action_press("move_forward")
+	await _jump_peak()
+	Input.action_release("move_forward")
+	check.call(chapter.player.position.z > -10.0 and not chapter.departed
+		and not chapter.get_node("ParkingGate/Collision").disabled, "Jump cannot cross closed parking boundary")
+
+	for x in [-1.55, 1.55]:
+		var wall := StaticBody3D.new()
+		var collider := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(0.4, 2.5, 4)
+		collider.shape = box
+		wall.add_child(collider)
+		wall.position = chapter.bike.position + Vector3(x, 1.25, 0)
+		chapter.add_child(wall)
+	check.call(chapter.bike.begin_use(chapter.interaction, false), "Mount inside tight parking fixture")
+	chapter.bike.drain_fuel(chapter.bike.fuel)
+	var bike_y := chapter.bike.position.y
+	var mounted_peak := await _jump_peak()
+	check.call(absf(mounted_peak - bike_y) < 0.05, "Jump is disabled while mounted")
+	var start := chapter.bike.position
+	Input.action_press("move_back")
+	await fixture.advance(22)
+	Input.action_release("move_back")
+	await fixture.advance(35)
+	check.call(chapter.bike.position.z > start.z + 0.1 and chapter.bike.fuel == 0.0, "Empty bike reverses along the narrow bay")
+	_bike_key(KEY_E)
+	await fixture.advance()
+	check.call(chapter.bike.mode == Motorcycle.Mode.PARKED and absf(chapter.player.position.x) < 0.1
+		and chapter.player.position.z > chapter.bike.position.z + 1.2, "Blocked sides select a clear rear dismount")
+	check.call(chapter.bike.begin_use(chapter.interaction, true), "Empty bike can enter push mode after dismount")
+	start = chapter.bike.position
+	Input.action_press("move_forward")
+	var pushing_peak := await _jump_peak()
+	Input.action_release("move_forward")
+	check.call(chapter.bike.position.z < start.z - 0.2 and absf(pushing_peak - bike_y) < 0.05,
+		"Empty bike pushes clear and pushing prevents jumping")
+
+
+func _jump_peak() -> float:
+	var peak := chapter.player.position.y
+	Input.action_press("jump")
+	for tick in range(61):
+		await fixture.advance(1)
+		peak = maxf(peak, chapter.player.position.y)
+		if tick == 6:
+			Input.action_release("jump")
+		elif tick == 8:
+			Input.action_press("jump")
+	Input.action_release("jump")
+	return peak
 
 
 func _place_bike(position: Vector3) -> void:

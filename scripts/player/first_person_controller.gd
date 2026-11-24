@@ -5,6 +5,7 @@ const RunState := preload("res://scripts/state/run_state.gd")
 @export var run_state: RunState
 @export_range(0.1, 20.0, 0.1) var walk_speed: float = 3.5
 @export_range(0.1, 20.0, 0.1) var sprint_speed: float = 6.0
+@export_range(0.1, 1.0, 0.05) var jump_height: float = 0.45
 @export_range(0.0001, 0.02, 0.0001) var mouse_sensitivity: float = 0.0025
 
 const PITCH_LIMIT: float = deg_to_rad(85.0)
@@ -60,7 +61,9 @@ func _physics_process(delta: float) -> void:
 	velocity.x = direction.x * speed
 	velocity.z = direction.z * speed
 
-	if not is_on_floor():
+	if is_on_floor() and Input.is_action_just_pressed("jump"):
+		velocity.y = sqrt(2.0 * absf(get_gravity().y) * jump_height)
+	elif not is_on_floor():
 		velocity += get_gravity() * delta
 
 	move_and_slide()

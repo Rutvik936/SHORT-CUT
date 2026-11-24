@@ -96,7 +96,7 @@ func _check_exits() -> void:
 	await fixture.advance()
 	await _press(KEY_E)
 	check.call(bike.mode == Motorcycle.Mode.RIDING and interaction.prompt.text.contains("Exit blocked"),
-		"Both blocked exits prevent dismount")
+		"All blocked exits prevent dismount")
 	for blocker in blockers:
 		blocker.queue_free()
 	await fixture.advance()
