@@ -6,6 +6,7 @@ const Motorcycle = preload("res://scripts/vehicles/motorcycle.gd")
 const INTERACTION_ACTIONS := [&"interact", &"drop_prop", &"throw_prop", &"bike_engine"]
 
 @export_range(0.5, 8.0, 0.1) var interaction_distance: float = 2.5
+@export_range(0.5, 3.0, 0.1) var punch_distance: float = 1.4
 @export var carry_offset := Vector3(0.32, -0.34, -1.1)
 @export_range(1.0, 20.0, 0.5) var throw_speed: float = 8.0
 
@@ -32,7 +33,11 @@ func has_vehicle() -> bool:
 func queue_input(event: InputEvent) -> bool:
 	for action: StringName in INTERACTION_ACTIONS:
 		if event.is_action_pressed(action):
-			_pending_actions.append(action)
+			if action == &"throw_prop":
+				if not has_vehicle() and not is_hiding():
+					_pending_actions.append(action if is_instance_valid(carried_prop) else &"punch")
+			else:
+				_pending_actions.append(action)
 			return true
 	return false
 
@@ -46,18 +51,28 @@ func _physics_process(_delta: float) -> void:
 			&"interact": _interact()
 			&"drop_prop": _drop_or_push()
 			&"throw_prop": _release_prop(-camera.global_basis.z * throw_speed)
+			&"punch": _punch()
 	_pending_actions.clear()
 
 	var can_release := is_instance_valid(carried_prop) and _update_carry_pose()
 	prompt.text = _current_prompt(can_release)
 
 
-func _target() -> Object:
+func _target(distance: float = -1.0) -> Object:
 	var origin := camera.global_position
-	var end := origin - camera.global_basis.z * interaction_distance
+	var reach := interaction_distance if distance < 0.0 else distance
+	var end := origin - camera.global_basis.z * reach
 	var ray := PhysicsRayQueryParameters3D.create(origin, end, player.collision_mask, [player.get_rid()])
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(ray)
 	return hit.get("collider")
+
+
+func _punch() -> void:
+	if is_hiding() or is_instance_valid(carried_prop):
+		return
+	var target := _target(punch_distance)
+	if target != null and target.has_method("receive_punch"):
+		target.receive_punch(self)
 
 
 func _current_prompt(can_release: bool) -> String:

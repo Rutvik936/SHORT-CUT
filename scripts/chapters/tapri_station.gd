@@ -14,3 +14,8 @@ func interaction_prompt() -> String:
 
 func interact(interactor: Node) -> void:
 	get_parent().use_station(kind, interactor)
+
+
+func receive_punch(interactor: Node) -> void:
+	if kind == Kind.SELLER:
+		get_parent().punch_seller(interactor)

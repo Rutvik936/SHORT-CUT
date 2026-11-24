@@ -5,6 +5,8 @@ const Opening := preload("res://scripts/chapters/office_traffic.gd")
 const TapriChapter := preload("res://scripts/chapters/shortcut_tapri.gd")
 const Motorcycle := preload("res://scripts/vehicles/motorcycle.gd")
 const RunState := preload("res://scripts/state/run_state.gd")
+const PROP := preload("res://scenes/props/carryable_prop.tscn")
+const HIDING_SPOT := preload("res://scenes/props/hiding_spot.tscn")
 
 var fixture: Fixture
 var opening: Opening
@@ -25,6 +27,10 @@ func run(scene_fixture: Fixture, assertion: Callable) -> bool:
 	await _enter_from_opening()
 	await _check_road(false)
 	await _check_handoff(true)
+	await fixture.cleanup()
+	fixture.setup()
+	await _enter_from_opening()
+	await _check_punch()
 	return true
 
 
@@ -108,11 +114,19 @@ func _check_tapri() -> void:
 	_bike_key(KEY_E)
 	await fixture.advance()
 	await _aim_and_interact(chapter.seller, Vector3(3.65, 0.05, -82.9))
-	check.call(chapter.seller_menu and opening.subtitle.text.contains("father is missing")
-		and opening.choices.text.contains("Hug") and opening.choices.text.contains("Abuse"),
-		"Existing E interaction opens the seller's choices and missing-father subtitle")
+	check.call(chapter.seller_menu and opening.choices.text.contains("Talk")
+		and opening.choices.text.contains("Abuse") and not opening.choices.text.contains("Punch"),
+		"Existing E interaction opens seller choices without a punch option")
+	_choice(KEY_2)
+	_choice(KEY_3)
+	check.call(not opening.choices.text.contains("Comfort") and not opening.choices.text.contains("Hug")
+		and not chapter.positive_claimed and not chapter.seller_hugged, "Comfort and hug are unavailable before talk")
 	_choice(KEY_1)
-	check.call(state.snapshot().karma == 1 and chapter.seller_interacted, "Conversation is neutral")
+	check.call(state.snapshot().karma == 1 and chapter.seller_interacted and opening.subtitle.text.contains("papa ka"),
+		"Conversation reveals the missing father and is neutral")
+	_choice(KEY_3)
+	check.call(opening.choices.text.contains("Comfort") and not opening.choices.text.contains("Hug")
+		and not chapter.seller_hugged, "Hug remains unavailable after talk alone")
 	await _aim_and_interact(chapter.seller, Vector3(3.65, 0.05, -82.9))
 	_choice(KEY_4)
 	check.call(state.snapshot().karma == 1 and not chapter.positive_claimed, "Ignore remains neutral and permits a return")
@@ -120,11 +134,22 @@ func _check_tapri() -> void:
 	_choice(KEY_2)
 	check.call(state.snapshot().karma == 2 and state.quantity(RunState.TAAVIZ) == 1
 		and state.quantity(RunState.STICKER) == 1 and state.quantity(RunState.VIBHUTI) == 1,
-		"Comfort after ignore grants karma and all three one-time rewards")
+		"Comfort after ignore grants karma and all three rewards without a hug")
+	check.call(opening.subtitle.text.contains("himmat") and opening.choices.text.contains("Hug")
+		and not opening.choices.text.contains("Comfort"), "Comfort displays the temporary line and unlocks optional hug")
+	_choice(KEY_6)
+	check.call(not chapter.seller_menu and not chapter.seller_hugged and chapter.positive_claimed
+		and state.quantity(RunState.TAAVIZ) == 1, "Player can end the conversation and keep rewards without hugging")
 	await _aim_and_interact(chapter.seller, Vector3(3.65, 0.05, -82.9))
+	_choice(KEY_2)
 	_choice(KEY_3)
 	check.call(state.snapshot().karma == 2 and state.quantity(RunState.TAAVIZ) == 1
-		and state.quantity(RunState.VIBHUTI) == 1, "Hug shares the same positive event")
+		and state.quantity(RunState.VIBHUTI) == 1 and chapter.seller_hugged
+		and chapter.cue.text.contains("returns the hug"), "Optional hug produces a reaction without another reward")
+	await _aim_and_interact(chapter.seller, Vector3(3.65, 0.05, -82.9))
+	_choice(KEY_3)
+	check.call(not opening.choices.text.contains("Hug") and state.snapshot().karma == 2
+		and state.quantity(RunState.STICKER) == 1, "Repeat inputs cannot farm comfort or hug")
 	for attempt in range(2):
 		await _aim_and_interact(chapter.seller, Vector3(3.65, 0.05, -82.9))
 		_choice(KEY_5)
@@ -143,6 +168,85 @@ func _check_tapri() -> void:
 	await _aim_and_interact(chapter.get_node("RestroomMarker"), Vector3(4.75, 0.05, -89.2))
 	check.call(chapter.restroom_used and state.meter_value(&"bladder") == 0 and state.quantity(RunState.WATER) == 3
 		and state.meter_value(&"health") == 80 and not chapter.finished, "Restroom resets bladder and retains inventory and health")
+	await _aim_player(chapter.seller.global_position + Vector3.UP * 0.45, Vector3(3.65, 0.05, -83.55))
+	await _primary()
+	check.call(chapter.punch_recorded and state.quantity(RunState.TAAVIZ) == 1
+		and state.quantity(RunState.STICKER) == 1 and state.quantity(RunState.VIBHUTI) == 1,
+		"Punching after comfort preserves already earned rewards")
+
+
+func _check_punch() -> void:
+	await _ride_to(Vector3(0, 0.05, -67))
+	await _ride_to(Vector3(0, 0.05, -82))
+	await _primary()
+	check.call(not chapter.punch_recorded and opening.bike.mode == Motorcycle.Mode.RIDING,
+		"Mounted left-click does not punch")
+	_bike_key(KEY_E)
+	await fixture.advance()
+	check.call(opening.bike.begin_use(opening.interaction, true), "Fixture attaches to push or pull")
+	await _primary()
+	check.call(not chapter.punch_recorded and opening.bike.mode == Motorcycle.Mode.PUSHING,
+		"Attached push or pull left-click does not punch")
+	_bike_key(KEY_G)
+	await fixture.advance()
+
+	var chest := chapter.seller.global_position + Vector3.UP * 0.45
+	await _aim_player(chest, Vector3(3.65, 0.05, -82.6))
+	await _primary()
+	check.call(not chapter.punch_recorded, "Punch respects its shorter range")
+	var close_position := Vector3(3.65, 0.05, -83.48)
+	await _aim_player(chest, close_position)
+	var wall := StaticBody3D.new()
+	var collider := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.65, 2.0, 0.15)
+	collider.shape = box
+	wall.add_child(collider)
+	wall.position = Vector3(3.65, 1.0, -84.12)
+	fixture.room.add_child(wall)
+	await fixture.advance()
+	await _primary()
+	check.call(not chapter.punch_recorded, "An occluder takes priority over the seller")
+	wall.queue_free()
+	await fixture.advance()
+
+	var spot := HIDING_SPOT.instantiate()
+	spot.position = Vector3(-3.0, 0.0, -90.0)
+	fixture.room.add_child(spot)
+	opening.interaction.hiding_spot = spot
+	await _primary()
+	check.call(not chapter.punch_recorded, "Left-click cannot punch from hiding")
+	opening.interaction.hiding_spot = null
+	spot.queue_free()
+
+	var prop := PROP.instantiate()
+	prop.position = Vector3(0.0, 0.4, -82.0)
+	fixture.room.add_child(prop)
+	opening.interaction.pick_up(prop)
+	await fixture.advance()
+	await _primary()
+	check.call(not chapter.punch_recorded and not prop.is_carried and not prop.freeze,
+		"Held-object left-click throws and cannot punch")
+	prop.queue_free()
+	await fixture.advance()
+
+	# The headless display cannot hold a physical capture state. Exercise the same
+	# routing with the observed mode supplied explicitly.
+	var recapture_handled: bool = opening.player._handle_gameplay_input(_click(), false)
+	await fixture.advance()
+	check.call(recapture_handled and not chapter.punch_recorded,
+		"First click recaptures the mouse without punching")
+	opening.player._handle_gameplay_input(_click(), true)
+	await fixture.advance()
+	check.call(chapter.punch_recorded and state.snapshot().karma == -1
+		and chapter.cue.text.contains("frightened"), "Captured left-click punches once and applies the frightened reaction")
+	await _primary()
+	check.call(chapter.punch_recorded and state.snapshot().karma == -1 and not chapter.positive_claimed
+		and state.quantity(RunState.TAAVIZ) == 0 and state.quantity(RunState.STICKER) == 0
+		and state.quantity(RunState.VIBHUTI) == 0, "Repeat punches give no additional karma or protective rewards")
+	await _check_handoff(false)
+	check.call(chapter.finished and chapter.handoff_payload().flags.shortcut.punch_recorded,
+		"Punch-only route can still progress and carries its story flag")
 
 
 func _check_handoff(skipped: bool) -> void:
@@ -174,14 +278,30 @@ func _ride_to(position: Vector3) -> void:
 
 
 func _aim_and_interact(target: Node3D, at: Vector3) -> void:
+	await _aim_player(target.global_position, at)
+	_bike_key(KEY_E)
+	await fixture.advance()
+
+
+func _aim_player(target: Vector3, at: Vector3) -> void:
 	fixture.place_player(at)
 	await fixture.advance()
 	var camera: Camera3D = opening.player.get_node("Camera3D")
-	var aim := camera.global_position.direction_to(target.global_position)
+	var aim := camera.global_position.direction_to(target)
 	opening.player.rotation.y = atan2(-aim.x, -aim.z)
 	camera.rotation.x = asin(aim.y)
-	_bike_key(KEY_E)
+
+
+func _primary() -> void:
+	opening.interaction.queue_input(_click())
 	await fixture.advance()
+
+
+func _click() -> InputEventMouseButton:
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	return click
 
 
 func _choice(code: Key) -> void:

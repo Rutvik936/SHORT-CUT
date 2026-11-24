@@ -28,8 +28,11 @@ var network_lost := false
 var mirror_seen := false
 var seller_menu := false
 var seller_interacted := false
+var seller_conversation := false
+var seller_hugged := false
 var positive_claimed := false
 var abuse_recorded := false
+var punch_recorded := false
 var restroom_used := false
 var finished := false
 var _opening_flags: Dictionary
@@ -122,8 +125,8 @@ func use_station(kind: Station.Kind, interactor: Node) -> void:
 	match kind:
 		Station.Kind.SELLER:
 			seller_menu = true
-			opening.subtitle.text = "Temporary subtitle: The young tea seller says his father is missing."
-			opening.choices.text = "1  Talk  ·  2  Comfort  ·  3  Hug  ·  4  Ignore  ·  5  Abuse  ·  6  Leave"
+			opening.subtitle.text = "Temporary subtitle: The tea seller looks worried."
+			_refresh_seller_choices()
 		Station.Kind.WATER:
 			var source := StringName("tapri_water_%d" % _purchase_serial)
 			if state.grant_item(RunState.WATER, 1, source):
@@ -149,25 +152,49 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if choice in range(6):
 			if choice == 5:
 				_close_seller()
-			else:
+			elif _reply_available(choice):
 				_reply(choice as Reply)
 			get_viewport().set_input_as_handled()
+
+
+func _reply_available(reply: int) -> bool:
+	match reply:
+		Reply.COMFORT: return seller_conversation and not positive_claimed
+		Reply.HUG: return positive_claimed and not seller_hugged
+	return true
+
+
+func _refresh_seller_choices() -> void:
+	var options: PackedStringArray = ["1  Talk"]
+	if _reply_available(Reply.COMFORT):
+		options.append("2  Comfort")
+	if _reply_available(Reply.HUG):
+		options.append("3  Hug")
+	options.append_array(["4  Ignore", "5  Abuse", "6  Leave"])
+	opening.choices.text = "  ·  ".join(options)
 
 
 func _reply(reply: Reply) -> void:
 	seller_interacted = true
 	var state := opening.run_state
 	match reply:
-		Reply.TALK: _show_cue("Temporary subtitle: Rutvik listens to the tea seller.")
-		Reply.COMFORT, Reply.HUG:
-			_show_cue("Temporary subtitle: Rutvik hugs the tea seller." if reply == Reply.HUG
-				else "Temporary subtitle: Rutvik offers some comfort.")
-			if not positive_claimed:
-				positive_claimed = true
-				state.record_decision(RunState.Decision.GOOD)
-				state.grant_item(RunState.TAAVIZ, 1, &"tapri_taaviz")
-				state.grant_item(RunState.STICKER, 1, &"tapri_sticker")
-				state.grant_item(RunState.VIBHUTI, vibhuti_quantity, &"tapri_vibhuti")
+		Reply.TALK:
+			seller_conversation = true
+			opening.subtitle.text = "Tea seller: Bhaiya, papa ka kuch pata nahi chal raha... ab main akela kya karunga?"
+			_refresh_seller_choices()
+			return
+		Reply.COMFORT:
+			positive_claimed = true
+			state.record_decision(RunState.Decision.GOOD)
+			state.grant_item(RunState.TAAVIZ, 1, &"tapri_taaviz")
+			state.grant_item(RunState.STICKER, 1, &"tapri_sticker")
+			state.grant_item(RunState.VIBHUTI, vibhuti_quantity, &"tapri_vibhuti")
+			opening.subtitle.text = "Rutvik: Tu himmat mat haar bhai. Apna khayal rakh, sab theek ho jaaye yahi dua karunga."
+			_refresh_seller_choices()
+			return
+		Reply.HUG:
+			seller_hugged = true
+			_show_cue("Temporary reaction: The tea seller takes a shaky breath and returns the hug.")
 		Reply.IGNORE: _show_cue("Temporary subtitle: Rutvik leaves the seller alone.")
 		Reply.ABUSE:
 			_show_cue("Temporary subtitle: Rutvik snaps at the tea seller.")
@@ -175,6 +202,16 @@ func _reply(reply: Reply) -> void:
 				abuse_recorded = true
 				state.record_decision(RunState.Decision.ABUSE)
 	_close_seller()
+
+
+func punch_seller(interactor: Node) -> void:
+	if not active or finished or opening.interaction != interactor or punch_recorded:
+		return
+	punch_recorded = true
+	seller_interacted = true
+	_close_seller()
+	_show_cue("Temporary reaction: The tea seller flinches and backs away, frightened.")
+	opening.run_state.record_decision(RunState.Decision.PUNCH)
 
 
 func _close_seller() -> void:
@@ -205,6 +242,7 @@ func handoff_payload() -> Dictionary:
 	payload.flags.shortcut = {
 		"road_item": road_item, "network_lost": network_lost, "mirror_seen": mirror_seen,
 		"seller_interacted": seller_interacted, "positive_claimed": positive_claimed,
-		"abuse_recorded": abuse_recorded, "restroom_used": restroom_used, "completed": finished,
+		"seller_hugged": seller_hugged, "abuse_recorded": abuse_recorded, "punch_recorded": punch_recorded,
+		"restroom_used": restroom_used, "completed": finished,
 	}
 	return payload

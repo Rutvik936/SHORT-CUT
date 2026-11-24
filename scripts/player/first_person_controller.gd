@@ -23,16 +23,21 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _handle_gameplay_input(event, Input.mouse_mode == Input.MOUSE_MODE_CAPTURED):
+		get_viewport().set_input_as_handled()
+
+
+func _handle_gameplay_input(event: InputEvent, mouse_captured: bool) -> bool:
 	if event.is_action_pressed("release_mouse"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("capture_mouse") and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		return true
+	if event.is_action_pressed("capture_mouse") and not mouse_captured:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		get_viewport().set_input_as_handled()
-	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		return true
+	if event is InputEventMouseMotion and mouse_captured:
 		apply_mouse_look(event.screen_relative)
-	elif Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and interaction.queue_input(event):
-		get_viewport().set_input_as_handled()
+		return false
+	return mouse_captured and interaction.queue_input(event)
 
 
 func apply_mouse_look(motion: Vector2) -> void:
