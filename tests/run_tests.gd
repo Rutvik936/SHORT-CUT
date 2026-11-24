@@ -2,11 +2,14 @@ extends SceneTree
 
 const MovementRoomFixture := preload("res://tests/fixtures/movement_room_fixture.gd")
 const MOTORCYCLE_TEST := preload("res://scenes/prototypes/motorcycle_test.tscn")
+const OFFICE_TRAFFIC := preload("res://scenes/chapters/office_traffic.tscn")
+const FIXTURE_SCENES := {"b05": MOTORCYCLE_TEST, "b06": OFFICE_TRAFFIC}
 const CASES := {
 	"b01": preload("res://tests/movement_room_check.gd"),
 	"b02": preload("res://tests/interaction_room_check.gd"),
 	"b04": preload("res://tests/run_state_check.gd"),
 	"b05": preload("res://tests/motorcycle_check.gd"),
+	"b06": preload("res://tests/office_traffic_check.gd"),
 }
 
 var _case_name: String
@@ -47,7 +50,7 @@ func _run_case(case_name: String) -> void:
 	if not case_script.can_instantiate():
 		_check(false, "Case script could not be instantiated")
 		return
-	var fixture := MovementRoomFixture.new(self, MOTORCYCLE_TEST if case_name == "b05" else MovementRoomFixture.ROOM)
+	var fixture := MovementRoomFixture.new(self, FIXTURE_SCENES.get(case_name, MovementRoomFixture.ROOM))
 	fixture.setup()
 	var test_case = case_script.new()
 	if not await test_case.run(fixture, _check):
