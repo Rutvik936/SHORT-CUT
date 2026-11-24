@@ -1,0 +1,46 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="Glass"]
+shading_mode = 0
+albedo_color = Color(0.47, 0.57, 0.62, 1)
+
+[sub_resource type="StandardMaterial3D" id="Hair"]
+shading_mode = 0
+albedo_color = Color(0.035, 0.029, 0.039, 1)
+
+[sub_resource type="StandardMaterial3D" id="Face"]
+shading_mode = 0
+albedo_color = Color(0.22, 0.21, 0.23, 1)
+
+[sub_resource type="BoxMesh" id="GlassMesh"]
+size = Vector3(0.29, 0.18, 0.02)
+material = SubResource("Glass")
+
+[sub_resource type="BoxMesh" id="HairMesh"]
+size = Vector3(0.1, 0.135, 0.008)
+material = SubResource("Hair")
+
+[sub_resource type="SphereMesh" id="FaceMesh"]
+radius = 0.026
+height = 0.075
+radial_segments = 8
+rings = 4
+material = SubResource("Face")
+
+[node name="Mirror" type="Node3D"]
+position = Vector3(0.43, 1.48, -0.68)
+
+[node name="Glass" type="MeshInstance3D" parent="."]
+mesh = SubResource("GlassMesh")
+
+[node name="Silhouette" type="Node3D" parent="."]
+visible = false
+
+[node name="Hair" type="MeshInstance3D" parent="Silhouette"]
+position = Vector3(0, -0.005, 0.016)
+mesh = SubResource("HairMesh")
+
+[node name="FacelessHead" type="MeshInstance3D" parent="Silhouette"]
+position = Vector3(0, 0.026, 0.019)
+scale = Vector3(1, 1, 0.22)
+mesh = SubResource("FaceMesh")

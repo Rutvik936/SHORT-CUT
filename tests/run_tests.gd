@@ -3,13 +3,15 @@ extends SceneTree
 const MovementRoomFixture := preload("res://tests/fixtures/movement_room_fixture.gd")
 const MOTORCYCLE_TEST := preload("res://scenes/prototypes/motorcycle_test.tscn")
 const OFFICE_TRAFFIC := preload("res://scenes/chapters/office_traffic.tscn")
-const FIXTURE_SCENES := {"b05": MOTORCYCLE_TEST, "b06": OFFICE_TRAFFIC}
+const OFFICE_TO_TAPRI := preload("res://scenes/chapters/office_to_tapri.tscn")
+const FIXTURE_SCENES := {"b05": MOTORCYCLE_TEST, "b06": OFFICE_TRAFFIC, "b07": OFFICE_TO_TAPRI}
 const CASES := {
 	"b01": preload("res://tests/movement_room_check.gd"),
 	"b02": preload("res://tests/interaction_room_check.gd"),
 	"b04": preload("res://tests/run_state_check.gd"),
 	"b05": preload("res://tests/motorcycle_check.gd"),
 	"b06": preload("res://tests/office_traffic_check.gd"),
+	"b07": preload("res://tests/shortcut_tapri_check.gd"),
 }
 
 var _case_name: String
