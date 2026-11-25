@@ -14,7 +14,6 @@ signal chase_reached(payload: Dictionary)
 
 @export_range(0.0, 100.0, 1.0) var crush_fear := 10.0
 @export_range(0.1, 5.0, 0.1) var mirror_seconds := 1.5
-@export_range(1, 3) var vibhuti_quantity := 1
 
 @onready var opening: Opening = get_parent()
 @onready var marker: Node3D = $NimbooMirchi
@@ -35,6 +34,7 @@ var seller_hugged := false
 var positive_claimed := false
 var abuse_recorded := false
 var punch_recorded := false
+var shop_closed := false
 var restroom_used := false
 var finished := false
 var _opening_flags: Dictionary
@@ -145,6 +145,8 @@ func _within_reach(station: StaticBody3D) -> bool:
 func use_station(kind: Station.Kind, interactor: Node) -> void:
 	if not active or finished or opening.interaction != interactor:
 		return
+	if shop_closed and kind != Station.Kind.RESTROOM:
+		return
 	var state := opening.run_state
 	match kind:
 		Station.Kind.SELLER:
@@ -175,6 +177,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		var choice: int = event.physical_keycode - KEY_1
 		if choice in [Reply.TALK, Reply.COMFORT, Reply.HUG, Reply.ABUSE, 5]:
 			if choice == 5:
+				if not seller_conversation:
+					seller_interacted = true
+					_grant_first_vibhuti()
 				_close_seller()
 			elif _reply_available(choice):
 				_reply(choice as Reply)
@@ -204,15 +209,17 @@ func _reply(reply: Reply) -> void:
 	match reply:
 		Reply.TALK:
 			seller_conversation = true
+			_grant_talk_rewards()
+			if positive_claimed:
+				_grant_comfort_rewards()
 			opening.subtitle.text = "Tea seller: Bhaiya, papa ka kuch pata nahi chal raha... ab main akela kya karunga?"
 			_refresh_seller_choices()
 			return
 		Reply.COMFORT:
 			positive_claimed = true
 			state.record_decision(RunState.Decision.GOOD)
-			state.grant_item(RunState.TAAVIZ, 1, &"tapri_taaviz")
-			state.grant_item(RunState.STICKER, 1, &"tapri_sticker")
-			state.grant_item(RunState.VIBHUTI, vibhuti_quantity, &"tapri_vibhuti")
+			_grant_talk_rewards()
+			_grant_comfort_rewards()
 			opening.subtitle.text = "Rutvik: Tu himmat mat haar bhai. Apna khayal rakh, sab theek ho jaaye yahi dua karunga."
 			_refresh_seller_choices()
 			return
@@ -220,6 +227,7 @@ func _reply(reply: Reply) -> void:
 			seller_hugged = true
 			_show_cue("Temporary reaction: The tea seller takes a shaky breath and returns the hug.")
 		Reply.ABUSE:
+			_grant_first_vibhuti()
 			_show_cue("Temporary subtitle: Rutvik snaps at the tea seller.")
 			if not abuse_recorded:
 				abuse_recorded = true
@@ -227,13 +235,36 @@ func _reply(reply: Reply) -> void:
 	_close_seller()
 
 
+func _grant_first_vibhuti() -> void:
+	opening.run_state.grant_item(RunState.VIBHUTI, 1, &"tapri_vibhuti")
+
+
+func _grant_talk_rewards() -> void:
+	_grant_first_vibhuti()
+	opening.run_state.grant_item(RunState.STICKER, 1, &"tapri_sticker")
+
+
+func _grant_comfort_rewards() -> void:
+	opening.run_state.grant_item(RunState.VIBHUTI, 1, &"tapri_comfort_vibhuti")
+	opening.run_state.grant_item(RunState.TAAVIZ, 1, &"tapri_taaviz")
+
+
 func punch_seller(interactor: Node) -> void:
 	if not active or finished or opening.interaction != interactor or punch_recorded:
 		return
 	punch_recorded = true
+	shop_closed = true
 	seller_interacted = true
 	_close_seller()
-	_show_cue("Punch landed. Temporary reaction: The tea seller flinches and backs away, frightened.")
+	$TapriLamp.hide()
+	$WaterSign.hide()
+	$TapriSign.text = "CHAI TAPRI · CLOSED"
+	$ClosedShutter.show()
+	seller.hide()
+	$Water.hide()
+	seller.get_node("Collision").set_deferred("disabled", true)
+	$Water/Collision.set_deferred("disabled", true)
+	_show_cue("Punch landed. The tea seller flinches and backs away, frightened.\nBhaiya, please chale jao... maine aapka kya bigada hai?")
 	opening.run_state.record_decision(RunState.Decision.PUNCH)
 
 
@@ -257,7 +288,8 @@ func handoff_payload() -> Dictionary:
 	payload.flags = _opening_flags.duplicate(true)
 	payload.flags.shortcut = {
 		"road_item": road_item, "network_lost": network_lost, "mirror_seen": mirror_seen,
-		"seller_interacted": seller_interacted, "positive_claimed": positive_claimed,
+		"seller_interacted": seller_interacted, "seller_conversation": seller_conversation,
+		"positive_claimed": positive_claimed, "shop_closed": shop_closed,
 		"seller_hugged": seller_hugged, "abuse_recorded": abuse_recorded, "punch_recorded": punch_recorded,
 		"restroom_used": restroom_used, "completed": finished,
 	}

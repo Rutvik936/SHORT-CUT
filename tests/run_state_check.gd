@@ -98,16 +98,21 @@ func _check_inventory_and_damage(state: RunState, check: Callable) -> void:
 	var listener := func(): protections.append(true)
 	state.taaviz_triggered.connect(listener)
 	check.call(state.apply_damage(70.0, true) and state.quantity(Taaviz) == 1
-		and state.meter_value(&"health") == 70.0 and protections.size() == 1,
-		"An eligible fatal hit consumes exactly one and emits protection")
-	check.call(not state.grant_item(Taaviz, 1, &"third_taaviz"), "Lifetime taaviz cap includes spent charges")
-	check.call(state.apply_damage(100.0, true) and state.quantity(Taaviz) == 0
+		and state.meter_value(&"health") == 50.0 and protections.size() == 1,
+		"An eligible fatal hit consumes exactly one, restores health and emits protection")
+	check.call(state.grant_item(Taaviz, 1, &"third_taaviz") and state.quantity(Taaviz) == 2
+		and not state.grant_item(Taaviz, 1, &"fourth_taaviz"), "Taaviz capacity counts current charges")
+	state.consume_item(Taaviz)
+	state.advance_damage_immunity(2.0)
+	var protected_again := state.apply_damage(100.0, true)
+	state.advance_damage_immunity(2.0)
+	check.call(protected_again and state.quantity(Taaviz) == 0
 		and protections.size() == 2 and not state.apply_damage(100.0, true)
 		and state.meter_value(&"health") == 0.0, "Each taaviz works once, then fatal damage applies")
 	state.taaviz_triggered.disconnect(listener)
 	state.start_new_run()
 	check.call(state.quantity(Sticker) == 0 and state.grant_item(Taaviz, 1, &"tapri"),
-		"New run resets quantities, acquisition history and lifetime limit")
+		"New run resets quantities and acquisition history")
 	check.call(not state.apply_damage(100.0) and state.quantity(Taaviz) == 1
 		and state.meter_value(&"health") == 0.0, "Ordinary fatal damage never spends taaviz")
 

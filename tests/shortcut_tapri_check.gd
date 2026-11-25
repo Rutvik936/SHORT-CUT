@@ -32,6 +32,7 @@ func run(scene_fixture: Fixture, assertion: Callable) -> bool:
 	fixture.setup()
 	await _enter_from_opening()
 	await _check_punch()
+	await _check_reward_paths()
 	return true
 
 
@@ -183,10 +184,10 @@ func _check_tapri() -> void:
 	await _aim_and_interact(chapter.seller, Vector3(3.65, 0.05, -82.9))
 	_choice(KEY_2)
 	check.call(state.snapshot().karma == 2 and state.quantity(RunState.TAAVIZ) == 1
-		and state.quantity(RunState.STICKER) == 1 and state.quantity(RunState.VIBHUTI) == 1,
+		and state.quantity(RunState.STICKER) == 1 and state.quantity(RunState.VIBHUTI) == 2,
 		"Comfort after leaving grants karma and all three rewards without a hug")
 	check.call(chapter.gameplay_hud.inventory.text.contains("Taaviz  1 / 2")
-		and chapter.gameplay_hud.inventory.text.contains("Vibhuti  1 / 3")
+		and chapter.gameplay_hud.inventory.text.contains("Vibhuti  2 / 3")
 		and chapter.gameplay_hud.inventory.text.contains("Sticker  Fitted")
 		and opening.karma.text == "Karma improved", "Rewards and qualitative karma update without exposing a score")
 	check.call(opening.subtitle.text.contains("himmat") and opening.choices.text.contains("Hug")
@@ -198,7 +199,7 @@ func _check_tapri() -> void:
 	_choice(KEY_2)
 	_choice(KEY_3)
 	check.call(state.snapshot().karma == 2 and state.quantity(RunState.TAAVIZ) == 1
-		and state.quantity(RunState.VIBHUTI) == 1 and chapter.seller_hugged
+		and state.quantity(RunState.VIBHUTI) == 2 and chapter.seller_hugged
 		and chapter.cue.text.contains("returns the hug"), "Optional hug produces a reaction without another reward")
 	await _aim_and_interact(chapter.seller, Vector3(3.65, 0.05, -82.9))
 	_choice(KEY_3)
@@ -238,8 +239,9 @@ func _check_tapri() -> void:
 	await _aim_player(chapter.seller.global_position + Vector3.UP * 0.45, Vector3(3.65, 0.05, -83.55))
 	await _primary()
 	check.call(chapter.punch_recorded and state.quantity(RunState.TAAVIZ) == 1
-		and state.quantity(RunState.STICKER) == 1 and state.quantity(RunState.VIBHUTI) == 1,
+		and state.quantity(RunState.STICKER) == 1 and state.quantity(RunState.VIBHUTI) == 2,
 		"Punching after comfort preserves already earned rewards")
+	await _check_closed_shop()
 
 
 func _check_punch() -> void:
@@ -314,9 +316,78 @@ func _check_punch() -> void:
 	check.call(chapter.punch_recorded and state.snapshot().karma == -1 and not chapter.positive_claimed
 		and state.quantity(RunState.TAAVIZ) == 0 and state.quantity(RunState.STICKER) == 0
 		and state.quantity(RunState.VIBHUTI) == 0, "Repeat punches give no additional karma or protective rewards")
+	await _check_closed_shop()
 	await _check_handoff(false)
 	check.call(chapter.finished and chapter.handoff_payload().flags.shortcut.punch_recorded,
 		"Punch-only route can still progress and carries its story flag")
+
+
+func _check_closed_shop() -> void:
+	var inventory: Dictionary = state.snapshot().inventory
+	var water: Node3D = chapter.get_node("Water")
+	check.call(chapter.shop_closed and chapter.get_node("ClosedShutter").visible
+		and not chapter.get_node("TapriLamp").visible and chapter.get_node("RestroomLamp").visible
+		and chapter.cue.text.contains("Bhaiya, please chale jao... maine aapka kya bigada hai?"),
+		"Punch closes the stall, turns off the shop light and shows the approved line")
+	await _aim_and_interact(chapter.seller, Vector3(3.65, 0.05, -82.9))
+	await _aim_and_interact(water, Vector3(4.95, 0.05, -82.4))
+	check.call(not chapter.seller_menu and chapter.seller.interaction_prompt() == ""
+		and water.interaction_prompt() == "" and state.snapshot().inventory == inventory
+		and chapter.handoff_payload().flags.shortcut.shop_closed,
+		"Closed stall blocks seller choices and purchases and retains closure in the handoff")
+	state.change_meter(&"bladder", 40.0)
+	await _aim_and_interact(chapter.get_node("RestroomMarker"), Vector3(4.75, 0.05, -89.2))
+	check.call(chapter.restroom_used and state.meter_value(&"bladder") == 0.0,
+		"External restroom still works after the stall closes")
+
+
+func _check_reward_paths() -> void:
+	for choice in [KEY_1, KEY_5, KEY_6]:
+		await _fresh_tapri()
+		await _aim_and_interact(chapter.seller, Vector3(3.65, 0.05, -82.9))
+		_choice(choice)
+		var polite: bool = choice == KEY_1
+		var expected_karma := -1 if choice == KEY_5 else 0
+		check.call(state.quantity(RunState.VIBHUTI) == 1 and state.quantity(RunState.TAAVIZ) == 0
+			and state.quantity(RunState.STICKER) == int(polite) and state.snapshot().karma == expected_karma,
+			"Standalone reward and karma for tapri option " + OS.get_keycode_string(choice))
+		state.consume_item(RunState.VIBHUTI)
+		await _aim_and_interact(chapter.seller, Vector3(3.65, 0.05, -82.9))
+		_choice(choice)
+		check.call(state.quantity(RunState.VIBHUTI) == 0 and state.snapshot().karma == expected_karma,
+			"Repeating the option after spending its vibhuti cannot farm it")
+		if not polite:
+			await _aim_and_interact(chapter.seller, Vector3(3.65, 0.05, -82.9))
+			_choice(KEY_1)
+		_choice(KEY_2)
+		check.call(state.quantity(RunState.VIBHUTI) == 1 and state.quantity(RunState.TAAVIZ) == 1
+			and state.quantity(RunState.STICKER) == 1 and state.snapshot().karma == expected_karma + 1,
+			"Comfort adds only the remaining cumulative entitlement after the first unit was spent")
+
+	await _fresh_tapri()
+	state.grant_item(RunState.VIBHUTI, 3, &"other_vibhuti")
+	state.grant_item(RunState.TAAVIZ, 2, &"other_taaviz")
+	state.grant_item(RunState.STICKER, 1, &"other_sticker")
+	await _aim_and_interact(chapter.seller, Vector3(3.65, 0.05, -82.9))
+	_choice(KEY_1)
+	_choice(KEY_2)
+	check.call(state.quantity(RunState.VIBHUTI) == 3 and state.quantity(RunState.TAAVIZ) == 2
+		and state.quantity(RunState.STICKER) == 1 and state.snapshot().karma == 1,
+		"Talk and comfort respect full inventory without blocking or repeating comfort karma")
+	state.consume_item(RunState.VIBHUTI, 2)
+	state.consume_item(RunState.TAAVIZ)
+	_choice(KEY_1)
+	check.call(state.quantity(RunState.VIBHUTI) == 3 and state.quantity(RunState.TAAVIZ) == 2
+		and state.snapshot().karma == 1, "Revisiting Talk can grant previously capacity-blocked rewards")
+
+
+func _fresh_tapri() -> void:
+	await fixture.cleanup()
+	fixture.setup()
+	opening = fixture.room
+	chapter = opening.get_node("ShortcutTapri")
+	state = opening.run_state
+	chapter._begin(opening.handoff_payload())
 
 
 func _check_handoff(skipped: bool) -> void:
@@ -326,6 +397,8 @@ func _check_handoff(skipped: bool) -> void:
 	var fuel := opening.bike.fuel
 	if skipped:
 		await _ride_to(Vector3(2, 0.05, -104))
+		check.call(state.quantity(RunState.TAAVIZ) == 0 and state.quantity(RunState.STICKER) == 0
+			and state.quantity(RunState.VIBHUTI) == 0, "Skipping the tapri grants no protective rewards")
 	else:
 		fixture.place_player(Vector3(0, 0.05, -104))
 		await fixture.advance(6)

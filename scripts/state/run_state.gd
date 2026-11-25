@@ -18,7 +18,7 @@ const TAAVIZ := &"taaviz"
 const WATER := &"water"
 const VIBHUTI := &"vibhuti"
 const STICKER := &"bhagwan_sticker"
-const TAAVIZ_EARN_LIMIT := 2
+const TAAVIZ_CAPACITY := 2
 
 @export var balance: RunBalance = RunBalance.new()
 
@@ -29,13 +29,24 @@ var _inventory: Dictionary[StringName, int] = {}
 var _claimed_sources: Dictionary[StringName, bool] = {}
 var _played_dialogue: Dictionary[StringName, bool] = {}
 var _karma := 0
-var _taaviz_earned := 0
+var _damage_immunity_remaining := 0.0
+var _activating_taaviz := false
 var _sprint_exhausted := false
 var _stamina_delay_remaining := 0.0
 
 
 func _ready() -> void:
 	start_new_run()
+
+
+func _physics_process(delta: float) -> void:
+	advance_damage_immunity(delta)
+
+
+func advance_damage_immunity(delta: float) -> void:
+	_damage_immunity_remaining = maxf(0.0, _damage_immunity_remaining - _positive(delta))
+	if is_zero_approx(_damage_immunity_remaining):
+		_damage_immunity_remaining = 0.0
 
 
 func start_new_run() -> void:
@@ -57,7 +68,8 @@ func start_new_run() -> void:
 	_claimed_sources.clear()
 	_played_dialogue.clear()
 	_karma = 0
-	_taaviz_earned = 0
+	_damage_immunity_remaining = 0.0
+	_activating_taaviz = false
 	_sprint_exhausted = false
 	_stamina_delay_remaining = 0.0
 	run_started.emit()
@@ -134,19 +146,18 @@ func quantity(item: StringName) -> int:
 
 
 func item_capacity(item: StringName) -> int:
-	return _items[item].capacity if _items.has(item) else 0
+	if not _items.has(item):
+		return 0
+	var capacity := _items[item].capacity
+	return mini(capacity, TAAVIZ_CAPACITY) if item == TAAVIZ else capacity
 
 
 ## A stable source ID can grant its reward once per run.
 func grant_item(item: StringName, count: int, source: StringName) -> bool:
 	if count <= 0 or source == &"" or _claimed_sources.has(source) or not _items.has(item):
 		return false
-	if count > _items[item].capacity - quantity(item):
+	if count > item_capacity(item) - quantity(item):
 		return false
-	if item == TAAVIZ:
-		if count > TAAVIZ_EARN_LIMIT - _taaviz_earned:
-			return false
-		_taaviz_earned += count
 	_claimed_sources[source] = true
 	_inventory[item] += count
 	inventory_changed.emit(item, _inventory[item])
@@ -163,12 +174,17 @@ func consume_item(item: StringName, count: int = 1) -> bool:
 
 ## Returns true when a taaviz absorbs the hit. Callers assign eligibility.
 func apply_damage(amount: float, eligible_supernatural: bool = false) -> bool:
-	if not is_finite(amount) or amount <= 0.0:
+	if not is_finite(amount) or amount <= 0.0 or _activating_taaviz or _damage_immunity_remaining > 0.0:
 		return false
 	var health := meter_value(&"health")
 	var minimum := meter_bounds(&"health").x
-	if eligible_supernatural and health > minimum and amount >= health - minimum and consume_item(TAAVIZ):
+	if eligible_supernatural and health > minimum and amount >= health - minimum and quantity(TAAVIZ) > 0:
+		_activating_taaviz = true
+		_damage_immunity_remaining = _positive(balance.taaviz_immunity_seconds)
+		consume_item(TAAVIZ)
+		change_meter(&"health", balance.taaviz_recovery_health - health)
 		taaviz_triggered.emit()
+		_activating_taaviz = false
 		return true
 	change_meter(&"health", -amount)
 	return false
@@ -206,7 +222,7 @@ func request_dialogue_once(event_id: StringName, subtitle: String) -> void:
 	dialogue_requested.emit(subtitle)
 
 
-## Detached values for future checkpoint work. Restore policy is deferred.
+## Detached, in-memory values from the current run.
 func snapshot() -> Dictionary:
 	return {
 		"meters": _meters.duplicate(),
@@ -214,10 +230,31 @@ func snapshot() -> Dictionary:
 		"claimed_sources": _claimed_sources.duplicate(),
 		"played_dialogue": _played_dialogue.duplicate(),
 		"karma": _karma,
-		"taaviz_earned": _taaviz_earned,
+		"damage_immunity_remaining": _damage_immunity_remaining,
 		"sprint_exhausted": _sprint_exhausted,
 		"stamina_delay_remaining": _stamina_delay_remaining,
 	}
+
+
+## Only restore snapshots issued by this run with the same balance settings.
+func restore_snapshot(saved: Dictionary) -> void:
+	_meters = saved.meters.duplicate()
+	_inventory = saved.inventory.duplicate()
+	_claimed_sources = saved.claimed_sources.duplicate()
+	_played_dialogue = saved.played_dialogue.duplicate()
+	_karma = saved.karma
+	_damage_immunity_remaining = saved.damage_immunity_remaining
+	_sprint_exhausted = saved.sprint_exhausted
+	_stamina_delay_remaining = saved.stamina_delay_remaining
+	for meter in METERS:
+		meter_changed.emit(meter, meter_value(meter))
+	for item in item_ids():
+		inventory_changed.emit(item, quantity(item))
+
+
+func recover_at_checkpoint() -> void:
+	change_meter(&"health", maxf(0.0, balance.checkpoint_health_floor - meter_value(&"health")))
+	change_meter(&"stamina", meter_bounds(&"stamina").y - meter_value(&"stamina"))
 
 
 func _positive(value: float) -> float:

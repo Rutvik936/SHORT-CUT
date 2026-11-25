@@ -5,6 +5,8 @@ enum Kind { SELLER, WATER, RESTROOM }
 
 
 func interaction_prompt() -> String:
+	if kind != Kind.RESTROOM and get_parent().shop_closed:
+		return ""
 	match kind:
 		Kind.SELLER: return "E  Speak to tea seller"
 		Kind.WATER: return "E  Buy water (INR 20)"
