@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/chapters/office_to_tapri.tscn" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/chapters/jungle_entry.tscn" id="2"]
+
+[node name="OfficeToJungle" instance=ExtResource("1")]
+
+[node name="JungleEntry" parent="." instance=ExtResource("2")]
+position = Vector3(0, 0, -103)

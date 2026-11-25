@@ -15,6 +15,10 @@ func interact(interactor: Node) -> void:
 	interactor.pick_up(self)
 
 
+func allows_throwing() -> bool:
+	return true
+
+
 func begin_carry() -> void:
 	_saved_layer = collision_layer
 	saved_mask = collision_mask

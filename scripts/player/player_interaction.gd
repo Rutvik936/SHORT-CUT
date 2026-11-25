@@ -50,7 +50,9 @@ func _physics_process(_delta: float) -> void:
 		match action:
 			&"interact": _interact()
 			&"drop_prop": _drop_or_push()
-			&"throw_prop": _release_prop(-camera.global_basis.z * throw_speed)
+			&"throw_prop":
+				if is_instance_valid(carried_prop) and carried_prop.allows_throwing():
+					_release_prop(-camera.global_basis.z * throw_speed)
 			&"punch": _punch()
 	_pending_actions.clear()
 
@@ -86,7 +88,7 @@ func _current_prompt(can_release: bool) -> String:
 		if target is HidingSpot:
 			return "E  Hide with prop"
 		if can_release:
-			return "G  Drop   ·   Left click  Throw"
+			return "G  Drop   ·   Left click  Throw" if carried_prop.allows_throwing() else "G  Drop"
 		return "Prop held  ·  Move or aim into open space"
 	if target != null and target.has_method("interaction_prompt"):
 		return target.interaction_prompt()
@@ -134,6 +136,22 @@ func attach_vehicle(bike: Motorcycle) -> bool:
 func sync_vehicle_pose(pose: Transform3D) -> void:
 	player.global_transform = pose
 	player.velocity = Vector3.ZERO
+
+
+## Checkpoint poses have already been validated by the chapter.
+func detach_for_checkpoint() -> void:
+	if has_vehicle():
+		player.collision_layer = _vehicle_collision.x
+		player.collision_mask = _vehicle_collision.y
+		vehicle = null
+	hiding_spot = null
+	_pending_actions.clear()
+
+
+func clear_carried_prop() -> void:
+	if is_instance_valid(carried_prop):
+		carried_prop.end_carry(Vector3.ZERO)
+		carried_prop = null
 
 
 func try_leave_vehicle(exit_position: Vector3) -> bool:

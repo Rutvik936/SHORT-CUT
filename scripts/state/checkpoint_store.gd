@@ -11,6 +11,7 @@ const IDS := [CP1, CP2, CP3, CP4]
 var _run: RunState
 var _participants: Dictionary[StringName, Array] = {}
 var _checkpoints: Dictionary[StringName, Dictionary] = {}
+var _entry: Dictionary = {}
 var _busy := false
 
 
@@ -21,12 +22,13 @@ func _init(run: RunState) -> void:
 
 func _clear() -> void:
 	_checkpoints.clear()
+	_entry.clear()
 
 
 ## Register paired callbacks before activation. Capture returns a dictionary of values,
 ## with no live nodes or resources. Restore updates the existing entity in place.
 func register_participant(id: StringName, capture: Callable, restore: Callable) -> bool:
-	if id == &"" or _participants.has(id) or not _checkpoints.is_empty() or _busy:
+	if id == &"" or _participants.has(id) or not _checkpoints.is_empty() or not _entry.is_empty() or _busy:
 		return false
 	if not capture.is_valid() or not restore.is_valid():
 		return false
@@ -40,10 +42,7 @@ func activate(id: StringName) -> bool:
 	if _run.meter_value(&"health") <= _run.meter_bounds(&"health").x or not _callbacks_valid():
 		return false
 	_busy = true
-	var world := {}
-	for participant in _participants:
-		var values: Dictionary = _participants[participant][0].call()
-		world[participant] = values.duplicate(true)
+	var world := _capture_world()
 	_run.recover_at_checkpoint()
 	_checkpoints[id] = {"run": _run.snapshot(), "world": world}
 	_busy = false
@@ -51,10 +50,34 @@ func activate(id: StringName) -> bool:
 
 
 func retry(id: StringName) -> bool:
-	if _busy or not _checkpoints.has(id) or not _callbacks_valid():
+	return _restore(_checkpoints.get(id, {}))
+
+
+func capture_entry() -> bool:
+	if _busy or not _entry.is_empty() or not _checkpoints.is_empty() or not _callbacks_valid():
 		return false
 	_busy = true
-	var saved := _checkpoints[id]
+	_entry = {"run": _run.snapshot(), "world": _capture_world()}
+	_busy = false
+	return true
+
+
+func retry_entry() -> bool:
+	return _restore(_entry)
+
+
+func _capture_world() -> Dictionary:
+	var world := {}
+	for participant in _participants:
+		var values: Dictionary = _participants[participant][0].call()
+		world[participant] = values.duplicate(true)
+	return world
+
+
+func _restore(saved: Dictionary) -> bool:
+	if _busy or saved.is_empty() or not _callbacks_valid():
+		return false
+	_busy = true
 	_run.restore_snapshot(saved.run)
 	for participant in _participants:
 		_participants[participant][1].call(saved.world[participant].duplicate(true))

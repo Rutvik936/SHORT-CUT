@@ -90,6 +90,37 @@ func speed() -> float:
 	return Vector2(get_real_velocity().x, get_real_velocity().z).length()
 
 
+func is_stopped() -> bool:
+	return is_on_floor() and is_zero_approx(_speed) and speed() < 0.05
+
+
+func capture_checkpoint() -> Dictionary:
+	return {"pose": global_transform, "fuel": fuel, "engine": engine_running,
+		"mode": mode, "speed": _speed, "velocity": velocity,
+		"fuel_consumption": fuel_consumption_enabled, "pull_humor": allow_pull_humor,
+		"reverse_exhausted": _reverse_exhausted, "manual_exhausted": _manual_exhausted}
+
+
+func restore_checkpoint(saved: Dictionary, interactor: Node) -> void:
+	global_transform = saved.pose
+	reset_physics_interpolation()
+	fuel = saved.fuel
+	engine_running = saved.engine
+	fuel_consumption_enabled = saved.fuel_consumption
+	allow_pull_humor = saved.pull_humor
+	_speed = saved.speed
+	velocity = saved.velocity
+	_reverse_exhausted = saved.reverse_exhausted
+	_manual_exhausted = saved.manual_exhausted
+	_blocked_exit = false
+	_operator = null
+	mode = Mode.PARKED
+	if saved.mode != Mode.PARKED and interactor.attach_vehicle(self):
+		mode = saved.mode
+		_operator = interactor
+		_sync_player()
+
+
 func refuel(amount: float) -> void:
 	if is_finite(amount) and amount > 0.0:
 		fuel = minf(fuel + amount, fuel_capacity)
