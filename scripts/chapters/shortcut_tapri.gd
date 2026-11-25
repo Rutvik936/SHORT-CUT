@@ -22,6 +22,9 @@ signal chase_reached(payload: Dictionary)
 @onready var cue: Label = $HUD/Cue
 @onready var gameplay_hud = $HUD/Gameplay
 @onready var headlight: SpotLight3D = $Headlight
+@onready var shutter: StaticBody3D = $ClosedShutter
+@onready var shutter_collision: CollisionShape3D = $ClosedShutter/Collision
+@onready var shutter_clearance: CollisionShape3D = $ShutterClearance/Volume
 
 var active := false
 var road_item: RoadItem = RoadItem.PENDING
@@ -76,6 +79,8 @@ func _begin(payload: Dictionary) -> void:
 func _physics_process(_delta: float) -> void:
 	if not active or finished:
 		return
+	if shop_closed and shutter_collision.disabled:
+		_try_seal_shutter()
 	var z := opening.player.global_position.z
 	_update_lighting(z)
 	if not network_lost and z < -57.0:
@@ -259,13 +264,24 @@ func punch_seller(interactor: Node) -> void:
 	$TapriLamp.hide()
 	$WaterSign.hide()
 	$TapriSign.text = "CHAI TAPRI · CLOSED"
-	$ClosedShutter.show()
 	seller.hide()
 	$Water.hide()
 	seller.get_node("Collision").set_deferred("disabled", true)
 	$Water/Collision.set_deferred("disabled", true)
 	_show_cue("Punch landed. The tea seller flinches and backs away, frightened.\nBhaiya, please chale jao... maine aapka kya bigada hai?")
 	opening.run_state.record_decision(RunState.Decision.PUNCH)
+
+
+func _try_seal_shutter() -> void:
+	# Shop interactions close immediately. Keep the doorway clear until both actors can leave.
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shutter_clearance.shape
+	query.transform = shutter_clearance.global_transform
+	for hit in get_world_3d().direct_space_state.intersect_shape(query):
+		if hit.collider == opening.player or hit.collider == opening.bike:
+			return
+	shutter_collision.disabled = false
+	shutter.show()
 
 
 func _close_seller() -> void:

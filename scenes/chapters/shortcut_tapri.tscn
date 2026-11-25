@@ -48,6 +48,18 @@ size = Vector3(13, 2.5, 0.35)
 [sub_resource type="BoxShape3D" id="StallBack"]
 size = Vector3(3, 2.5, 0.2)
 
+[sub_resource type="BoxShape3D" id="StallSide"]
+size = Vector3(0.2, 2.5, 2.1)
+
+[sub_resource type="BoxShape3D" id="StallShutter"]
+size = Vector3(3, 2.5, 0.12)
+
+[sub_resource type="BoxShape3D" id="StallInterior"]
+size = Vector3(3, 2.5, 2.08)
+
+[sub_resource type="BoxShape3D" id="StallRoof"]
+size = Vector3(3.1, 0.2, 2.7)
+
 [sub_resource type="BoxShape3D" id="Counter"]
 size = Vector3(1.45, 1.04, 0.55)
 
@@ -129,6 +141,28 @@ material_override = SubResource("M3")
 [node name="Collision" type="CollisionShape3D" parent="StallBack"]
 shape = SubResource("StallBack")
 
+[node name="StallRoadSide" type="StaticBody3D" parent="."]
+position = Vector3(3.1, 1.25, -85.05)
+
+[node name="Mesh" type="MeshInstance3D" parent="StallRoadSide"]
+scale = Vector3(0.2, 2.5, 2.1)
+mesh = SubResource("Box")
+material_override = SubResource("M3")
+
+[node name="Collision" type="CollisionShape3D" parent="StallRoadSide"]
+shape = SubResource("StallSide")
+
+[node name="StallFarSide" type="StaticBody3D" parent="."]
+position = Vector3(5.9, 1.25, -85.05)
+
+[node name="Mesh" type="MeshInstance3D" parent="StallFarSide"]
+scale = Vector3(0.2, 2.5, 2.1)
+mesh = SubResource("Box")
+material_override = SubResource("M3")
+
+[node name="Collision" type="CollisionShape3D" parent="StallFarSide"]
+shape = SubResource("StallSide")
+
 [node name="Counter" type="StaticBody3D" parent="."]
 position = Vector3(4.9, 0.52, -84.6)
 
@@ -175,12 +209,28 @@ material_override = SubResource("M4")
 [node name="Collision" type="CollisionShape3D" parent="Water"]
 shape = SubResource("Water")
 
-[node name="ClosedShutter" type="MeshInstance3D" parent="."]
+[node name="ClosedShutter" type="StaticBody3D" parent="."]
 visible = false
-position = Vector3(4.35, 0.92, -83.69)
-scale = Vector3(2.35, 1.84, 0.12)
+position = Vector3(4.5, 1.25, -84.1)
+
+[node name="Mesh" type="MeshInstance3D" parent="ClosedShutter"]
+scale = Vector3(3, 2.5, 0.12)
 mesh = SubResource("Box")
 material_override = SubResource("M3")
+
+[node name="Collision" type="CollisionShape3D" parent="ClosedShutter"]
+shape = SubResource("StallShutter")
+disabled = true
+
+[node name="ShutterClearance" type="Area3D" parent="."]
+position = Vector3(4.5, 1.25, -85.05)
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+
+[node name="Volume" type="CollisionShape3D" parent="ShutterClearance"]
+shape = SubResource("StallInterior")
 
 [node name="RestroomBack" type="StaticBody3D" parent="."]
 position = Vector3(4.85, 1.2, -91.4)
@@ -238,11 +288,16 @@ scale = Vector3(0.1, 0.024, 70)
 mesh = SubResource("Box")
 material_override = SubResource("M2")
 
-[node name="StallRoof" type="MeshInstance3D" parent="."]
+[node name="StallRoof" type="StaticBody3D" parent="."]
 position = Vector3(4.5, 2.45, -84.7)
+
+[node name="Mesh" type="MeshInstance3D" parent="StallRoof"]
 scale = Vector3(3.1, 0.2, 2.7)
 mesh = SubResource("Box")
 material_override = SubResource("M3")
+
+[node name="Collision" type="CollisionShape3D" parent="StallRoof"]
+shape = SubResource("StallRoof")
 
 [node name="RestroomRoof" type="MeshInstance3D" parent="."]
 position = Vector3(4.85, 2.4, -90.25)

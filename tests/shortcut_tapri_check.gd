@@ -33,6 +33,7 @@ func run(scene_fixture: Fixture, assertion: Callable) -> bool:
 	await _enter_from_opening()
 	await _check_punch()
 	await _check_reward_paths()
+	await _check_shutter_clearance()
 	return true
 
 
@@ -317,7 +318,8 @@ func _check_punch() -> void:
 		and state.quantity(RunState.TAAVIZ) == 0 and state.quantity(RunState.STICKER) == 0
 		and state.quantity(RunState.VIBHUTI) == 0, "Repeat punches give no additional karma or protective rewards")
 	await _check_closed_shop()
-	await _check_handoff(false)
+	await _check_shop_collision()
+	await _check_handoff(false, true)
 	check.call(chapter.finished and chapter.handoff_payload().flags.shortcut.punch_recorded,
 		"Punch-only route can still progress and carries its story flag")
 
@@ -339,6 +341,68 @@ func _check_closed_shop() -> void:
 	await _aim_and_interact(chapter.get_node("RestroomMarker"), Vector3(4.75, 0.05, -89.2))
 	check.call(chapter.restroom_used and state.meter_value(&"bladder") == 0.0,
 		"External restroom still works after the stall closes")
+
+
+func _check_shop_collision() -> void:
+	var front := Vector3(3.65, 0.05, -82.7)
+	await _move_at_shop(front, Vector3.FORWARD)
+	check.call(opening.player.position.z > -83.8, "Closed shop front blocks walking", opening.player.position)
+	await _move_at_shop(front, Vector3.FORWARD, true)
+	check.call(opening.player.position.z > -83.8, "Closed shop front blocks sprinting", opening.player.position)
+	var lifted := await _move_at_shop(front, Vector3.FORWARD, true, true)
+	check.call(lifted and opening.player.position.z > -83.8, "Closed shop front blocks a running jump",
+		opening.player.position)
+	await _move_at_shop(Vector3(1.7, 0.05, -85.45), Vector3.RIGHT)
+	check.call(opening.player.position.x < 2.8, "Closed shop road-side wall blocks entry", opening.player.position)
+	await _move_at_shop(Vector3(3.65, 0.05, -87.4), Vector3.BACK)
+	check.call(opening.player.position.z < -86.3, "Closed shop rear wall blocks entry", opening.player.position)
+	var ray := PhysicsRayQueryParameters3D.create(Vector3(4.5, 1.4, -85.55), Vector3(6.13, 1.4, -85.55))
+	var hit := opening.get_world_3d().direct_space_state.intersect_ray(ray)
+	check.call(hit.get("collider") == chapter.get_node("StallFarSide"),
+		"Closed shop far wall has a solid face before the road boundary")
+	await _move_at_shop(Vector3(2.0, 0.05, -82.4), Vector3.FORWARD, true, false, 69)
+	check.call(opening.player.position.z < -89.0, "Road shoulder remains clear past the closed stall",
+		opening.player.position)
+
+
+func _move_at_shop(start: Vector3, direction: Vector3, sprint := false, jump := false, ticks := 36) -> bool:
+	await _aim_player(start + direction * 3.0, start)
+	await fixture.advance(5)
+	Input.action_press("move_forward")
+	if sprint:
+		Input.action_press("sprint")
+	if jump:
+		Input.action_press("jump")
+	await fixture.advance(8)
+	var lifted := opening.player.position.y > 0.15
+	Input.action_release("jump")
+	await fixture.advance(ticks - 8)
+	Input.action_release("move_forward")
+	Input.action_release("sprint")
+	return lifted
+
+
+func _check_shutter_clearance() -> void:
+	await _fresh_tapri()
+	var doorway := Vector3(3.65, 0.05, -83.93)
+	await _aim_player(chapter.seller.global_position + Vector3.UP * 0.45, doorway)
+	await fixture.advance(12)
+	var before := opening.player.position
+	await _primary()
+	await fixture.advance(2)
+	check.call(chapter.shop_closed and chapter.shutter_collision.disabled and not chapter.shutter.visible
+		and opening.player.position.is_equal_approx(before),
+		"Punch from the threshold closes interactions without inserting collision into the player",
+		{"closed": chapter.shop_closed, "shutter_disabled": chapter.shutter_collision.disabled,
+			"before": before, "after": opening.player.position})
+	Input.action_press("move_back")
+	await fixture.advance(20)
+	Input.action_release("move_back")
+	check.call(opening.player.position.z > -83.4 and not chapter.shutter_collision.disabled and chapter.shutter.visible,
+		"Player can back out through the doorway before the shutter seals", opening.player.position)
+	await _move_at_shop(Vector3(3.65, 0.05, -82.7), Vector3.FORWARD)
+	check.call(opening.player.position.z > -83.8, "Shutter blocks re-entry after the player clears the doorway",
+		opening.player.position)
 
 
 func _check_reward_paths() -> void:
@@ -390,7 +454,7 @@ func _fresh_tapri() -> void:
 	chapter._begin(opening.handoff_payload())
 
 
-func _check_handoff(skipped: bool) -> void:
+func _check_handoff(skipped: bool, walk_to_boundary := false) -> void:
 	var received: Array[Dictionary] = []
 	chapter.chase_reached.connect(func(payload): received.append(payload))
 	var before := state.snapshot()
@@ -399,6 +463,8 @@ func _check_handoff(skipped: bool) -> void:
 		await _ride_to(Vector3(2, 0.05, -104))
 		check.call(state.quantity(RunState.TAAVIZ) == 0 and state.quantity(RunState.STICKER) == 0
 			and state.quantity(RunState.VIBHUTI) == 0, "Skipping the tapri grants no protective rewards")
+	elif walk_to_boundary:
+		await _move_at_shop(Vector3(0, 0.05, -89.0), Vector3.FORWARD, false, false, 262)
 	else:
 		fixture.place_player(Vector3(0, 0.05, -104))
 		await fixture.advance(6)
