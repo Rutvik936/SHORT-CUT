@@ -156,7 +156,7 @@ func _restore_world(saved: Dictionary) -> void:
 	opening.bike.restore_checkpoint(saved.bike, opening.interaction)
 	opening.player.global_transform = saved.player
 	opening.player.reset_physics_interpolation()
-	opening.player.velocity = saved.player_velocity
+	opening.player.velocity = Vector3.ZERO
 	opening.player.get_node("Camera3D").rotation = saved.camera
 	canister.restore_checkpoint(saved.canister, opening.interaction)
 	_flags = saved.flags

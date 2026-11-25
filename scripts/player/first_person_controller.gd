@@ -63,7 +63,11 @@ func _physics_process(delta: float) -> void:
 	var movement := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	if encounter_motion_locked:
 		movement = Vector2.ZERO
-	var direction := transform.basis * Vector3(movement.x, 0.0, movement.y)
+	var forward := -camera.global_basis.z
+	forward.y = 0.0
+	forward = forward.normalized()
+	var right := forward.cross(Vector3.UP)
+	var direction := right * movement.x - forward * movement.y
 	var sprinting := Input.is_action_pressed("sprint") and not encounter_sprint_blocked and not encounter_motion_locked
 	if run_state != null:
 		sprinting = run_state.update_sprint(sprinting, not movement.is_zero_approx(), delta)

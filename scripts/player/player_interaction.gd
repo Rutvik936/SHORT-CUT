@@ -126,8 +126,10 @@ func _drop_or_push() -> void:
 			target.begin_use(self, true)
 
 
-func attach_vehicle(bike: Motorcycle) -> bool:
-	if has_vehicle() or is_hiding() or is_instance_valid(carried_prop) or encounter_vehicle_blocked:
+func attach_vehicle(bike: Motorcycle, restoring_checkpoint := false) -> bool:
+	if has_vehicle() or is_hiding() or is_instance_valid(carried_prop):
+		return false
+	if encounter_vehicle_blocked and not restoring_checkpoint:
 		return false
 	vehicle = bike
 	_vehicle_collision = Vector2i(player.collision_layer, player.collision_mask)

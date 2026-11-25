@@ -115,7 +115,7 @@ func restore_checkpoint(saved: Dictionary, interactor: Node) -> void:
 	_blocked_exit = false
 	_operator = null
 	mode = Mode.PARKED
-	if saved.mode != Mode.PARKED and interactor.attach_vehicle(self):
+	if saved.mode != Mode.PARKED and interactor.attach_vehicle(self, true):
 		mode = saved.mode
 		_operator = interactor
 		_sync_player()

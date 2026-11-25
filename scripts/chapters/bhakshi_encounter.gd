@@ -9,6 +9,8 @@ const Motorcycle := preload("res://scripts/vehicles/motorcycle.gd")
 
 enum Stage { WAITING, INTRO, CHASE, KNOCKDOWN, CONFRONTATION, RELEASED }
 enum Attack { NONE, TELEPORT, SCREAM, ROCK, BRANCH, OVERHEAD, DIRECT, GRAB }
+enum IntroMotion { APPROACH_BIKE, CONTACT, APPROACH_TRAIL, BACKSTEP }
+enum Cue { TWIG, LAUGH, SCREAM, RECOIL, TELEPORT, ROCK, STRIKE, GRAB, IMPACT, RELEASE }
 const ATTACKS := {
 	Attack.TELEPORT: Vector2(0, 15), Attack.SCREAM: Vector2(0, 10),
 	Attack.ROCK: Vector2(10, 5), Attack.BRANCH: Vector2(15, 10),
@@ -37,6 +39,8 @@ signal escape_reached(payload: Dictionary)
 @onready var warning: Label = $HUD/Warning
 @onready var feedback: Label = $HUD/Feedback
 @onready var sound: AudioStreamPlayer = $CueSound
+@onready var left_arm: Node3D = $Bhakshi/LeftArm
+@onready var right_arm: Node3D = $Bhakshi/RightArm
 
 var stage := Stage.WAITING
 var sticker_recoil := false
@@ -52,6 +56,15 @@ var grab_left := 0.0
 var stagger_used := false
 var _elapsed := 0.0
 var _intro_beat := 0
+var _intro_motion := IntroMotion.APPROACH_BIKE
+var _contact_elapsed := 0.0
+var _contact_shown := false
+var _bike_contact := Vector3.ZERO
+var _bike_approach := Vector3.ZERO
+var _overhead_applied := false
+var _previous_exit_x := 0.0
+var _exit_pending := false
+var last_cue := -1
 var _cooldown := 0.0
 var _warning_left := 0.0
 var _target := Vector3.ZERO
@@ -63,6 +76,7 @@ var _feedback_left := 0.0
 var _marker: MeshInstance3D
 var _hazard: MeshInstance3D
 var _branch: MeshInstance3D
+var _direction_line: MeshInstance3D
 var _camera_height := 1.6
 var _pending_items: Array[Key] = []
 var _trail_samples: Array[Vector3] = []
@@ -79,6 +93,7 @@ func _ready() -> void:
 	_marker = _mesh(Color(0.51, 0.20, 0.043), Vector3(1.7, 0.025, 1.7))
 	_hazard = _mesh(Color(0.54, 0.48, 0.37), Vector3(0.25, 0.24, 0.28))
 	_branch = _mesh(Color(0.38, 0.25, 0.14), Vector3(2.7, 0.20, 0.21))
+	_direction_line = _mesh(Color(0.75, 0.34, 0.07), Vector3(0.08, 0.035, 1.0))
 
 
 func _exit_tree() -> void:
@@ -101,27 +116,25 @@ func _begin(_payload: Dictionary) -> void:
 	sticker_recoil = jungle.opening.bike.blocks_interference(Motorcycle.DIRECT_SUPERNATURAL)
 	bike_touched = not sticker_recoil
 	var bike_position := jungle.opening.bike.global_position
-	var approach := _flat_direction(bike_position, _player().global_position)
-	_place_ghost(bike_position + approach * (1.85 if sticker_recoil else 0.95))
-	ghost.rotation.z = -0.13 if sticker_recoil else 0.09
+	var side := -1.0 if bike_position.x > 0 else 1.0
+	_bike_contact = bike_position + Vector3.RIGHT * side * 1.25
+	_bike_contact.y = 0
+	var road_z := to_local(bike_position).z
+	_bike_approach = _bike_contact + Vector3.BACK * (14.0 if road_z < -25.0 else -14.0)
+	_place_ghost(_bike_approach)
+	_face_ghost(_bike_contact)
 	_line("Kahan gaya...? Yahin toh aaya tha...")
-	_objective("Back away quietly")
-	if sticker_recoil:
-		_notice("She recoils from the motorcycle sticker")
-	else:
-		_notice("She reaches for the motorcycle")
+	_objective("Someone is approaching the motorcycle")
 
 
 func _physics_process(delta: float) -> void:
-	if stage == Stage.WAITING or stage == Stage.RELEASED:
-		return
-	if _state().meter_value(&"health") <= _state().meter_bounds(&"health").x:
-		return
-	_elapsed += delta
-	_tick_items(delta)
 	_feedback_left = maxf(0, _feedback_left - delta)
 	if _feedback_left == 0.0:
 		feedback.text = ""
+	if stage in [Stage.WAITING, Stage.RELEASED] or _state().meter_value(&"health") <= _state().meter_bounds(&"health").x:
+		return
+	_elapsed += delta
+	_tick_items(delta)
 	match stage:
 		Stage.INTRO: _update_intro(delta)
 		Stage.CHASE: _update_chase(delta)
@@ -130,15 +143,13 @@ func _physics_process(delta: float) -> void:
 
 
 func _update_intro(delta: float) -> void:
-	if _intro_beat == 0 and _elapsed > 0.55:
-		var direction := _flat_direction(_player().global_position, jungle.opening.bike.global_position)
-		var goal := _player().global_position + direction * 3.5
-		ghost.global_position = ghost.global_position.move_toward(Vector3(goal.x, 0, goal.z), 4.2 * delta)
-		ghost.rotation.z = move_toward(ghost.rotation.z, 0.0, 1.2 * delta)
+	if _intro_beat == 0 and _intro_motion != IntroMotion.BACKSTEP:
+		_stage_intro_walk(delta)
+		return
 	if _intro_beat == 0 and _elapsed >= 2.0 and (Input.is_action_pressed("move_back") or _elapsed >= 3.5):
 		_intro_beat = 1
 		_elapsed = 0
-		_cue(0)
+		_cue(Cue.TWIG)
 		_line("Lag gaye lode...")
 	if _intro_beat == 1 and _elapsed >= 1.4:
 		_intro_beat = 2
@@ -147,7 +158,7 @@ func _update_intro(delta: float) -> void:
 	if _intro_beat == 2 and _elapsed >= 0.45:
 		_intro_beat = 3
 		_elapsed = 0
-		_place_ghost(_player().global_position + _player().global_basis.z * 2.0)
+		_teleport_scare(false)
 		_apply_hit(Attack.TELEPORT)
 		_line("Pakka mere peeche hai... main nahi mudunga.")
 	if _intro_beat == 3 and _elapsed >= 2.1:
@@ -157,6 +168,70 @@ func _update_intro(delta: float) -> void:
 		_cooldown = 0.8
 		_objective("Run down the new trail · Follow the pale stones")
 
+
+func _stage_intro_walk(delta: float) -> void:
+	match _intro_motion:
+		IntroMotion.APPROACH_BIKE:
+			if _walk_ghost(_bike_contact, delta):
+				_intro_motion = IntroMotion.CONTACT
+				_face_ghost(jungle.opening.bike.global_position)
+		IntroMotion.CONTACT:
+			_contact_elapsed += delta
+			right_arm.rotation.x = lerpf(0.0, 1.45, clampf(_contact_elapsed / 0.36, 0.0, 1.0))
+			if _contact_elapsed >= 0.36 and not _contact_shown:
+				_contact_shown = true
+				if sticker_recoil:
+					_cue(Cue.RECOIL)
+					_notice("The sticker repels her touch")
+				else:
+					_cue(Cue.RELEASE)
+			if sticker_recoil and _contact_shown:
+				var away := _flat_direction(jungle.opening.bike.global_position, _bike_contact)
+				ghost.global_position = _bike_contact + away * minf((_contact_elapsed - 0.36) * 2.0, 0.85)
+				ghost.rotation.x = -0.32 * (1.0 - clampf((_contact_elapsed - 0.36) / 0.76, 0, 1))
+				right_arm.rotation.x = -0.7
+			if _contact_elapsed >= 1.1:
+				_intro_motion = IntroMotion.APPROACH_TRAIL
+		IntroMotion.APPROACH_TRAIL:
+			var mouth := jungle.trail_mouth.global_position
+			var goal := Vector3(-3.2, 0, mouth.z)
+			if _walk_ghost(goal, delta):
+				_intro_motion = IntroMotion.BACKSTEP
+				_elapsed = 0.0
+				_face_ghost(_player().global_position)
+				_set_reach(0)
+				_objective("Back away quietly")
+
+
+func _walk_ghost(goal: Vector3, delta: float) -> bool:
+	_face_ghost(goal)
+	ghost.global_position = ghost.global_position.move_toward(goal, 4.2 * delta)
+	var swing := sin(_elapsed * 11.0) * 0.36
+	left_arm.rotation.x = swing
+	right_arm.rotation.x = -swing
+	return ghost.global_position.distance_squared_to(goal) < 0.0025
+
+
+func _face_ghost(target: Vector3) -> void:
+	var direction := _flat_direction(ghost.global_position, target)
+	ghost.rotation = Vector3(0, atan2(-direction.x, -direction.z), 0)
+
+
+func _set_reach(amount: float) -> void:
+	left_arm.rotation.x = amount
+	right_arm.rotation.x = amount
+
+
+func _teleport_scare(off_axis: bool) -> void:
+	var behind := _player().camera.global_basis.z
+	behind.y = 0
+	var side := behind.cross(Vector3.UP).normalized()
+	var offset := (behind.normalized() * 0.45 + side * 1.8) if off_axis else behind.normalized() * 2.0
+	_place_ghost(_player().global_position + offset)
+	_face_ghost(_player().global_position)
+	_cue(Cue.TELEPORT)
+	if off_axis:
+		_notice("Bhakshi appears beside you")
 
 func _update_chase(delta: float) -> void:
 	var point := to_local(_player().global_position)
@@ -193,25 +268,32 @@ func _knock_down() -> void:
 	_clear_attack()
 	_branch_left = 0
 	_branch.global_transform = Transform3D(Basis.IDENTITY,
-		_player().global_position - _player().global_basis.z * 0.8 + Vector3.UP * 2.3)
+		_player().global_position - _player().global_basis.z * 0.8 + Vector3.UP * 2.85)
 	_branch.show()
-	_apply_hit(Attack.OVERHEAD)
-	if jungle.canister.is_carried:
-		_place_canister_near_player()
 	jungle.canister.pickup_enabled = false
 	stage = Stage.KNOCKDOWN
 	_elapsed = 0.0
+	_overhead_applied = false
 	_player().encounter_motion_locked = true
-	_player().camera.position.y = 0.63
 	_cancel_water()
-	_objective("An overhead branch knocks Rutvik down")
-	_cue(0)
+	_objective("A branch falls from overhead")
+	_cue(Cue.TWIG)
 
 
 func _update_knockdown() -> void:
 	var point := _branch.global_position
-	point.y = lerpf(2.3, 0.11, clampf(_elapsed / 0.3, 0.0, 1.0))
+	point.y = lerpf(2.85, 0.11, pow(clampf(_elapsed / 0.28, 0.0, 1.0), 1.6))
 	_branch.global_position = point
+	if _elapsed >= 0.28 and not _overhead_applied:
+		_overhead_applied = true
+		_cue(Cue.IMPACT)
+		_apply_hit(Attack.OVERHEAD)
+		if jungle.canister.is_carried:
+			_place_canister_near_player()
+		_notice("The branch knocks Rutvik down")
+	var down := smoothstep(0.28, 0.52, _elapsed)
+	var rising := smoothstep(knockdown_time - 0.36, knockdown_time, _elapsed)
+	_player().camera.position.y = lerpf(_camera_height, 0.63, down * (1.0 - rising))
 	if _elapsed < knockdown_time:
 		return
 	_branch.hide()
@@ -219,11 +301,13 @@ func _update_knockdown() -> void:
 	_elapsed = 0
 	_cooldown = 2.9
 	_cycle = 0
+	_previous_exit_x = to_local(_player().global_position).x
+	_exit_pending = false
 	_player().encounter_motion_locked = false
 	_player().camera.position.y = _camera_height
 	if vulnerable_left == 0:
 		_place_ghost(_player().global_position - _player().global_basis.z * 3.0)
-	_cue(1)
+	_cue(Cue.LAUGH)
 	_line("Jai Hanuman gyan gun sagar...")
 	_objective("First resistance · Dodge the warnings")
 
@@ -238,13 +322,22 @@ func _update_confrontation(delta: float) -> void:
 	if grab_left > 0.0:
 		_update_grab(delta)
 		return
-	var at_exit := to_local(_player().global_position).x > -61.5
-	if at_exit and not first_escape_intercepted and vulnerable_left == 0.0:
+	var point := to_local(_player().global_position)
+	if not first_escape_intercepted and _previous_exit_x <= -59.6 and point.x > -59.6 and point.z > -461.0 and point.z < -453.0:
+		_exit_pending = true
+	_previous_exit_x = point.x
+	if _exit_pending and point.x > -60.5 and vulnerable_left == 0.0:
+		_exit_pending = false
 		first_escape_intercepted = true
 		second_resistance = true
 		_clear_attack()
 		_cooldown = maxf(_cooldown, 4.0)
-		_place_ghost(_player().global_position + Vector3.RIGHT * 2.0)
+		var intercept := to_global(Vector3(maxf(-57.0, point.x + 1.8), 0, clampf(point.z, -460.1, -453.9)))
+		_place_ghost(intercept)
+		_face_ghost(_player().global_position)
+		_set_reach(0.85)
+		_cue(Cue.TELEPORT)
+		_notice("She intercepts the trail exit")
 		_objective("She cut off the first escape · Keep resisting")
 	if _elapsed >= 15.0 and not second_resistance:
 		second_resistance = true
@@ -263,6 +356,10 @@ func _update_confrontation(delta: float) -> void:
 func _advance_attack(delta: float) -> bool:
 	if attack != Attack.NONE:
 		_warning_left -= delta
+		if attack in [Attack.ROCK, Attack.DIRECT, Attack.GRAB]:
+			_show_directional_warning()
+			var pulse := 1.0 + sin(_warning_left * 16.0) * 0.07
+			_marker.scale = Vector3(pulse, 1, pulse)
 		if attack == Attack.ROCK and _warning_left < 0.30:
 			_hazard.global_position = _attack_origin.lerp(_target + Vector3.UP * 0.75,
 				clampf(1.0 - _warning_left / 0.30, 0.0, 1.0))
@@ -286,21 +383,58 @@ func _arm(kind: Attack, seconds: float) -> void:
 			_target = ahead
 		_branch_pose = Transform3D(Basis.from_euler(Vector3(0, PI * 0.5 if direction == Vector3.LEFT else 0, 0)),
 			Vector3(_target.x, 0.1, _target.z))
-	_attack_origin = _target + Vector3.UP * 2.2 + Vector3.RIGHT * 2.0
+	_attack_origin = _rock_start() if kind == Attack.ROCK else ghost.global_position
 	_marker.global_position = Vector3(_target.x, 0.035, _target.z)
 	_marker.show()
 	match kind:
-		Attack.ROCK: warning.text = "Flying rock · Move off the marked spot"
 		Attack.BRANCH: warning.text = "Falling branch · Jump or go around"
 		Attack.SCREAM: warning.text = "She draws breath · Keep moving"
 		Attack.TELEPORT: warning.text = "The forest falls silent"
-		Attack.DIRECT: warning.text = "Incoming strike · Move off the marked spot"
-		Attack.GRAB: warning.text = "Incoming grab · Dodge, or press Space if caught"
 	if stage == Stage.CONFRONTATION and vulnerable_left == 0.0:
 		var offset := _flat_direction(_target, ghost.global_position)
 		_place_ghost(_target + offset * 2.1)
-	if kind == Attack.ROCK:
-		_cue(0)
+		_face_ghost(_target)
+	if kind in [Attack.DIRECT, Attack.GRAB]:
+		_attack_origin = ghost.global_position
+		_set_reach(1.4 if kind == Attack.GRAB else 0.9)
+	if kind in [Attack.ROCK, Attack.DIRECT, Attack.GRAB]:
+		_show_directional_warning()
+		_cue(Cue.ROCK if kind == Attack.ROCK else (Cue.GRAB if kind == Attack.GRAB else Cue.STRIKE))
+
+
+func _rock_start() -> Vector3:
+	var space := get_world_3d().direct_space_state
+	for direction: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
+		var point := _target + direction * 3.0
+		if not jungle.terrain.contains_ground(point):
+			continue
+		var origin := point + Vector3.UP * 1.65
+		var ray := PhysicsRayQueryParameters3D.create(origin, _target + Vector3.UP * 0.75, 1, [_player().get_rid()])
+		if space.intersect_ray(ray).is_empty():
+			return origin
+	return _target + Vector3.UP * 2.6
+
+
+func _show_directional_warning() -> void:
+	var heading := _attack_origin - _target
+	heading.y = 0.0
+	var direction := "above"
+	if heading.length() > 0.12:
+		var forward := -_player().camera.global_basis.z
+		forward.y = 0
+		forward = forward.normalized()
+		var along := heading.dot(forward)
+		var across := heading.dot(forward.cross(Vector3.UP))
+		if absf(across) > absf(along):
+			direction = "right" if across > 0 else "left"
+		else:
+			direction = "ahead" if along > 0 else "behind"
+		var floor_start := Vector3(_target.x, 0.045, _target.z)
+		_direction_line.global_position = floor_start + heading * 0.5
+		_direction_line.global_basis = Basis.looking_at(heading).scaled_local(Vector3(1, 1, heading.length()))
+		_direction_line.show()
+	var name_text := "Flying rock" if attack == Attack.ROCK else ("Incoming grab" if attack == Attack.GRAB else "Incoming strike")
+	warning.text = "%s from %s · Step out of the mark" % [name_text, direction]
 
 
 func _resolve_attack() -> void:
@@ -313,25 +447,42 @@ func _resolve_attack() -> void:
 			_branch.show()
 			_branch_left = 3.3
 		Attack.TELEPORT:
-			if distance < 2.0 and vulnerable_left == 0:
-				_place_ghost(_player().global_position + _player().global_basis.z * 2.0)
-				_apply_hit(kind)
+			if vulnerable_left == 0:
+				_teleport_scare(true)
+				if distance < 2.0:
+					_apply_hit(kind)
 		Attack.GRAB:
 			if distance < 1.05 and _planar_distance(ghost.global_position, _player().global_position) < 3.25:
 				grab_left = 0.85
 				_player().encounter_motion_locked = true
 				_cancel_water()
-				warning.text = "Grabbed · Press Space now"
+				_cue(Cue.GRAB)
+				if vulnerable_left == 0:
+					var toward := _flat_direction(_player().global_position, ghost.global_position)
+					_place_ghost(_player().global_position + toward * 0.85)
+					_face_ghost(_player().global_position)
+				_set_reach(1.75)
+				warning.text = "Grabbed · Tap Space to break free"
+			else:
+				_notice("Grab dodged")
 		Attack.ROCK:
 			if distance < 0.78 and _player().global_position.y - _target.y < 0.38:
+				_cue(Cue.IMPACT)
+				_notice("The rock hit you")
 				_apply_hit(kind)
+			else:
+				_notice("Rock dodged")
 		Attack.SCREAM:
-			_cue(2)
+			_cue(Cue.SCREAM)
 			if distance < 2.1:
 				_apply_hit(kind)
 		Attack.DIRECT:
 			if distance < 1.05 and _planar_distance(ghost.global_position, _player().global_position) < 3.25:
+				_cue(Cue.IMPACT)
+				_notice("The strike hit you")
 				_apply_hit(kind)
+			else:
+				_notice("Strike dodged")
 
 
 func _update_branch(delta: float) -> void:
@@ -348,15 +499,21 @@ func _update_branch(delta: float) -> void:
 
 func _update_grab(delta: float) -> void:
 	grab_left -= delta
+	warning.modulate.a = 0.75 + 0.25 * absf(sin(grab_left * 22.0))
 	var escaped := Input.is_action_just_pressed("jump")
 	if not escaped and grab_left > 0:
 		return
 	grab_left = 0
 	_player().encounter_motion_locked = false
 	warning.text = ""
+	warning.modulate.a = 1.0
+	_set_reach(0.0)
 	if escaped:
+		_cue(Cue.RELEASE)
 		_notice("You broke free")
 	else:
+		_cue(Cue.IMPACT)
+		_notice("You failed to break free")
 		_apply_hit(Attack.GRAB)
 
 
@@ -517,6 +674,12 @@ func _restore(saved: Dictionary) -> void:
 	if saved.branch_held:
 		jungle.opening.interaction.pick_up(loose_branch)
 	_intro_beat = 0
+	_intro_motion = IntroMotion.APPROACH_BIKE
+	_contact_elapsed = 0
+	_contact_shown = false
+	_overhead_applied = false
+	_exit_pending = false
+	last_cue = -1
 	_elapsed = 0
 	_cycle = 0
 	grab_left = 0
@@ -544,6 +707,10 @@ func _clear_attack() -> void:
 	attack = Attack.NONE
 	_marker.hide()
 	_hazard.hide()
+	_direction_line.hide()
+	_marker.scale = Vector3.ONE
+	warning.modulate.a = 1.0
+	_set_reach(0)
 	warning.text = ""
 
 
@@ -581,7 +748,8 @@ func _mesh(color: Color, size: Vector3) -> MeshInstance3D:
 	return node
 
 
-func _cue(kind: int) -> void:
+func _cue(kind: Cue) -> void:
+	last_cue = kind
 	if DisplayServer.get_name() == "headless":
 		return
 	if _cue_clips.has(kind):
@@ -592,7 +760,7 @@ func _cue(kind: int) -> void:
 	stream.mix_rate = 11025
 	stream.format = AudioStreamWAV.FORMAT_16_BITS
 	var clip := PackedByteArray()
-	var length := 2600 if kind == 0 else 8500
+	var length := 2600 if kind in [Cue.TWIG, Cue.IMPACT] else (8500 if kind in [Cue.LAUGH, Cue.SCREAM] else 4700)
 	clip.resize(length * 2)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 148
@@ -600,11 +768,18 @@ func _cue(kind: int) -> void:
 		var time := float(index) / stream.mix_rate
 		var value: float
 		match kind:
-			0: value = rng.randf_range(-1, 1) * exp(-time * 22)
-			1: value = sin(TAU * (171 * time - 30 * time * time)) * maxf(0, sin(TAU * time * 5))
-			2:
+			Cue.TWIG: value = rng.randf_range(-1, 1) * exp(-time * 22)
+			Cue.LAUGH: value = sin(TAU * (171 * time - 30 * time * time)) * maxf(0, sin(TAU * time * 5))
+			Cue.SCREAM:
 				var phase := TAU * (225 * time + 160 * sin(time * 2.3) / 2.3)
 				value = (sin(phase) * 0.6 + sin(phase * 2.03) * 0.25 + rng.randf_range(-0.1, 0.1)) * minf(time * 12, 1)
+			Cue.RECOIL: value = (sin(TAU * (720 * time - 510 * time * time)) * 0.62 + rng.randf_range(-0.45, 0.45)) * exp(-time * 8)
+			Cue.TELEPORT: value = (sin(TAU * (180 * time + 490 * time * time)) * 0.7 + rng.randf_range(-0.3, 0.3)) * exp(-time * 4)
+			Cue.ROCK: value = sin(TAU * (1090 * time - 920 * time * time)) * sin(PI * float(index) / length) * 0.6
+			Cue.STRIKE: value = sin(TAU * (140 * time + 770 * time * time)) * minf(1, time * 14) * 0.78
+			Cue.GRAB: value = sin(TAU * 215 * time) * maxf(0, sin(TAU * time * 8)) * 0.7
+			Cue.IMPACT: value = (sin(TAU * 68 * time) * 0.8 + rng.randf_range(-0.2, 0.2)) * exp(-time * 18)
+			Cue.RELEASE: value = sin(TAU * (270 * time + 85 * time * time)) * exp(-time * 12) * 0.4
 		value *= 1.0 - float(index) / length
 		clip.encode_s16(index * 2, roundi(value * 24000.0))
 	stream.data = clip

@@ -32,6 +32,10 @@ material = SubResource("Hair")
 size = Vector3(0.42, 0.88, 0.26)
 material = SubResource("Hair")
 
+[sub_resource type="BoxMesh" id="Sleeve"]
+size = Vector3(0.15, 0.58, 0.17)
+material = SubResource("Cloth")
+
 [sub_resource type="CapsuleShape3D" id="GhostShape"]
 radius = 0.49
 height = 2.05
@@ -55,6 +59,22 @@ cast_shadow = 0
 [node name="Hair" type="MeshInstance3D" parent="Bhakshi"]
 position = Vector3(0, 1.39, 0.13)
 mesh = SubResource("HairFall")
+cast_shadow = 0
+
+[node name="LeftArm" type="Node3D" parent="Bhakshi"]
+position = Vector3(-0.23, 1.39, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Bhakshi/LeftArm"]
+position = Vector3(0, -0.22, 0)
+mesh = SubResource("Sleeve")
+cast_shadow = 0
+
+[node name="RightArm" type="Node3D" parent="Bhakshi"]
+position = Vector3(0.23, 1.39, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Bhakshi/RightArm"]
+position = Vector3(0, -0.22, 0)
+mesh = SubResource("Sleeve")
 cast_shadow = 0
 
 [node name="HitArea" type="Area3D" parent="Bhakshi"]
