@@ -18,6 +18,8 @@ const INTERACTION_ACTIONS := [&"interact", &"drop_prop", &"throw_prop", &"bike_e
 var carried_prop: CarryableProp
 var hiding_spot: HidingSpot
 var vehicle: Motorcycle
+var encounter_primary: Callable
+var encounter_vehicle_blocked := false
 var _vehicle_collision: Vector2i
 var _pending_actions: Array[StringName] = []
 
@@ -46,6 +48,8 @@ func _physics_process(_delta: float) -> void:
 	for action in _pending_actions:
 		if has_vehicle():
 			vehicle.handle_action(action)
+			continue
+		if action in [&"punch", &"throw_prop"] and encounter_primary.is_valid() and encounter_primary.call(action):
 			continue
 		match action:
 			&"interact": _interact()
@@ -123,7 +127,7 @@ func _drop_or_push() -> void:
 
 
 func attach_vehicle(bike: Motorcycle) -> bool:
-	if has_vehicle() or is_hiding() or is_instance_valid(carried_prop):
+	if has_vehicle() or is_hiding() or is_instance_valid(carried_prop) or encounter_vehicle_blocked:
 		return false
 	vehicle = bike
 	_vehicle_collision = Vector2i(player.collision_layer, player.collision_mask)
@@ -152,6 +156,15 @@ func clear_carried_prop() -> void:
 	if is_instance_valid(carried_prop):
 		carried_prop.end_carry(Vector3.ZERO)
 		carried_prop = null
+
+
+func drop_for_encounter(prop: CarryableProp, position: Vector3) -> void:
+	if carried_prop == prop:
+		clear_carried_prop()
+	prop.global_transform = Transform3D(Basis.IDENTITY, position)
+	prop.linear_velocity = Vector3.ZERO
+	prop.angular_velocity = Vector3.ZERO
+	prop.reset_physics_interpolation()
 
 
 func try_leave_vehicle(exit_position: Vector3) -> bool:

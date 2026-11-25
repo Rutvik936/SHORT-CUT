@@ -11,6 +11,7 @@ const JEEP_LINE := "Bhai, bas petrol mil jaaye... aur kuch nahi chahiye."
 
 enum Stage { WAITING, RIDING, EMPTY, EXPLORING, HANDOFF }
 signal confrontation_reached(payload: Dictionary)
+signal checkpoint_prepared(store: Checkpoints)
 
 @onready var opening: Opening = get_parent()
 @onready var tapri: Tapri = opening.get_node("ShortcutTapri")
@@ -32,6 +33,7 @@ var engine_sputtered := false
 var jeep_seen := false
 var _flags: Dictionary = {}
 var _recovery_cooldown := 0.0
+var combat_item_input: Callable
 
 
 func _ready() -> void:
@@ -56,6 +58,7 @@ func _begin(payload: Dictionary) -> void:
 		ambience.play()
 	checkpoint = Checkpoints.new(opening.run_state)
 	checkpoint.register_participant(&"jungle", _capture_world, _restore_world)
+	checkpoint_prepared.emit(checkpoint)
 	checkpoint.capture_entry()
 	_refresh_objective()
 
@@ -133,6 +136,8 @@ func _update_exploration() -> void:
 func retry_jungle() -> bool:
 	if checkpoint == null:
 		return false
+	if checkpoint.has_checkpoint(Checkpoints.CP2):
+		return checkpoint.retry(Checkpoints.CP2)
 	return checkpoint.retry(Checkpoints.CP1) if cp1_active else checkpoint.retry_entry()
 
 
@@ -201,6 +206,9 @@ func _subtitle(line: String) -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if stage == Stage.WAITING or not event is InputEventKey or not event.pressed or event.echo:
+		return
+	if combat_item_input.is_valid() and combat_item_input.call(event):
+		get_viewport().set_input_as_handled()
 		return
 	if event.physical_keycode == KEY_U and opening.run_state.drink_water():
 		_subtitle("Drank water.")

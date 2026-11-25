@@ -53,6 +53,10 @@ func retry(id: StringName) -> bool:
 	return _restore(_checkpoints.get(id, {}))
 
 
+func has_checkpoint(id: StringName) -> bool:
+	return _checkpoints.has(id)
+
+
 func capture_entry() -> bool:
 	if _busy or not _entry.is_empty() or not _checkpoints.is_empty() or not _callbacks_valid():
 		return false

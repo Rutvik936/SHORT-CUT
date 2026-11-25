@@ -5,8 +5,9 @@ const MOTORCYCLE_TEST := preload("res://scenes/prototypes/motorcycle_test.tscn")
 const OFFICE_TRAFFIC := preload("res://scenes/chapters/office_traffic.tscn")
 const OFFICE_TO_TAPRI := preload("res://scenes/chapters/office_to_tapri.tscn")
 const OFFICE_TO_JUNGLE := preload("res://scenes/chapters/office_to_jungle.tscn")
+const OFFICE_TO_CONFRONTATION := preload("res://scenes/chapters/office_to_confrontation.tscn")
 const FIXTURE_SCENES := {"b05": MOTORCYCLE_TEST, "b06": OFFICE_TRAFFIC, "b07": OFFICE_TO_TAPRI,
-	"b08_1": MOTORCYCLE_TEST, "b08_2": OFFICE_TO_JUNGLE}
+	"b08_1": MOTORCYCLE_TEST, "b08_2": OFFICE_TO_JUNGLE, "b08_3": OFFICE_TO_CONFRONTATION}
 const CASES := {
 	"b01": preload("res://tests/movement_room_check.gd"),
 	"b02": preload("res://tests/interaction_room_check.gd"),
@@ -16,6 +17,7 @@ const CASES := {
 	"b07": preload("res://tests/shortcut_tapri_check.gd"),
 	"b08_1": preload("res://tests/jungle_foundation_check.gd"),
 	"b08_2": preload("res://tests/jungle_entry_check.gd"),
+	"b08_3": preload("res://tests/bhakshi_encounter_check.gd"),
 }
 
 var _case_name: String

@@ -10,6 +10,9 @@ const RunState := preload("res://scripts/state/run_state.gd")
 
 const PITCH_LIMIT: float = deg_to_rad(85.0)
 
+var encounter_motion_locked := false
+var encounter_sprint_blocked := false
+
 @onready var camera: Camera3D = $Camera3D
 @onready var interaction = $Interaction
 
@@ -58,15 +61,17 @@ func _physics_process(delta: float) -> void:
 
 	# get_vector limits combined input to unit length, including diagonals.
 	var movement := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	if encounter_motion_locked:
+		movement = Vector2.ZERO
 	var direction := transform.basis * Vector3(movement.x, 0.0, movement.y)
-	var sprinting := Input.is_action_pressed("sprint")
+	var sprinting := Input.is_action_pressed("sprint") and not encounter_sprint_blocked and not encounter_motion_locked
 	if run_state != null:
 		sprinting = run_state.update_sprint(sprinting, not movement.is_zero_approx(), delta)
 	var speed := sprint_speed if sprinting else walk_speed
 	velocity.x = direction.x * speed
 	velocity.z = direction.z * speed
 
-	if is_on_floor() and Input.is_action_just_pressed("jump"):
+	if is_on_floor() and Input.is_action_just_pressed("jump") and not encounter_motion_locked:
 		velocity.y = sqrt(2.0 * absf(get_gravity().y) * jump_height)
 	elif not is_on_floor():
 		velocity += get_gravity() * delta

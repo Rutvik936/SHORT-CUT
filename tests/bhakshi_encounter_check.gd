@@ -1,0 +1,301 @@
+extends "res://tests/jungle_entry_check.gd"
+
+const Encounter := preload("res://scripts/chapters/bhakshi_encounter.gd")
+
+var encounter: Encounter
+
+
+func run(scene_fixture: Fixture, assertion: Callable) -> bool:
+	fixture = scene_fixture
+	check = assertion
+	opening = fixture.room
+	jungle = opening.get_node("JungleEntry")
+	encounter = opening.get_node("BhakshiEncounter")
+	state = opening.run_state
+	bike = opening.bike
+	await _enter_jungle()
+	bike.global_position = jungle.fuel_stop.global_position + Vector3(0, 0.05, -0.25)
+	bike.engine_running = true
+	await fixture.advance(18)
+	if not jungle.cp1_active:
+		return false
+	var bike_id := bike.get_instance_id()
+	var can_id := jungle.canister.get_instance_id()
+	var player_id := opening.player.get_instance_id()
+	await _trigger_intro()
+	check.call(encounter.stage == Encounter.Stage.INTRO and jungle.canister.is_carried
+		and jungle.cp1_active and jungle._flags.shortcut.mirror_seen
+		and bike.get_instance_id() == bike_id and opening.player.get_instance_id() == player_id
+		and jungle.canister.get_instance_id() == can_id, "Continuous trail-mouth handoff preserves the run and actor identities")
+	check.call(encounter.sticker_recoil and not encounter.bike_touched and bike.fuel == 0.0,
+		"Sticker repels direct motorcycle contact without changing the bike")
+	var ghost_pose := encounter.ghost.global_transform
+	encounter._begin({})
+	check.call(encounter.ghost.global_transform == ghost_pose and encounter._intro_beat == 0,
+		"Repeated handoff cannot restart the active intro")
+	await _check_carry_restrictions()
+	await _finish_intro()
+	await _check_chase_hazards()
+	await _check_knockdown_and_items()
+	await _check_damage_and_retry(bike_id, can_id)
+	await _item_free_path(bike_id, can_id)
+	return true
+
+
+func _trigger_intro() -> void:
+	_key(KEY_E)
+	await fixture.advance(7)
+	fixture.place_player(jungle.to_global(Vector3(-44.9, 0.05, -378.4)))
+	await fixture.advance(5)
+	await _aim_and_pickup()
+	fixture.place_player(jungle.to_global(Vector3(-7.3, 0.05, -406)))
+	await _face(jungle.to_global(Vector3(2, 1.6, -406)))
+	await fixture.advance(4)
+
+
+func _check_carry_restrictions() -> void:
+	state.grant_item(RunState.VIBHUTI, 3, &"fixture_vibhuti")
+	state.change_meter(&"fear", 30)
+	var before := state.snapshot()
+	for key in [KEY_U, KEY_V, KEY_B]:
+		_item_key(key)
+	_primary_click()
+	await fixture.advance(4)
+	check.call(jungle.canister.is_carried and state.snapshot().inventory == before.inventory
+		and state.meter_value(&"health") == before.meters.health and state.meter_value(&"fear") == before.meters.fear
+		and encounter.water_left == 0.0 and encounter.feedback.text.contains("Drop"),
+		"Carrying blocks water, both vibhuti actions and punching with feedback")
+
+
+func _finish_intro() -> void:
+	var before := state.meter_value(&"fear")
+	var camera := opening.player.camera as Camera3D
+	var heading := opening.player.rotation
+	var look := camera.rotation
+	await fixture.advance(340)
+	check.call(encounter.ghost.visible and encounter._intro_beat == 3
+		and state.meter_value(&"fear") == minf(100, before + 15)
+		and heading.is_equal_approx(opening.player.rotation) and look.is_equal_approx(camera.rotation)
+		and (encounter.ghost.global_position - opening.player.global_position).dot(opening.player.global_basis.z) > 0,
+		"Twig sequence teleports Bhakshi behind Rutvik without turning the player")
+	await fixture.advance(121)
+	check.call(encounter.stage == Encounter.Stage.CHASE and jungle.canister.is_carried,
+		"Waiting and the jumpscare still allow the chase and retain the canister")
+
+
+func _check_chase_hazards() -> void:
+	var health := state.meter_value(&"health")
+	encounter._arm(Encounter.Attack.ROCK, encounter.chase_warning)
+	Input.action_press("move_back")
+	await fixture.advance(63)
+	Input.action_release("move_back")
+	await fixture.advance(15)
+	check.call(state.meter_value(&"health") == health and encounter.stage == Encounter.Stage.CHASE,
+		"Backtracking out of the marked rock impact dodges damage and does not reset the chase")
+	encounter._arm(Encounter.Attack.ROCK, encounter.chase_warning)
+	await fixture.advance(80)
+	check.call(state.meter_value(&"health") == health - 10,
+		"Standing in the rock tell takes exactly 10 physical damage")
+	fixture.place_player(jungle.to_global(Vector3(-16, 0.05, -425)))
+	encounter._arm(Encounter.Attack.BRANCH, encounter.chase_warning)
+	encounter._resolve_attack()
+	var obstacle := encounter._branch.global_position
+	fixture.place_player(Vector3(obstacle.x, 0.31, obstacle.z))
+	encounter._update_branch(0.01)
+	check.call(state.meter_value(&"health") == health - 10, "A jump clears the active branch")
+	fixture.place_player(Vector3(obstacle.x, 0.01, obstacle.z))
+	encounter._update_branch(0.01)
+	check.call(state.meter_value(&"health") == health - 25, "Grounded branch contact causes its 15 physical damage once")
+
+
+func _check_knockdown_and_items() -> void:
+	state.change_meter(&"health", 100)
+	var before := state.snapshot()
+	fixture.place_player(jungle.to_global(Vector3(-64, 0.05, -456)))
+	await fixture.advance(10)
+	check.call(encounter.stage == Encounter.Stage.KNOCKDOWN and opening.player.encounter_motion_locked
+		and state.meter_value(&"health") == 85 and state.meter_value(&"fear") == minf(100, before.meters.fear + 10),
+		"Overhead branch knocks down for physical damage and fear")
+	check.call(not jungle.canister.is_carried and not jungle.canister.pickup_enabled
+		and jungle.terrain.contains_ground(jungle.canister.global_position)
+		and jungle.canister.global_position.distance_to(opening.player.global_position) < 3,
+		"Knockdown drops the same canister on reachable ground and defers pickup")
+	await fixture.advance(129)
+	check.call(encounter.stage == Encounter.Stage.CONFRONTATION and not opening.player.encounter_motion_locked,
+		"Control returns after the two-second knockdown")
+	encounter._cooldown = 100
+	state.change_meter(&"health", -25)
+	var fear := state.meter_value(&"fear")
+	_item_key(KEY_U)
+	_item_key(KEY_U)
+	await fixture.advance(36)
+	check.call(encounter.water_left > 0 and opening.player.encounter_sprint_blocked
+		and state.quantity(RunState.WATER) == 1 and state.meter_value(&"health") == 60,
+		"Water is timed, blocks sprint and grants no instant heal or duplicate spend")
+	_place_target()
+	await _face(encounter.ghost.global_position + Vector3.UP * 1.2)
+	_primary_click()
+	await fixture.advance(4)
+	check.call(encounter.feedback.text.contains("Finish"), "Punching is blocked while drinking")
+	await fixture.advance(57)
+	check.call(state.meter_value(&"health") == 80 and state.quantity(RunState.WATER) == 0
+		and not opening.player.encounter_sprint_blocked and state.meter_value(&"fear") == fear - 15,
+		"One completed drink applies existing water effects and re-enables sprinting")
+	fear = state.meter_value(&"fear")
+	_item_key(KEY_V)
+	await fixture.advance(3)
+	check.call(state.meter_value(&"fear") == fear - 25 and state.quantity(RunState.VIBHUTI) == 2,
+		"Forehead vibhuti reduces fear by 25 and spends one")
+	_primary_click()
+	await fixture.advance(3)
+	check.call(encounter.stagger_left == 0 and encounter.feedback.text.contains("passes through"),
+		"Punches pass harmlessly through spiritual Bhakshi")
+	await _face(opening.player.global_position + Vector3.BACK * 3)
+	_item_key(KEY_B)
+	await fixture.advance(4)
+	check.call(state.quantity(RunState.VIBHUTI) == 1 and encounter.vulnerable_left == 0,
+		"A missed targeted throw consumes vibhuti and does not stun")
+	await _face(encounter.ghost.global_position + Vector3.UP * 1.2)
+	_item_key(KEY_B)
+	await fixture.advance(3)
+	check.call(state.quantity(RunState.VIBHUTI) == 0 and encounter.stun_left > 0.90
+		and encounter.vulnerable_left > 3.90, "A successful aimed hit stuns for one second and opens four seconds of vulnerability")
+	var saved_pose := encounter.ghost.global_transform
+	var vulnerability := encounter.vulnerable_left
+	encounter._vibhuti_hit()
+	encounter._arm(Encounter.Attack.DIRECT, 1.5)
+	check.call(encounter.vulnerable_left == vulnerability and encounter.ghost.global_transform == saved_pose,
+		"Repeat vibhuti cannot extend vulnerability and a vulnerable Bhakshi cannot teleport")
+	_primary_click()
+	await fixture.advance(4)
+	check.call(encounter.stagger_used and encounter.stagger_left > 1.88 and encounter.attack == Encounter.Attack.NONE,
+		"The first targeted punch staggers for two seconds and interrupts the warned attack")
+	var stagger := encounter.stagger_left
+	_primary_click()
+	await fixture.advance(4)
+	check.call(encounter.stagger_left < stagger, "Repeat punches cannot extend stagger")
+	await fixture.advance(250)
+	check.call(encounter.stun_left == 0 and encounter.stagger_left == 0 and encounter.vulnerable_left == 0,
+		"Stun, stagger and vulnerability all expire")
+	encounter._vibhuti_hit()
+	encounter.loose_branch.linear_velocity = Vector3.FORWARD * 5
+	encounter._physical_hit(encounter.loose_branch)
+	check.call(encounter.stagger_used and encounter.stagger_left == 2.0,
+		"A loose physical object can stagger vulnerable Bhakshi")
+
+
+func _check_damage_and_retry(bike_id: int, can_id: int) -> void:
+	state.grant_item(RunState.TAAVIZ, 2, &"fixture_taaviz")
+	state.change_meter(&"health", 15 - state.meter_value(&"health"))
+	encounter._apply_hit(Encounter.Attack.DIRECT)
+	encounter._apply_hit(Encounter.Attack.GRAB)
+	check.call(state.meter_value(&"health") == 50 and state.quantity(RunState.TAAVIZ) == 1,
+		"A fatal supernatural hit spends one taaviz and follow-up damage is blocked")
+	state.advance_damage_immunity(2.0)
+	state.change_meter(&"health", -40)
+	encounter._apply_hit(Encounter.Attack.OVERHEAD)
+	check.call(state.meter_value(&"health") == 0 and state.quantity(RunState.TAAVIZ) == 1,
+		"Fatal physical obstacle damage permits defeat without taaviz activation")
+	encounter._release_rutvik()
+	check.call(not jungle.checkpoint.has_checkpoint(Checkpoints.CP2), "Defeat cannot be reversed by CP2 activation")
+	await fixture.advance(8)
+	check.call(encounter.stage == Encounter.Stage.WAITING and not encounter.ghost.visible
+		and jungle.stage == Jungle.Stage.EXPLORING and bike.fuel == 0 and bike.get_instance_id() == bike_id
+		and jungle.canister.get_instance_id() == can_id and not jungle.canister.is_carried
+		and state.quantity(RunState.TAAVIZ) == 0 and not state.snapshot().claimed_sources.has(&"fixture_taaviz"),
+		"Defeat restores CP1, the original canister and bike, and clears encounter state and transient rewards")
+
+
+func _item_free_path(bike_id: int, can_id: int) -> void:
+	for item in state.item_ids():
+		state.consume_item(item, state.quantity(item))
+	state.change_meter(&"health", 100)
+	await _trigger_intro()
+	check.call(encounter.bike_touched and not encounter.sticker_recoil and bike.fuel == 0,
+		"Without the sticker she can touch the bike without destroying it")
+	await fixture.advance(465)
+	await _face(jungle.to_global(Vector3(-14, 1.6, -406)))
+	_key(KEY_G)
+	await fixture.advance(4)
+	check.call(not jungle.canister.is_carried and encounter.stage == Encounter.Stage.CHASE,
+		"Dropping the canister does not block the running sequence")
+	var chase_start := Engine.get_physics_frames()
+	await _walk_to(Vector3(-16, 0, -406))
+	var spur_ok := await _walk_to(Vector3(-16, 0, -454.2))
+	await _walk_to(Vector3(-62, 0, -454.2))
+	check.call(spur_ok and encounter.stage == Encounter.Stage.KNOCKDOWN,
+		"Input movement along the connected spur and turn reaches the clearing")
+	var chase_seconds := float(Engine.get_physics_frames() - chase_start) / 60.0
+	check.call(chase_seconds >= 20 and chase_seconds <= 30, "The authored chase path takes 20–30 seconds on foot", chase_seconds)
+	await fixture.advance(135)
+	var before := state.meter_value(&"health")
+	fixture.place_player(jungle.to_global(Vector3(-60, 0.05, -456)))
+	await fixture.advance(4)
+	check.call(encounter.first_escape_intercepted and encounter.second_resistance,
+		"The first escape attempt is intercepted and opens the second resistance")
+	fixture.place_player(jungle.to_global(Vector3(-65, 0.05, -456)))
+	encounter._arm(Encounter.Attack.GRAB, 1.5)
+	encounter._resolve_attack()
+	check.call(encounter.grab_left > 0 and opening.player.encounter_motion_locked,
+		"Remaining in grab range starts the readable grab counter")
+	Input.action_press("jump")
+	await fixture.advance(2)
+	Input.action_release("jump")
+	check.call(encounter.grab_left == 0 and not opening.player.encounter_motion_locked
+		and state.meter_value(&"health") == before, "Pressing Space breaks the grab with no damage")
+	var payloads: Array[Dictionary] = []
+	encounter.escape_reached.connect(func(payload): payloads.append(payload))
+	var ticks := 0
+	while encounter.stage == Encounter.Stage.CONFRONTATION and ticks < 45 * 60:
+		if encounter.attack != Encounter.Attack.NONE:
+			var destination := -69.0 if opening.player.position.x > -67 else -64.0
+			await _face(jungle.to_global(Vector3(destination, 1.6, -456)))
+			Input.action_press("move_forward")
+			await fixture.advance(43)
+			Input.action_release("move_forward")
+			await fixture.advance(57)
+			ticks += 100
+		else:
+			await fixture.advance(10)
+			ticks += 10
+	check.call(encounter.stage == Encounter.Stage.RELEASED and jungle.checkpoint.has_checkpoint(Checkpoints.CP2)
+		and state.meter_value(&"health") == before and state.quantity(RunState.VIBHUTI) == 0,
+		"Both resistance phases can be survived without consumables by dodging marked attacks")
+	check.call(payloads.size() == 1 and payloads[0].run.inventory == state.snapshot().inventory
+		and payloads[0].bike.fuel == 0 and payloads[0].canister.pickup_enabled
+		and not payloads[0].canister.held and not jungle.canister.refuelling_enabled
+		and jungle.canister.get_instance_id() == can_id and bike.get_instance_id() == bike_id,
+		"CP2 and the one-shot B08.4 handoff preserve the same bike, run state and reachable ground canister")
+	check.call(state.meter_value(&"stamina") == 100 and jungle.terrain.contains_ground(jungle.canister.global_position),
+		"First CP2 activation refills stamina and leaves the staged canister on connected ground")
+	state.change_meter(&"health", -9)
+	var damaged := state.meter_value(&"health")
+	check.call(not jungle.checkpoint.activate(Checkpoints.CP2) and state.meter_value(&"health") == damaged,
+		"Repeated CP2 activation cannot grant a second recovery")
+	await fixture.advance(20)
+	check.call(payloads.size() == 1 and encounter.attack == Encounter.Attack.NONE and not encounter.ghost.visible,
+		"Release stops damaging attacks and does not start the countdown or repeat the handoff")
+	await _aim_and_pickup()
+	check.call(jungle.canister.is_carried and jungle.retry_jungle(), "The reachable canister can be collected and CP2 can retry")
+	await fixture.advance(4)
+	check.call(not jungle.canister.is_carried and jungle.canister.get_instance_id() == can_id
+		and encounter.stage == Encounter.Stage.RELEASED and payloads.size() == 1,
+		"CP2 retry restores the same ground canister without rearming attacks or duplicating the handoff")
+
+
+func _place_target() -> void:
+	encounter._place_ghost(opening.player.global_position + Vector3.FORWARD * 1.15)
+
+
+func _item_key(code: Key) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = code
+	event.pressed = true
+	jungle._unhandled_key_input(event)
+
+
+func _primary_click() -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = true
+	opening.player._handle_gameplay_input(event, true)

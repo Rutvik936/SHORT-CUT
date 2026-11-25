@@ -1,0 +1,94 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/chapters/bhakshi_encounter.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/props/carryable_prop.tscn" id="2"]
+
+[sub_resource type="StandardMaterial3D" id="Hair"]
+albedo_color = Color(0.023, 0.023, 0.03, 1)
+emission_enabled = true
+emission = Color(0.048, 0.044, 0.057, 1)
+
+[sub_resource type="StandardMaterial3D" id="Cloth"]
+albedo_color = Color(0.22, 0.20, 0.26, 1)
+emission_enabled = true
+emission = Color(0.13, 0.115, 0.16, 1)
+emission_energy_multiplier = 0.3
+
+[sub_resource type="CylinderMesh" id="Dress"]
+top_radius = 0.19
+bottom_radius = 0.37
+height = 1.4
+radial_segments = 7
+material = SubResource("Cloth")
+
+[sub_resource type="SphereMesh" id="Head"]
+radius = 0.22
+height = 0.53
+radial_segments = 8
+rings = 4
+material = SubResource("Hair")
+
+[sub_resource type="BoxMesh" id="HairFall"]
+size = Vector3(0.42, 0.88, 0.26)
+material = SubResource("Hair")
+
+[sub_resource type="CapsuleShape3D" id="GhostShape"]
+radius = 0.49
+height = 2.05
+
+[node name="BhakshiEncounter" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Bhakshi" type="Node3D" parent="."]
+visible = false
+
+[node name="Dress" type="MeshInstance3D" parent="Bhakshi"]
+position = Vector3(0, 0.79, 0)
+mesh = SubResource("Dress")
+cast_shadow = 0
+
+[node name="Head" type="MeshInstance3D" parent="Bhakshi"]
+position = Vector3(0, 1.69, 0)
+mesh = SubResource("Head")
+cast_shadow = 0
+
+[node name="Hair" type="MeshInstance3D" parent="Bhakshi"]
+position = Vector3(0, 1.39, 0.13)
+mesh = SubResource("HairFall")
+cast_shadow = 0
+
+[node name="HitArea" type="Area3D" parent="Bhakshi"]
+position = Vector3(0, 1, 0)
+collision_layer = 16
+collision_mask = 1
+
+[node name="Collision" type="CollisionShape3D" parent="Bhakshi/HitArea"]
+shape = SubResource("GhostShape")
+
+[node name="LooseBranch" parent="." instance=ExtResource("2")]
+position = Vector3(-67, 0.26, -459)
+rotation = Vector3(0, 0.55, 0)
+
+[node name="CueSound" type="AudioStreamPlayer" parent="."]
+volume_db = -9.0
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Warning" type="Label" parent="HUD"]
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -290.0
+offset_right = 290.0
+offset_top = 50.0
+horizontal_alignment = 1
+theme_override_colors/font_color = Color(1, 0.8, 0.53, 1)
+theme_override_constants/outline_size = 6
+
+[node name="Feedback" type="Label" parent="HUD"]
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -290.0
+offset_right = 290.0
+offset_top = 82.0
+horizontal_alignment = 1
+theme_override_constants/outline_size = 6

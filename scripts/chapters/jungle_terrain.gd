@@ -5,9 +5,14 @@ const TRAIL_MOUTH := Rect2(-30.0, -410.0, 24.0, 8.0)
 const TRAIL_BEND := Rect2(-30.0, -402.0, 6.0, 20.0)
 const CLEARING := Rect2(-53.0, -382.0, 29.0, 8.0)
 const WALKABLE := [ROAD, TRAIL_MOUTH, TRAIL_BEND, CLEARING]
+const CHASE_SPUR := Rect2(-20, -454, 8, 44.2)
+const CHASE_TURN := Rect2(-59, -461, 47, 8)
+const CHASE_CLEARING := Rect2(-75, -470, 17.2, 21)
 
 var _ground: Array[StaticBody3D] = []
 var _recovery_points: Array[Vector3] = []
+var _walkable: Array = WALKABLE.duplicate()
+var _trail_south: StaticBody3D
 
 
 func _ready() -> void:
@@ -16,12 +21,7 @@ func _ready() -> void:
 	var leaves := _material(Color(0.095, 0.15, 0.105))
 	var bark := _material(Color(0.17, 0.12, 0.085))
 	for area: Rect2 in WALKABLE:
-		var center := area.get_center()
-		_ground.append(_box(Vector3(center.x, -0.2, center.y),
-			Vector3(area.size.x, 0.4, area.size.y), dirt))
-		for x in range(ceili(area.position.x + 1.0), floori(area.end.x), 2):
-			for z in range(ceili(area.position.y + 1.0), floori(area.end.y), 2):
-				_recovery_points.append(Vector3(x, 0, z))
+		_add_ground(area, dirt)
 	_box(Vector3(0, 0.008, -217), Vector3(8.0, 0.013, 426.0), trail, false)
 	_box(Vector3(-17, 0.008, -406), Vector3(22, 0.013, 3.6), trail, false)
 	_box(Vector3(-27, 0.008, -393), Vector3(3.6, 0.013, 26), trail, false)
@@ -32,7 +32,7 @@ func _ready() -> void:
 	_bank(Vector2(-6.4, -5), Vector2(-6.4, -402), leaves)
 	_bank(Vector2(-6.4, -410), Vector2(-6.4, -430), leaves)
 	_bank(Vector2(-6.4, -430), Vector2(6.4, -430), leaves)
-	_bank(Vector2(-30, -410), Vector2(-6.4, -410), leaves)
+	_trail_south = _bank(Vector2(-30, -410), Vector2(-6.4, -410), leaves)
 	_bank(Vector2(-24, -402), Vector2(-6.4, -402), leaves)
 	_bank(Vector2(-30, -410), Vector2(-30, -382), leaves)
 	_bank(Vector2(-24, -402), Vector2(-24, -374), leaves)
@@ -44,15 +44,49 @@ func _ready() -> void:
 	_build_trail_stones()
 
 
+func extend_chase() -> void:
+	var dirt := _material(Color(0.18, 0.15, 0.10))
+	var leaves := _material(Color(0.10, 0.16, 0.10))
+	_trail_south.queue_free()
+	_walkable.append_array([CHASE_SPUR, CHASE_TURN, CHASE_CLEARING])
+	for area: Rect2 in [CHASE_SPUR, CHASE_TURN, CHASE_CLEARING]:
+		_add_ground(area, dirt)
+	for edges: Array in [
+		[Vector2(-30, -410), Vector2(-20, -410)], [Vector2(-12, -410), Vector2(-6.4, -410)],
+		[Vector2(-20, -410), Vector2(-20, -453)], [Vector2(-12, -410), Vector2(-12, -461)],
+		[Vector2(-58, -453), Vector2(-20, -453)], [Vector2(-58, -461), Vector2(-12, -461)],
+		[Vector2(-75, -449), Vector2(-58, -449)], [Vector2(-58, -449), Vector2(-58, -453)],
+		[Vector2(-75, -470), Vector2(-58, -470)], [Vector2(-58, -470), Vector2(-58, -461)],
+		[Vector2(-75, -449), Vector2(-75, -470)]]:
+		_bank(edges[0], edges[1], leaves)
+	var stone := _material(Color(0.44, 0.39, 0.30))
+	stone.emission_enabled = true
+	stone.emission = Color(0.22, 0.19, 0.13)
+	stone.emission_energy_multiplier = 0.55
+	for z in range(-406, -462, -8):
+		_box(Vector3(-16.8, 0.14, z), Vector3(0.46, 0.28, 0.52), stone, false)
+	for x in range(-20, -68, -8):
+		_box(Vector3(x, 0.14, -457), Vector3(0.46, 0.28, 0.52), stone, false)
+
+
+func _add_ground(area: Rect2, material: StandardMaterial3D) -> void:
+	var center := area.get_center()
+	_ground.append(_box(Vector3(center.x, -0.2, center.y),
+		Vector3(area.size.x, 0.4, area.size.y), material))
+	for x in range(ceili(area.position.x + 1.0), floori(area.end.x), 2):
+		for z in range(ceili(area.position.y + 1.0), floori(area.end.y), 2):
+			_recovery_points.append(Vector3(x, 0, z))
+
+
 func contains_ground(point: Vector3) -> bool:
 	var position := to_local(point)
-	for area: Rect2 in WALKABLE:
+	for area: Rect2 in _walkable:
 		if area.has_point(Vector2(position.x, position.z)):
 			return true
 	return false
 
 
-func recovery_position(canister: RigidBody3D, shape: Shape3D) -> Vector3:
+func recovery_position(canister: RigidBody3D, shape: Shape3D, near := Vector3.INF) -> Vector3:
 	var space := get_world_3d().direct_space_state
 	var exclude: Array[RID] = [canister.get_rid()]
 	var query := PhysicsShapeQueryParameters3D.new()
@@ -62,15 +96,16 @@ func recovery_position(canister: RigidBody3D, shape: Shape3D) -> Vector3:
 	var nearest := Vector3.INF
 	var distance := INF
 	var candidates: Array[Vector3] = []
-	var local_canister := to_local(canister.global_position)
-	for area: Rect2 in WALKABLE:
+	var origin := near if near.is_finite() else canister.global_position
+	var local_canister := to_local(origin)
+	for area: Rect2 in _walkable:
 		var walkable_margin := area.grow(-0.85)
 		var projection := Vector2(local_canister.x, local_canister.z).clamp(walkable_margin.position, walkable_margin.end)
 		candidates.append(Vector3(projection.x, 0, projection.y))
 	candidates.append_array(_recovery_points)
 	for local_point in candidates:
 		var point := to_global(local_point)
-		var candidate_distance := point.distance_squared_to(canister.global_position)
+		var candidate_distance := point.distance_squared_to(origin)
 		if candidate_distance >= distance:
 			continue
 		# Reject the Jeep, motorcycle, walls and anything else covering the walking surface.
@@ -86,10 +121,10 @@ func recovery_position(canister: RigidBody3D, shape: Shape3D) -> Vector3:
 	return nearest
 
 
-func _bank(start: Vector2, end: Vector2, material: StandardMaterial3D) -> void:
+func _bank(start: Vector2, end: Vector2, material: StandardMaterial3D) -> StaticBody3D:
 	var delta := (end - start).abs()
 	var middle := (start + end) * 0.5
-	_box(Vector3(middle.x, 1.25, middle.y), Vector3(delta.x + 0.3, 2.5, delta.y + 0.3), material)
+	return _box(Vector3(middle.x, 1.25, middle.y), Vector3(delta.x + 0.3, 2.5, delta.y + 0.3), material)
 
 
 func _build_jeep(rust: StandardMaterial3D) -> void:
@@ -127,6 +162,8 @@ func _build_forest(bark: StandardMaterial3D, leaves: StandardMaterial3D) -> void
 				bushes.append(Transform3D(Basis.IDENTITY.scaled(Vector3(1.7, 0.8, 1.1)), point + Vector3.UP * 0.35))
 	for x in range(-54, -7, 3):
 		for z in range(-419, -368, 4):
+			if x > -22 and x < -10 and z < -409:
+				continue
 			var point := Vector3(x, 0, z)
 			var clear := true
 			for area: Rect2 in WALKABLE:
