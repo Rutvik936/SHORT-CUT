@@ -186,7 +186,7 @@ func _update_fuel() -> void:
 	if not fuel_warned and bike.fuel <= bike.fuel_capacity * 0.12:
 		fuel_warned = true
 		ghost._notice("Fuel low")
-	if not reserve and bike.fuel <= bike.fuel_floor + 0.00001:
+	if not reserve and bike.fuel_floor > 0 and bike.fuel <= bike.fuel_floor + 0.00001:
 		reserve = true
 		if jungle.sputter.stream != null:
 			jungle.sputter.play()

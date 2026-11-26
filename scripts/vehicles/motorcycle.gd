@@ -44,6 +44,7 @@ var _manual_exhausted := false
 var fallen := false
 var drive_power := 1.0
 var fuel_floor := 0.0
+var leave_engine_idling := false
 
 
 func _ready() -> void:
@@ -259,7 +260,8 @@ func _try_leave() -> void:
 	for marker: Marker3D in exits.get_children():
 		if _operator.try_leave_vehicle(marker.global_position):
 			_speed = 0.0
-			engine_running = false
+			if not leave_engine_idling:
+				engine_running = false
 			mode = Mode.PARKED
 			_operator = null
 			_blocked_exit = false
