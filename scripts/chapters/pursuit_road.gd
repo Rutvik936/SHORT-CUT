@@ -3,6 +3,7 @@ extends Node3D
 const Terrain := preload("res://scripts/chapters/jungle_terrain.gd")
 const COVER := preload("res://scenes/props/hiding_spot.tscn")
 @export var end_depth := 1380.0
+@export var safe_shoulder := Rect2()
 
 @onready var terrain: Terrain = $"../JungleEntry/Terrain"
 @onready var trunk: StaticBody3D = $Tree
@@ -19,7 +20,10 @@ func _ready() -> void:
 	terrain._walkable.append(area)
 	terrain._add_ground(area, soil)
 	for side: float in [-1, 1]:
-		terrain._bank(Vector2(side * 8.15, -430), Vector2(side * 8.15, -end_depth), bank)
+		if side > 0 and safe_shoulder.has_area():
+			_add_shoulder(soil, bank)
+		else:
+			terrain._bank(Vector2(side * 8.15, -430), Vector2(side * 8.15, -end_depth), bank)
 		terrain._bank(Vector2(side * 6.4, -430), Vector2(side * 8.15, -430), bank)
 	terrain._bank(Vector2(-8, -end_depth), Vector2(8, -end_depth), bank)
 	var rng := RandomNumberGenerator.new()
@@ -29,7 +33,10 @@ func _ready() -> void:
 	var stones: Array[Transform3D] = []
 	for depth in range(432, int(end_depth), 5):
 		for side: float in [-1, 1]:
-			terrain._tree(Vector3(side * rng.randf_range(8.5, 13), 0, -depth), rng, trunks, crowns)
+			var x := side * rng.randf_range(8.5, 13)
+			if safe_shoulder.has_point(Vector2(x, -depth)):
+				x += safe_shoulder.size.x + 0.5
+			terrain._tree(Vector3(x, 0, -depth), rng, trunks, crowns)
 			if depth % 4 == 0:
 				stones.append(Transform3D(Basis.IDENTITY.scaled(Vector3(0.35, 0.23, 0.6)),
 					Vector3(side * 6.8, 0.12, -depth)))
@@ -45,6 +52,18 @@ func _ready() -> void:
 		cover.position = Vector3(-6.4, 0, -depth)
 		add_child(cover)
 	set_route_open(false)
+
+func _add_shoulder(soil: StandardMaterial3D, bank: StandardMaterial3D) -> void:
+	terrain._walkable.append(safe_shoulder)
+	terrain._add_ground(safe_shoulder, soil)
+	var near := safe_shoulder.end.y
+	var far := safe_shoulder.position.y
+	var edge := safe_shoulder.end.x + 0.15
+	terrain._bank(Vector2(8.15, -430), Vector2(8.15, near), bank)
+	terrain._bank(Vector2(8.15, near), Vector2(edge, near), bank)
+	terrain._bank(Vector2(edge, near), Vector2(edge, far), bank)
+	terrain._bank(Vector2(edge, far), Vector2(8.15, far), bank)
+	terrain._bank(Vector2(8.15, far), Vector2(8.15, -end_depth), bank)
 
 func set_route_open(enabled: bool) -> void:
 	terrain.road_end.visible = not enabled

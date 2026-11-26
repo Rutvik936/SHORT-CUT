@@ -64,7 +64,8 @@ func _register(store: Checkpoints) -> void:
 	store.register_participant(&"final_pursuit", _capture, _restore)
 
 func _capture() -> Dictionary:
-	return {"started": pursuit.complete, "origin": pursuit._depth(bike)}
+	return {"started": pursuit.complete, "complete": phase == Phase.COMPLETE,
+		"origin": origin if phase == Phase.COMPLETE else pursuit._depth(bike)}
 
 func _restore(saved: Dictionary) -> void:
 	phase = Phase.WAITING
@@ -85,7 +86,15 @@ func _restore(saved: Dictionary) -> void:
 	swing.hide()
 	engine.stop()
 	jungle.ambience.volume_db = forest_volume
-	if saved.started:
+	if saved.complete:
+		origin = saved.origin
+		phase = Phase.COMPLETE
+		rain_elapsed = rain_fade_seconds
+		empty_announced = true
+		_clear_pursuit()
+		road.set_weather(0)
+		jungle.combat_item_input = _queue_pursuit_item
+	elif saved.started:
 		_start(saved.origin)
 
 func _begin(_payload: Dictionary) -> void:

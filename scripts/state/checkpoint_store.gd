@@ -6,7 +6,8 @@ const CP1 := &"jungle_first_fuel_exhaustion"
 const CP2 := &"jungle_before_canister_pickup"
 const CP3 := &"jungle_successful_ignition"
 const CP4 := &"jungle_beyond_fallen_tree"
-const IDS := [CP1, CP2, CP3, CP4]
+const CP5 := &"safe_jungle_entry"
+const IDS := [CP1, CP2, CP3, CP4, CP5]
 
 var _run: RunState
 var _participants: Dictionary[StringName, Array] = {}
@@ -43,7 +44,8 @@ func activate(id: StringName) -> bool:
 		return false
 	_busy = true
 	var world := _capture_world()
-	_run.recover_at_checkpoint()
+	if id != CP5:
+		_run.recover_at_checkpoint()
 	_checkpoints[id] = {"run": _run.snapshot(), "world": world}
 	_busy = false
 	return true

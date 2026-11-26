@@ -20,6 +20,7 @@ var hiding_spot: HidingSpot
 var vehicle: Motorcycle
 var encounter_primary: Callable
 var encounter_action: Callable
+var ambient_prompt: Callable
 var encounter_vehicle_blocked := false
 var _vehicle_collision: Vector2i
 var _pending_actions: Array[StringName] = []
@@ -99,7 +100,7 @@ func _current_prompt(can_release: bool) -> String:
 		return "Prop held  ·  Move or aim into open space"
 	if target != null and target.has_method("interaction_prompt"):
 		return target.interaction_prompt()
-	return ""
+	return ambient_prompt.call() if ambient_prompt.is_valid() else ""
 
 
 func _interact() -> void:
