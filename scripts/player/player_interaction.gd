@@ -19,6 +19,7 @@ var carried_prop: CarryableProp
 var hiding_spot: HidingSpot
 var vehicle: Motorcycle
 var encounter_primary: Callable
+var encounter_action: Callable
 var encounter_vehicle_blocked := false
 var _vehicle_collision: Vector2i
 var _pending_actions: Array[StringName] = []
@@ -46,6 +47,8 @@ func queue_input(event: InputEvent) -> bool:
 
 func _physics_process(_delta: float) -> void:
 	for action in _pending_actions:
+		if encounter_action.is_valid() and encounter_action.call(action):
+			continue
 		if has_vehicle():
 			vehicle.handle_action(action)
 			continue

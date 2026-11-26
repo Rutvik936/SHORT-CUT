@@ -190,6 +190,10 @@ func apply_damage(amount: float, eligible_supernatural: bool = false) -> bool:
 	return false
 
 
+func grant_damage_grace(seconds: float) -> void:
+	_damage_immunity_remaining = maxf(_damage_immunity_remaining, _positive(seconds))
+
+
 func drink_water() -> bool:
 	if not consume_item(WATER):
 		return false

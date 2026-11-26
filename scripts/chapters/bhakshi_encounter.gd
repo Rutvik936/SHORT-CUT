@@ -10,7 +10,7 @@ const Motorcycle := preload("res://scripts/vehicles/motorcycle.gd")
 enum Stage { WAITING, INTRO, CHASE, KNOCKDOWN, CONFRONTATION, RELEASED }
 enum Attack { NONE, TELEPORT, SCREAM, ROCK, BRANCH, OVERHEAD, DIRECT, GRAB }
 enum IntroMotion { APPROACH_BIKE, CONTACT, APPROACH_TRAIL, BACKSTEP }
-enum Cue { TWIG, LAUGH, SCREAM, RECOIL, TELEPORT, ROCK, STRIKE, GRAB, IMPACT, RELEASE }
+enum Cue { TWIG, LAUGH, SCREAM, RECOIL, TELEPORT, ROCK, STRIKE, GRAB, IMPACT, RELEASE, CRANK, WHISPER, COUNT }
 const ATTACKS := {
 	Attack.TELEPORT: Vector2(0, 15), Attack.SCREAM: Vector2(0, 10),
 	Attack.ROCK: Vector2(10, 5), Attack.BRANCH: Vector2(15, 10),
@@ -43,6 +43,8 @@ signal escape_reached(payload: Dictionary)
 @onready var right_arm: Node3D = $Bhakshi/RightArm
 
 var stage := Stage.WAITING
+var escape_combat := false
+var release_dialogue := RELEASE_LINE
 var sticker_recoil := false
 var bike_touched := false
 var first_escape_intercepted := false
@@ -390,7 +392,7 @@ func _arm(kind: Attack, seconds: float) -> void:
 		Attack.BRANCH: warning.text = "Falling branch · Jump or go around"
 		Attack.SCREAM: warning.text = "She draws breath · Keep moving"
 		Attack.TELEPORT: warning.text = "The forest falls silent"
-	if stage == Stage.CONFRONTATION and vulnerable_left == 0.0:
+	if (stage == Stage.CONFRONTATION or escape_combat) and kind in [Attack.DIRECT, Attack.GRAB] and vulnerable_left == 0.0:
 		var offset := _flat_direction(_target, ghost.global_position)
 		_place_ghost(_target + offset * 2.1)
 		_face_ghost(_target)
@@ -536,7 +538,7 @@ func _release_rutvik() -> void:
 	jungle.canister.pickup_enabled = true
 	stage = Stage.RELEASED
 	_reset_player_controls()
-	_line(RELEASE_LINE)
+	_line(release_dialogue)
 	_objective("Bhakshi lets you go · CP2 saved · End of B08.3 prototype")
 	if jungle.checkpoint.activate(Checkpoints.CP2):
 		var payload := jungle._capture_world()
@@ -553,7 +555,7 @@ func _place_canister_near_player() -> void:
 
 
 func _queue_item(event: InputEventKey) -> bool:
-	if stage in [Stage.WAITING, Stage.RELEASED] or event.physical_keycode not in [KEY_U, KEY_V, KEY_B]:
+	if (stage in [Stage.WAITING, Stage.RELEASED] and not escape_combat) or event.physical_keycode not in [KEY_U, KEY_V, KEY_B]:
 		return false
 	_pending_items.append(event.physical_keycode)
 	return true
@@ -615,7 +617,7 @@ func _vibhuti_hit() -> void:
 
 
 func _primary(action: StringName) -> bool:
-	if stage in [Stage.WAITING, Stage.RELEASED]:
+	if stage in [Stage.WAITING, Stage.RELEASED] and not escape_combat:
 		return false
 	if jungle.canister.is_carried:
 		_notice("Drop the petrol canister to punch")
@@ -646,7 +648,7 @@ func _try_stagger() -> void:
 
 
 func _aim_hits_ghost(distance: float) -> bool:
-	if not ghost.visible or stage not in [Stage.CHASE, Stage.CONFRONTATION]:
+	if not ghost.visible or (stage not in [Stage.CHASE, Stage.CONFRONTATION] and not escape_combat):
 		return false
 	var camera := _player().camera
 	var ray := PhysicsRayQueryParameters3D.create(camera.global_position,
@@ -663,6 +665,7 @@ func _capture() -> Dictionary:
 
 
 func _restore(saved: Dictionary) -> void:
+	escape_combat = false
 	stage = saved.stage
 	sticker_recoil = saved.sticker_recoil
 	bike_touched = saved.bike_touched
@@ -780,6 +783,9 @@ func _cue(kind: Cue) -> void:
 			Cue.GRAB: value = sin(TAU * 215 * time) * maxf(0, sin(TAU * time * 8)) * 0.7
 			Cue.IMPACT: value = (sin(TAU * 68 * time) * 0.8 + rng.randf_range(-0.2, 0.2)) * exp(-time * 18)
 			Cue.RELEASE: value = sin(TAU * (270 * time + 85 * time * time)) * exp(-time * 12) * 0.4
+			Cue.CRANK: value = (sin(TAU * 51.0 * time) * 0.65 + rng.randf_range(-0.3, 0.3)) * maxf(0.0, sin(TAU * 17.0 * time))
+			Cue.WHISPER: value = rng.randf_range(-0.34, 0.34) * sin(PI * float(index) / length)
+			Cue.COUNT: value = sin(TAU * (185 * time - 65 * time * time)) * exp(-time * 6) * 0.5
 		value *= 1.0 - float(index) / length
 		clip.encode_s16(index * 2, roundi(value * 24000.0))
 	stream.data = clip

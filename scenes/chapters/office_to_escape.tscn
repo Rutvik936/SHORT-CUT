@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/chapters/office_to_confrontation.tscn" id="1"]
+[ext_resource type="Script" path="res://scripts/chapters/jungle_escape.gd" id="2"]
+
+[node name="OfficeToEscape" instance=ExtResource("1")]
+
+[node name="JungleEscape" type="Node" parent="."]
+script = ExtResource("2")
+
+[node name="EscapeHUD" type="CanvasLayer" parent="JungleEscape"]
+
+[node name="Timer" type="Label" parent="JungleEscape/EscapeHUD"]
+offset_left = 22.0
+offset_top = 160.0
+theme_override_font_sizes/font_size = 20
+theme_override_constants/outline_size = 5
+
+[node name="Instruction" type="Label" parent="JungleEscape/EscapeHUD"]
+offset_left = 22.0
+offset_top = 194.0
+theme_override_constants/outline_size = 5
