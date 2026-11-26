@@ -136,6 +136,8 @@ func _update_exploration() -> void:
 func retry_jungle() -> bool:
 	if checkpoint == null:
 		return false
+	if checkpoint.has_checkpoint(Checkpoints.CP4):
+		return checkpoint.retry(Checkpoints.CP4)
 	if checkpoint.has_checkpoint(Checkpoints.CP3):
 		return checkpoint.retry(Checkpoints.CP3)
 	if checkpoint.has_checkpoint(Checkpoints.CP2):

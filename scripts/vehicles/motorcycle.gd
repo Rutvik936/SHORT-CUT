@@ -2,6 +2,7 @@ extends CharacterBody3D
 
 const RunState := preload("res://scripts/state/run_state.gd")
 enum Mode { PARKED, RIDING, PUSHING }
+signal obstacle_hit(body: Object)
 const DIRECT_SUPERNATURAL := &"direct_supernatural"
 const PULL_LINE := "Bhai, kaash gym kar liya hota... sirf membership lene se body nahi banti!"
 
@@ -40,6 +41,9 @@ var _operator: Node
 var _blocked_exit := false
 var _reverse_exhausted := false
 var _manual_exhausted := false
+var fallen := false
+var drive_power := 1.0
+var fuel_floor := 0.0
 
 
 func _ready() -> void:
@@ -47,6 +51,8 @@ func _ready() -> void:
 
 
 func interaction_prompt() -> String:
+	if fallen:
+		return "Hold E to lift motorcycle"
 	return "E  Mount   ·   G  Push" if mode == Mode.PARKED else ""
 
 
@@ -55,7 +61,7 @@ func interact(interactor: Node) -> void:
 
 
 func begin_use(interactor: Node, pushing: bool) -> bool:
-	if mode != Mode.PARKED or not is_on_floor() or (pushing and (engine_running or run_state == null)):
+	if fallen or mode != Mode.PARKED or not is_on_floor() or (pushing and (engine_running or run_state == null)):
 		return false
 	if not interactor.attach_vehicle(self):
 		return false
@@ -158,9 +164,10 @@ func _physics_process(delta: float) -> void:
 		velocity += get_gravity() * delta
 	move_and_slide()
 	for index in range(get_slide_collision_count()):
-		if get_slide_collision(index).get_normal().dot(Vector3.UP) < cos(floor_max_angle):
+		var contact := get_slide_collision(index)
+		if contact.get_normal().dot(Vector3.UP) < cos(floor_max_angle):
 			_speed = 0.0
-			break
+			obstacle_hit.emit(contact.get_collider())
 
 	var travel := get_position_delta()
 	_update_stamina(throttle > 0.0 or brake > 0.0, reversing, pulling, travel, delta)
@@ -173,13 +180,14 @@ func _update_riding(throttle: float, brake: float, delta: float) -> void:
 		_reverse_exhausted = false
 	if engine_running and fuel_consumption_enabled:
 		var drive_throttle := throttle if brake == 0.0 and _speed >= 0.0 else 0.0
-		drain_fuel((idle_fuel_per_second + drive_throttle * throttle_fuel_per_second) * delta)
+		var burn := (idle_fuel_per_second + drive_throttle * throttle_fuel_per_second) * delta
+		drain_fuel(minf(burn, fuel - fuel_floor))
 	if brake > 0.0 and _speed > 0.0:
 		_speed = move_toward(_speed, 0.0, brake_rate * brake * delta)
 	elif brake > 0.0 or _speed < 0.0:
 		_update_reverse(brake, delta)
 	elif engine_running and throttle > 0.0:
-		_speed = move_toward(_speed, max_speed, acceleration * throttle * delta)
+		_speed = move_toward(_speed, max_speed * drive_power, acceleration * drive_power * throttle * delta)
 	else:
 		_speed = move_toward(_speed, 0.0, coast_rate * delta)
 

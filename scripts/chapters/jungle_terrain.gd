@@ -13,6 +13,7 @@ var _ground: Array[StaticBody3D] = []
 var _recovery_points: Array[Vector3] = []
 var _walkable: Array = WALKABLE.duplicate()
 var _trail_south: StaticBody3D
+var road_end: StaticBody3D
 
 
 func _ready() -> void:
@@ -31,7 +32,7 @@ func _ready() -> void:
 	_bank(Vector2(6.4, -5), Vector2(6.4, -430), leaves)
 	_bank(Vector2(-6.4, -5), Vector2(-6.4, -402), leaves)
 	_bank(Vector2(-6.4, -410), Vector2(-6.4, -430), leaves)
-	_bank(Vector2(-6.4, -430), Vector2(6.4, -430), leaves)
+	road_end = _bank(Vector2(-6.4, -430), Vector2(6.4, -430), leaves)
 	_trail_south = _bank(Vector2(-30, -410), Vector2(-6.4, -410), leaves)
 	_bank(Vector2(-24, -402), Vector2(-6.4, -402), leaves)
 	_bank(Vector2(-30, -410), Vector2(-30, -382), leaves)
