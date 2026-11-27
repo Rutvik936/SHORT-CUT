@@ -18,6 +18,8 @@ const PARKING_LINE := "Yahin khadi kar deta hoon. Aage shayad koi madad mil jaay
 
 signal foundation_ready
 
+@export var draw_ground_markers := true
+
 @onready var finale: Finale = $"../JungleFinalPursuit"
 @onready var jungle := finale.jungle
 @onready var bike := finale.bike
@@ -35,13 +37,16 @@ var relief_pocket := -1
 var relief_rate := 0.0
 var starter_left := 0.0
 var pending_lines: Array[String] = []
+var parking_area := PARKING
+var relief_areas: Array = POCKETS
 
 func _ready() -> void:
 	jungle.checkpoint_prepared.connect(_register)
 	finale.safe_jungle_ready.connect(_begin)
-	_mark_ground(PARKING, Color(0.16, 0.16, 0.13))
-	for pocket: Rect2 in POCKETS:
-		_mark_ground(pocket, Color(0.10, 0.17, 0.12))
+	if draw_ground_markers:
+		_mark_ground(parking_area, Color(0.16, 0.16, 0.13))
+		for pocket: Rect2 in relief_areas:
+			_mark_ground(pocket, Color(0.10, 0.17, 0.12))
 
 func _register(store: Checkpoints) -> void:
 	store.register_participant(&"safe_jungle", _capture, _restore)
@@ -144,7 +149,7 @@ func _physics_process(delta: float) -> void:
 	if subtitle.text.is_empty() and not pending_lines.is_empty():
 		jungle._subtitle(pending_lines.pop_front())
 	if not parking_noted and bike.mode == Bike.Mode.PARKED and bike.is_stopped() \
-			and PARKING.has_point(_surface(bike)) and _surface(player).distance_to(_surface(bike)) < 4.0:
+			and parking_area.has_point(_surface(bike)) and _surface(player).distance_to(_surface(bike)) < 4.0:
 		parking_noted = true
 		pending_lines.append(PARKING_LINE)
 
@@ -172,8 +177,8 @@ func _pressure() -> float:
 
 func _pocket() -> int:
 	var surface := _surface(player)
-	for index in POCKETS.size():
-		if POCKETS[index].has_point(surface):
+	for index in relief_areas.size():
+		if relief_areas[index].has_point(surface):
 			return index
 	return -1
 

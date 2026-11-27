@@ -1,12 +1,10 @@
 extends "res://tests/safe_jungle_check.gd"
 
 const Loop := preload("res://scripts/chapters/jungle_loop.gd")
-const APPROACHES := [
-	[Vector2(5, 1495), Vector2(1, 1537), Vector2(2, 1547), Vector2(6, 1554), Vector2(13, 1559), Vector2(22, 1562), Vector2(33, 1563), Vector2(39.5, 1561)],
-	[Vector2(9, 1533), Vector2(18, 1532), Vector2(26, 1535), Vector2(33, 1533), Vector2(39.5, 1530)],
-	[Vector2(9, 1512), Vector2(18, 1512), Vector2(26, 1509), Vector2(33, 1509), Vector2(39.5, 1515)],
-]
-const ONWARD := [Vector2(0, 1543), Vector2(-11, 1543), Vector2(-16, 1546), Vector2(-21, 1552), Vector2(-28, 1556), Vector2(-35, 1553)]
+const Layout := Loop.Layout
+const REFERENCE := Vector2(-5.5, 1488)
+var approaches: Array = []
+var onward: Array = []
 var loop: Loop
 
 func run(scene_fixture: Fixture, assertion: Callable) -> bool:
@@ -16,6 +14,7 @@ func run(scene_fixture: Fixture, assertion: Callable) -> bool:
 	finale = opening.get_node("JungleFinalPursuit")
 	safe = opening.get_node("SafeJungle")
 	loop = opening.get_node("JungleLoop")
+	_build_routes()
 	finale.safe_jungle_ready.connect(func(payload): safe_handoffs.append(payload))
 	safe.foundation_ready.connect(_record_entry)
 	actor_ids = [opening.player.get_instance_id(), bike.get_instance_id(), jungle.canister.get_instance_id()]
@@ -33,6 +32,7 @@ func run(scene_fixture: Fixture, assertion: Callable) -> bool:
 	await _leave_bike()
 	await _sprint_policy()
 	await _terrain_checks()
+	await _phase_b_spatial_contract()
 	await _bike_on_grade()
 	if not await _onward_and_partial():
 		return false
@@ -56,69 +56,215 @@ func _leave_bike() -> void:
 	_key(KEY_E)
 	await fixture.advance(5)
 
+func _build_routes() -> void:
+	var a: Array = _waypoints(loop.ghat.roads[1], 0, -1577)
+	var b: Array = _waypoints(loop.ghat.roads[2], 0, -1558)
+	var c: Array = _waypoints(loop.ghat.roads[3], 0, -1490, 52.7)
+	var trunk_c := _waypoints(loop.ghat.roads[1], 0, -1513)
+	var trunk_true := _waypoints(loop.ghat.roads[1], 0, -1542)
+	approaches = [a, b, trunk_c + c]
+	onward = trunk_true + _waypoints(loop.ghat.roads[4], 0, -1578)
+
+func _waypoints(path: PackedVector3Array, start: int, target_z: float, target_x := INF) -> Array:
+	var end := start
+	for index in range(start, path.size()):
+		var offset := absf(path[index].z - target_z)
+		var best := absf(path[end].z - target_z)
+		if not is_inf(target_x):
+			offset += absf(path[index].x - target_x)
+			best += absf(path[end].x - target_x)
+		if offset < best:
+			end = index
+	var points: Array = []
+	for index in range(start, end + 1):
+		var point := Vector2(path[index].x, -path[index].z)
+		if points.is_empty() or point.distance_to(points[-1]) >= 2.1 or index == end:
+			points.append(point)
+	return points
+
+func _place(x: float, depth: float) -> void:
+	var ghat = opening.get_node("JungleLoop").ghat
+	fixture.place_player(chase.road.to_global(ghat.standing_position(Vector2(x, -depth))) + Vector3.UP * 0.035)
+	await fixture.advance(7)
+
 func _terrain_checks() -> void:
-	for index in APPROACHES.size():
-		var points: Array = APPROACHES[index]
+	for index in loop.ghat.roads.size():
+		var route: PackedVector3Array = loop.ghat.roads[index]
 		var valid := true
-		for segment in range(1, points.size()):
-			var from: Vector2 = points[segment - 1]
-			var to: Vector2 = points[segment]
-			var samples := ceili(from.distance_to(to))
-			for sample in range(samples + 1):
-				var point := from.lerp(to, float(sample) / samples)
-				var hit := _ground_at(point)
-				if hit.is_empty() or not loop.ghat.walkable(Vector2(point.x, -point.y)) or hit.normal.y < 0.79:
-					valid = false
-		check.call(valid, "Road %s has a continuous traversable collision surface along its surveyed centre" % "ABC"[index])
-	var uphill := _ground_at(Vector2(-35, 1553))
-	var downhill := _ground_at(Vector2(29, 1510))
-	check.call(not uphill.is_empty() and not downhill.is_empty() and uphill.position.y > 2.6 and downhill.position.y < -1.2,
-		"Genuine path rises over 2.6 m and the ghat road descends over 1.2 m")
-	var hill := _ground_at(Vector2(26, 1545), 20)
-	check.call(not hill.is_empty() and hill.position.y >= 8 and not loop.ghat.walkable(Vector2(26, -1545)),
-		"The hill separating the forest cut from the main road has physical height")
-	var entry_floor := _ground_at(Vector2(entry.player.origin.x, -chase.road.to_local(entry.player.origin).z))
+		var distance := 0.0
+		var previous := Vector3.ZERO
+		var obstructions: Array = []
+		var floor_samples: Array[Vector3] = []
+		for spot: Vector3 in route:
+			if not floor_samples.is_empty() and Vector2(spot.x - previous.x, spot.z - previous.z).length() < 0.46:
+				continue
+			var hit := _ground_at(Vector2(spot.x, -spot.z))
+			if (hit.is_empty() or not loop.ghat.walkable(Vector2(spot.x, spot.z)) or hit.normal.y < 0.84
+					or (hit.collider != loop.ghat.surface and spot.z < -1440.01)):
+				valid = false
+				if obstructions.size() < 5:
+					obstructions.append([spot, hit.get("normal"), hit.get("collider")])
+				continue
+			if not floor_samples.is_empty():
+				distance += floor_samples[-1].distance_to(hit.position)
+			floor_samples.append(hit.position)
+			previous = spot
+		check.call(valid, "%s has continuous grounded collision along the approved centreline" % loop.ghat.ROAD_KEYS[index], str(obstructions))
+		var high := -INF
+		var low := INF
+		var steep := Vector3.ZERO
+		for n in range(6, floor_samples.size()):
+			var change := floor_samples[n] - floor_samples[n - 6]
+			var grade := 100.0 * change.y / Vector2(change.x, change.z).length()
+			if grade > high:
+				high = grade
+				steep = floor_samples[n]
+			low = minf(low, grade)
+		print("B09.2 %s collision centreline %.2f m; grade min %.2f%%; max %.2f%% near %s" % [loop.ghat.ROAD_KEYS[index], distance, low, high, chase.road.to_local(steep)])
+		var approved_up: float = [18.0, 21.0, 22.0, 20.0, 15.0][index]
+		var approved_down: float = [0.0, 16.0, 18.0, 14.0, 0.0][index]
+		check.call(high <= approved_up + 1.0 and low >= -approved_down - 1.0,
+			"%s collision grade matches the approved envelope within one percentage point" % loop.ghat.ROAD_KEYS[index],
+			str([low, high]))
+	var hill := _ground_at(Vector2(-8, 1522), 34.0)
+	check.call(not hill.is_empty() and hill.position.y > 23.0 and not loop.ghat.walkable(Vector2(-8, -1522)),
+		"Central hill occupies the approved position and rises between the wrong roads")
+	var trace := PhysicsRayQueryParameters3D.create(
+		chase.road.to_global(loop.ghat.standing_position(Vector2(-30, -1510))) + Vector3.UP * 1.64,
+		chase.road.to_global(loop.ghat.standing_position(Vector2(27, -1521))) + Vector3.UP * 1.64, 1)
+	check.call(not chase.road.get_world_3d().direct_space_state.intersect_ray(trace).is_empty(),
+		"Central landform occludes the west and east routes at eye height")
+	var entry_local: Vector3 = chase.road.to_local(entry.player.origin)
+	var entry_floor := _ground_at(Vector2(entry_local.x, -entry_local.z))
 	check.call(not entry_floor.is_empty() and absf(entry_floor.position.y - entry.player.origin.y) < 0.09,
-		"The original CP5 location continues to have grounded collision")
-	for point: Vector2 in [Vector2(10.5, 1480), Vector2(11, 1523), Vector2(11, 1555)]:
-		var flat := _ground_at(point)
-		check.call(not flat.is_empty() and absf(flat.position.y) < 0.04 and flat.normal.y > 0.98,
-			"Parking and relief point %s retains level collision" % point)
+		"Continuous arrival creates a grounded CP5")
+	for point: Vector2 in [safe.parking_area.get_center(), safe.relief_areas[0].get_center(), safe.relief_areas[1].get_center()]:
+		var level := _ground_at(Vector2(point.x, -point.y))
+		check.call(not level.is_empty() and level.normal.y > 0.98,
+			"Parking or relief %s has level collision" % point)
+	for pocket: Array in Layout.CLEARINGS:
+		var point: Vector2 = pocket[0]
+		var ground := _ground_at(Vector2(point.x, -point.y))
+		check.call(not ground.is_empty() and ground.normal.y > 0.97 and loop.ghat.walkable(point),
+			"Off-road pocket %s has reachable ground and stays outside the loop counter" % point)
+	await _place(-29, 1513)
+	await _face(opening.player.global_position + Vector3.RIGHT * 12 + Vector3.UP * 1.6)
+	Input.action_press("move_forward")
+	for attempt in 4:
+		Input.action_press("jump")
+		await fixture.advance(32)
+		Input.action_release("jump")
+		await fixture.advance(20)
+	Input.action_release("move_forward")
+	check.call(chase.road.to_local(opening.player.global_position).x < -14.0 and loop.completed_loops == 0,
+		"Repeated walking jumps cannot bypass the central slope or count")
+	await _place(REFERENCE.x, REFERENCE.y)
 
-	var forest_entry := _ground_at(Vector2(26, 1535))
-	if not forest_entry.is_empty():
-		fixture.place_player(forest_entry.position + Vector3.UP * 0.05)
-		await fixture.advance(12)
-		await _face(opening.player.global_position + Vector3.FORWARD * 12 + Vector3.UP * 1.6)
-		Input.action_press("move_forward")
-		for attempt in 3:
-			Input.action_press("jump")
-			await fixture.advance(32)
-			Input.action_release("jump")
-			await fixture.advance(20)
-		Input.action_release("move_forward")
-		check.call(chase.road.to_local(opening.player.global_position).z > -1544 and loop.completed_loops == 0,
-			"Walking and repeated jumps into the central hillside cannot bypass the road or count as a loop")
-		await _walk_segment(23, 1533)
-		check.call(await _walk_segment(23, 1525.5) and loop.completed_loops == 0,
-			"The timber road's forest pocket is walkable and stays outside loop progression")
-	await _place(9, 1495)
+func _phase_b_spatial_contract() -> void:
+	var ghat := loop.ghat
+	var j2 := Layout.JUNCTIONS[1] as Vector2
+	var stop := Layout.ONWARD
+	var return_length := _surface_distance(ghat.roads[0], Vector2(0, -1476), Vector2(-5.5, -1488))
+	var main_to_j2 := _surface_distance(ghat.roads[1], Vector2(-5.5, -1488), j2)
+	var visibility_samples := 0
+	var seeing_all: Array[Vector2] = []
+	for index in ghat.roads.size():
+		var rib := ghat.roads[index]
+		for sample in range(0, rib.size(), 17):
+			var site := Vector2(rib[sample].x, rib[sample].z)
+			var visible := 0
+			for junction: Vector2 in Layout.JUNCTIONS:
+				if _eye_line_clear(site, junction):
+					visible += 1
+			visibility_samples += 1
+			if visible == 3:
+				seeing_all.append(site)
+	check.call(seeing_all.is_empty(), "Standing-height samples do not expose all three junctions together",
+		str([visibility_samples, seeing_all]))
+	for index in 3:
+		var port: Vector3 = Layout.PORTS[index]
+		var route := ghat.roads[index + 1]
+		var from := Vector2(route[0].x, route[0].z)
+		var seam := Vector2(port.x, port.z)
+		var lap_distance := _surface_distance(route, from, seam) + return_length + (main_to_j2 if index == 2 else 0.0)
+		print("B09.2 Road %s actual lap centreline %.2f m, including %.2f m after translation" % ["ABC"[index], lap_distance, return_length])
+		check.call(lap_distance >= 105.0 and lap_distance <= 157.5, "Road %s grounded lap distance supports the approved timing range" % "ABC"[index])
+		for other in 3:
+			if other != index:
+				var neighbor: Vector3 = Layout.PORTS[other]
+				check.call(not _eye_line_clear(seam + Vector2(-0.3, 3.2), Vector2(neighbor.x, neighbor.z)),
+					"Road %s terminal approach cannot directly see Road %s seam" % ["ABC"[index], "ABC"[other]])
+	check.call(not _eye_line_clear(Layout.JUNCTIONS[2], Vector2(-19, -1595)) and ghat.walkable(stop),
+		"Genuine path exists while an intervening landform occludes the temple reserve")
+	await _place(-46.4, 1546)
+	await _face(opening.player.global_position + Vector3.LEFT * 10 + Vector3.UP * 1.6)
+	Input.action_press("move_forward")
+	for index in 3:
+		Input.action_press("jump")
+		await fixture.advance(31)
+		Input.action_release("jump")
+		await fixture.advance(20)
+	Input.action_release("move_forward")
+	check.call(chase.road.to_local(opening.player.global_position).x > -54.0 and loop.completed_loops == 0,
+		"Western shoulder blocks an off-road boundary bypass")
+	for pocket in safe.relief_areas:
+		var center: Vector2 = pocket.get_center()
+		await _place(center.x, -center.y)
+		_bladder(50)
+		_press_e()
+		await fixture.advance(45)
+		Input.action_release("interact")
+		check.call(state.meter_value(&"bladder") < 50 and loop.completed_loops == 0,
+			"Each relocated relief pocket accepts the existing interaction")
+	await _place(REFERENCE.x, REFERENCE.y)
 
-func _ground_at(point: Vector2, from_height := 6.6) -> Dictionary:
+func _eye_line_clear(from: Vector2, to: Vector2) -> bool:
+	if from.distance_to(to) < 0.6:
+		return true
+	var start := chase.road.to_global(loop.ghat.standing_position(from) + Vector3.UP * 1.64)
+	var finish := chase.road.to_global(loop.ghat.standing_position(to) + Vector3.UP * 1.64)
+	var ray := PhysicsRayQueryParameters3D.create(start, finish, 1, [opening.player.get_rid(), bike.get_rid()])
+	return chase.road.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+func _surface_distance(path: PackedVector3Array, from: Vector2, to: Vector2) -> float:
+	var started := false
+	var distance := 0.0
+	var previous := Vector3.ZERO
+	for spot in path:
+		var plan := Vector2(spot.x, spot.z)
+		if not started and plan != from:
+			continue
+		var floor := loop.ghat.standing_position(plan)
+		if started:
+			distance += previous.distance_to(floor)
+		if plan == to:
+			return distance
+		started = true
+		previous = floor
+	return distance
+
+func _ground_at(point: Vector2, from_height := 31.0) -> Dictionary:
 	var local := Vector3(point.x, 0, -point.y)
 	var world := chase.road.to_global(local)
-	var ray := PhysicsRayQueryParameters3D.create(world + Vector3.UP * from_height, world - Vector3.UP * 4, 1,
+	var ray := PhysicsRayQueryParameters3D.create(world + Vector3.UP * from_height, world - Vector3.UP * 9.0, 1,
 		[opening.player.get_rid(), bike.get_rid()])
-	return chase.road.get_world_3d().direct_space_state.intersect_ray(ray)
+	var space := chase.road.get_world_3d().direct_space_state
+	var result := space.intersect_ray(ray)
+	if result.is_empty():
+		# A ray exactly on a shared Jolt triangle edge can miss both triangles.
+		ray.from.x += 0.012
+		ray.to.x += 0.012
+		result = space.intersect_ray(ray)
+	return result
 
 func _bike_on_grade() -> void:
-	var bike_floor := _ground_at(Vector2(22, 1510))
-	var player_floor := _ground_at(Vector2(22, 1512))
+	var bike_floor := _ground_at(Vector2(32.5, 1505.8))
+	var player_floor := _ground_at(Vector2(31.6, 1507.2))
 	if bike_floor.is_empty() or player_floor.is_empty():
 		check.call(false, "Sloped bike road has reachable floor for both actors")
 		return
 	bike.global_position = bike_floor.position + Vector3.UP * 0.16
-	bike.rotation.y = -PI / 2.0
+	bike.rotation.y = -2.53
 	fixture.place_player(player_floor.position + Vector3.UP * 0.08)
 	await fixture.advance(70)
 	await _face(bike.global_position + Vector3.UP)
@@ -130,14 +276,14 @@ func _bike_on_grade() -> void:
 	Input.action_release("move_forward")
 	await fixture.advance(20)
 	var downhill := bike.global_position
-	check.call(bike.mode == Motorcycle.Mode.PUSHING and downhill.x > initial.x + 2
-		and downhill.y < initial.y - 0.16 and opening.interaction.vehicle == bike,
+	check.call(bike.mode == Motorcycle.Mode.PUSHING and downhill.x > initial.x + 0.8
+		and downhill.y < initial.y - 0.09 and opening.interaction.vehicle == bike,
 		"Original motorcycle pushes downhill and follows the continuous grade")
 	Input.action_press("move_back")
 	await fixture.advance(90)
 	Input.action_release("move_back")
 	await fixture.advance(20)
-	check.call(bike.global_position.x < downhill.x - 0.65 and bike.global_position.y > downhill.y + 0.06,
+	check.call(bike.global_position.x < downhill.x - 0.32 and bike.global_position.y > downhill.y + 0.06,
 		"Pulling the same motorcycle back up the grade keeps traction")
 	_key(KEY_G)
 	await fixture.advance(8)
@@ -153,15 +299,14 @@ func _bike_on_grade() -> void:
 		str([bike.mode, opening.player.is_on_floor(), opening.interaction.prompt.text]))
 	jungle.retry_jungle()
 	await _leave_bike()
-	await _place(9, 1495)
+	await _place(REFERENCE.x, REFERENCE.y)
 
 func _jump_through_crossing() -> void:
 	await _leave_bike()
-	await _place(34.0, 1574)
-	await _place(25.65, 1574)
+	await _arm_a(0.58)
 	await fixture.advance(9)
 	var camera: Camera3D = opening.player.get_node("Camera3D")
-	await _face(opening.player.global_position + Vector3.LEFT * 5 + Vector3.UP * 1.6)
+	await _face(opening.player.global_position + Vector3.FORWARD * 5 + Vector3.UP * 1.6)
 	var prop := PROP.instantiate()
 	fixture.room.add_child(prop)
 	opening.interaction.pick_up(prop)
@@ -174,7 +319,7 @@ func _jump_through_crossing() -> void:
 		ticks += 1
 	Input.action_release("jump")
 	Input.action_release("move_forward")
-	check.call(loop.completed_loops == 1 and opening.player.global_position.y > 0.15 and camera.current
+	check.call(loop.completed_loops == 1 and opening.player.global_position.y > chase.road.global_position.y + Layout.PORTS[3].y + 0.15 and camera.current
 		and opening.interaction.carried_prop == prop and prop.is_carried,
 		"Jumping and rotating the view mid-crossing preserves height, camera and held identity")
 	await fixture.advance(44)
@@ -197,36 +342,49 @@ func _sprint_policy() -> void:
 		"Leaving the safe region restores the original sprint drain", earlier_spent)
 	Input.action_release("move_forward")
 	Input.action_release("sprint")
-	await _place(0, safe_start + 22)
-	await _face(opening.player.global_position + Vector3.FORWARD * 10 + Vector3.UP * 1.6)
+	await _place(REFERENCE.x, REFERENCE.y)
 	state.change_meter(meter, 100)
 	Input.action_press("move_forward")
 	Input.action_press("sprint")
-	await fixture.advance(60)
+	await _follow_rocky(60)
 	check.call(absf(state.meter_value(meter) - 90.0) < 0.25
-		and absf(opening.player.velocity.z + 6.0) < 0.1, "Safe sprint spends 10 stamina per second at unchanged sprint speed")
+		and absf(Vector2(opening.player.velocity.x, opening.player.velocity.z).length() - 6.0) < 0.1, "Safe sprint spends 10 stamina per second at unchanged sprint speed")
 	var ticks := 60
 	while not state.snapshot().sprint_exhausted and ticks < 620:
-		await fixture.advance(1)
+		await _follow_rocky(1)
 		ticks += 1
 	check.call(ticks >= 598 and ticks <= 602 and state.meter_value(meter) < 0.01,
 		"Full stamina supports about ten seconds of continuous sprint", ticks / 60.0)
-	await fixture.advance(24)
-	check.call(state.meter_value(meter) < 0.01 and absf(opening.player.velocity.z + 3.5) < 0.1,
+	await _follow_rocky(24)
+	check.call(state.meter_value(meter) < 0.01 and absf(Vector2(opening.player.velocity.x, opening.player.velocity.z).length() - 3.5) < 0.1,
 		"Exhaustion falls back to walking during the unchanged recovery delay")
-	await fixture.advance(36)
-	check.call(absf(state.meter_value(meter) - 10) < 0.5 and absf(opening.player.velocity.z + 3.5) < 0.1,
+	await _follow_rocky(36)
+	check.call(absf(state.meter_value(meter) - 10) < 0.5 and absf(Vector2(opening.player.velocity.x, opening.player.velocity.z).length() - 3.5) < 0.1,
 		"Held sprint remains exhausted while stamina recovers at 20 per second")
 	Input.action_release("sprint")
-	await fixture.advance(2)
+	await _follow_rocky(2)
 	Input.action_press("sprint")
 	var recovered := state.meter_value(meter)
-	await fixture.advance(6)
-	check.call(state.meter_value(meter) < recovered and absf(opening.player.velocity.z + 6.0) < 0.1,
+	await _follow_rocky(6)
+	check.call(state.meter_value(meter) < recovered and absf(Vector2(opening.player.velocity.x, opening.player.velocity.z).length() - 6.0) < 0.1,
 		"A fresh sprint press after recovery restores sprinting")
 	Input.action_release("sprint")
 	Input.action_release("move_forward")
-	await _place(0, 1495)
+	await _place(REFERENCE.x, REFERENCE.y)
+
+func _follow_rocky(frames: int) -> void:
+	var path: PackedVector3Array = loop.ghat.roads[1]
+	for tick in frames:
+		var local := chase.road.to_local(opening.player.global_position)
+		var center: Vector3 = loop.ghat._sample_road(Vector2(local.x, local.z), 1)
+		var look := path[mini(path.find(center) + 8, path.size() - 1)] - local
+		opening.player.rotation.y = atan2(-look.x, -look.z)
+		await fixture.advance(1)
+
+func _arm_a(distance_to_seam: float) -> void:
+	var port: Vector3 = Layout.PORTS[0]
+	await _place(port.x - 0.42, -port.z - 3.2)
+	await _walk_segment(port.x - 0.04, -port.z - distance_to_seam)
 
 func _walk_segment(x: float, depth: float, crossover := false, view := 0) -> bool:
 	var target := chase.road.to_global(Vector3(x, 0, -depth))
@@ -248,36 +406,36 @@ func _walk_segment(x: float, depth: float, crossover := false, view := 0) -> boo
 	Input.action_release(movement)
 	var arrived := ticks < 1700 and (not crossover or loop.completed_loops == origin_count + 1)
 	check.call(arrived and (not crossover or view == 0 and loop.ending.running or camera.global_basis.is_equal_approx(heading)),
-		"Walkable route waypoint (%s, %s)" % [x, depth])
+		"Walkable route waypoint (%s, %s)" % [x, depth],
+		"" if arrived else str(chase.road.to_local(opening.player.global_position)))
 	return arrived
 
 func _onward_and_partial() -> bool:
 	var parked := bike.global_transform
-	if not await _walk_waypoints(ONWARD):
+	if not await _walk_waypoints(onward):
 		return false
 	check.call(loop.onward_seen and loop.completed_loops == 0 and bike.global_transform.is_equal_approx(parked),
 		"Reserved onward branch is reachable with zero loops and the parked bike stays put")
-	if not await _walk_waypoints(_reversed(ONWARD)):
+	if not await _walk_waypoints(_reversed(onward)):
 		return false
 	for route in range(3):
-		var portion: Array = APPROACHES[route].slice(0, 3)
+		# Go far enough to traverse a genuine branch, then return without its terminal.
+		var portion: Array = approaches[route].slice(0, approaches[route].size() - 4)
 		if not await _walk_waypoints(portion):
 			return false
 		await fixture.advance(30)
-		check.call(loop.completed_loops == 0 and not loop.armed, "Partial road %s and waiting leave the counter zero" % "ABC"[route])
+		check.call(loop.completed_loops == 0 and loop.armed_port < 0, "Partial road %s and waiting leave the counter zero" % "ABC"[route])
 		if not await _walk_waypoints(_reversed(portion)):
 			return false
-	if not await _approach(0) or not await _walk_segment(27.5, 1574):
+	if not await _approach(0) or not await _walk_segment(29.98, 1579.0):
 		return false
 	await fixture.advance(75)
-	check.call(loop.armed and loop.completed_loops == 0 and not loop.ending.running,
-		"An armed partial traversal and waiting near the seam cannot count")
-	return await _walk_segment(35.3, 1576.6) and await _walk_segment(39.5, 1576.6) \
-		and await _walk_segment(39.5, 1515) and await _walk_waypoints(_reversed(APPROACHES[2])) and await _walk_segment(9, 1495)
+	check.call(loop.armed_port == 0 and loop.completed_loops == 0 and not loop.ending.running,
+		"An armed partial traversal and waiting near the seam cannot count", str([loop.armed_port, opening.player.global_position]))
+	return await _walk_waypoints(_reversed(approaches[0]))
 
 func _approach(route: int) -> bool:
-	return await _walk_waypoints(APPROACHES[route]) and await _walk_segment(39.5, 1576.6) \
-		and await _walk_segment(35.3, 1576.6)
+	return await _walk_waypoints(approaches[route])
 
 func _walk_waypoints(points: Array) -> bool:
 	for point: Vector2 in points:
@@ -290,16 +448,17 @@ func _reversed(points: Array) -> Array:
 	reversed.reverse()
 	return reversed
 
-func _finish_lap(view := 0) -> bool:
-	return await _walk_segment(28, 1574) and await _walk_segment(19, 1574, true, view)
+func _finish_lap(route := 0, view := 0) -> bool:
+	var port: Vector3 = Layout.PORTS[route]
+	return await _walk_segment(port.x - 0.05, -port.z - 0.65) and await _walk_segment(port.x, -port.z + 0.65, true, view)
 
 func _return_to_landmark() -> bool:
-	return await _walk_segment(18.1, 1491.4) and await _walk_segment(14.6, 1491.4) \
-		and await _walk_segment(14.6, 1495.0) and await _walk_segment(9, 1495.0)
+	var road_path: PackedVector3Array = loop.ghat.roads[0]
+	return await _walk_waypoints(_waypoints(road_path, road_path.find(Layout.PORTS[3]), -1488))
 
 func _five_loops() -> bool:
 	# Park the original bike in the landmark area. Use a separate ordinary held object.
-	bike.global_position = chase.road.to_global(Vector3(10.6, 0.03, -1483))
+	bike.global_position = chase.road.to_global(loop.ghat.standing_position(Vector2(2.3, -1489.0))) + Vector3.UP * 0.04
 	await fixture.advance(8)
 	var bike_pose := bike.global_transform
 	var canister_pose := jungle.canister.capture_checkpoint()
@@ -316,7 +475,7 @@ func _five_loops() -> bool:
 	for count in range(1, 6):
 		var route := [0, 1, 2, 0, 1][count - 1] as int
 		var start_tick := Engine.get_physics_frames()
-		if not await _approach(route) or not await _finish_lap(route if count < 4 else 0):
+		if not await _approach(route) or not await _finish_lap(route, route if count < 4 else 0):
 			return false
 		await fixture.advance(5)
 		var updated := state.snapshot()
@@ -331,7 +490,7 @@ func _five_loops() -> bool:
 		if count < 5:
 			check.call(not loop.ending.running and safe.subtitle.text == Loop.LINES[count - 1]
 				and camera.current and opening.player.is_physics_processing()
-				and absf(chase.road.to_local(opening.player.global_position).z + 1494) < 0.7,
+				and absf(chase.road.to_local(opening.player.global_position).z + 1476) < 0.7,
 				"Loop %d plays the approved line once and returns in the original view" % count)
 			if not await _return_to_landmark():
 				return false
@@ -340,10 +499,10 @@ func _five_loops() -> bool:
 				print("B09.2 Road %s normal walking simulated duration: %.2f s" % ["ABC"[route], seconds])
 				check.call(seconds >= 30 and seconds <= 45, "Road %s meets the 30–45 s target for a full landmark-to-landmark lap" % "ABC"[route], seconds)
 			if count == 4:
-				if not await _walk_waypoints(ONWARD):
+				if not await _walk_waypoints(onward):
 					return false
 				check.call(loop.completed_loops == 4 and not loop.ending.running, "Correct onward branch remains available after loop four")
-				if not await _walk_waypoints(_reversed(ONWARD)) or not await _walk_segment(9, 1495):
+				if not await _walk_waypoints(_reversed(onward)) or not await _walk_segment(REFERENCE.x, REFERENCE.y):
 					return false
 	check.call(loop.ending.running and loop.ending.near_motorcycle and bike.global_transform.is_equal_approx(bike_pose)
 		and safe.subtitle.text == Loop.Ending.REALIZATION and not camera.current and not opening.interaction.is_physics_processing(),
@@ -354,8 +513,10 @@ func _five_loops() -> bool:
 
 func _repeat_one_road() -> bool:
 	await _leave_bike()
-	var dismount_lane: float = opening.player.global_position.x
-	if not await _walk_segment(dismount_lane, 1482) or not await _walk_segment(9, 1495):
+	var start := chase.road.to_local(opening.player.global_position)
+	if not await _walk_segment(start.x, 1467.5):
+		return false
+	if not await _walk_waypoints(_waypoints(loop.ghat.roads[0], 0, -1488).filter(func(point): return point.y > 1466)):
 		return false
 	for count in range(1, 6):
 		if not await _approach(0) or not await _finish_lap():
@@ -364,15 +525,14 @@ func _repeat_one_road() -> bool:
 			return false
 	check.call(loop.completed_loops == 5 and loop.ending.running, "Five input-driven repetitions of Road A alone still reach the ending")
 	jungle.retry_jungle()
-	check.call(loop.completed_loops == 0 and not loop.armed and not loop.westbound and not loop.ending.running,
+	check.call(loop.completed_loops == 0 and loop.armed_port < 0 and not loop.northbound and not loop.ending.running,
 		"CP5 clears the shared approach and ending state for all routes")
 	return true
 
 func _sprint_through_crossing() -> void:
 	await _leave_bike()
-	await _place(34.0, 1574)
-	await _place(26.0, 1574)
-	await _face(opening.player.global_position + Vector3.LEFT * 5 + Vector3.UP * 1.6)
+	await _arm_a(0.85)
+	await _face(opening.player.global_position + Vector3.FORWARD * 5 + Vector3.UP * 1.6)
 	state.change_meter(&"stamina", 52 - state.meter_value(&"stamina"))
 	Input.action_press("move_forward")
 	Input.action_press("sprint")
@@ -383,9 +543,9 @@ func _sprint_through_crossing() -> void:
 	Input.action_release("move_forward")
 	Input.action_release("sprint")
 	await fixture.advance(65)
-	check.call(loop.completed_loops == 1 and not loop.armed and not loop.westbound,
+	check.call(loop.completed_loops == 1 and loop.armed_port < 0 and not loop.northbound,
 		"Standing in the arrival span cannot trigger a second crossing or ping-pong")
-	await _place(11.3, 1523)
+	await _place(-17.5, 1491.4)
 	_bladder(25)
 	state.grant_item(RunState.WATER, 1, &"route_counter_water")
 	var water := InputEventKey.new()
@@ -439,17 +599,16 @@ func _ending_and_retry(mounted: bool) -> void:
 
 func _blocked_destination() -> void:
 	await _leave_bike()
-	bike.global_position = chase.road.to_global(Vector3(24.95, 0.05, -1494))
-	await _place(34, 1574)
-	await _place(24.95, 1574)
+	bike.global_position = chase.road.to_global(loop.ghat.standing_position(Vector2(0, -1476.35))) + Vector3.UP * 0.05
+	await _arm_a(0.25)
 	var original := bike.global_transform
-	await _face(opening.player.global_position + Vector3.LEFT * 2 + Vector3.UP * 1.6)
+	await _face(opening.player.global_position + Vector3.FORWARD * 2 + Vector3.UP * 1.6)
 	Input.action_press("move_forward")
-	await fixture.advance(3)
+	await fixture.advance(11)
 	Input.action_release("move_forward")
-	check.call(loop.completed_loops == 0 and loop.westbound and bike.global_transform.is_equal_approx(original),
+	check.call(loop.completed_loops == 0 and loop.northbound and bike.global_transform.is_equal_approx(original),
 		"Blocked arrival does not count, overlap the bike or relocate it")
-	await _place(24.7, 1576)
+	await _place(31.68, 1580.42)
 	check.call(loop.completed_loops == 1 and bike.global_transform.is_equal_approx(original),
 		"An adjacent clear arrival lane completes the same pending crossing once")
 	jungle.retry_jungle()
@@ -459,9 +618,9 @@ func _push_pull() -> void:
 	for pulling in [false, true]:
 		var initial_loops := 4 if pulling else 0
 		loop.completed_loops = initial_loops
-		bike.global_position = chase.road.to_global(Vector3(34.2, 0.05, -1574))
-		bike.rotation.y = -PI / 2 if pulling else PI / 2
-		await _place(34.2, 1576)
+		bike.global_position = chase.road.to_global(loop.ghat.standing_position(Vector2(-43.40, -1557.37))) + Vector3.UP * 0.03
+		bike.rotation.y = PI if pulling else 0
+		await _place(-43.40, 1555.55)
 		await _face(bike.global_position + Vector3.UP)
 		_key(KEY_G)
 		await fixture.advance(8)
@@ -503,16 +662,16 @@ func _detached_ending() -> void:
 	loop.completed_loops = 4
 	state.change_meter(&"health", 7 - state.meter_value(&"health"))
 	_bladder(50)
-	await _place(11.3, 1523)
+	await _place(-17.5, 1491.4)
 	_press_e()
 	await fixture.advance(45)
 	Input.action_release("interact")
 	state.drink_water()
-	await _place(34, 1574)
-	if not await _walk_segment(19, 1574, true):
+	await _arm_a(0.65)
+	if not await _finish_lap():
 		return
 	check.call(loop.ending.running and not loop.ending.near_motorcycle and not opening.interaction.has_vehicle()
 		and bike.global_transform.is_equal_approx(entry.bike.pose), "Fallback ending uses the rock with the original bike elsewhere")
 	await _ending_and_retry(false)
-	check.call(await _walk_segment(0, 1482) and await _walk_waypoints(ONWARD)
+	check.call(await _walk_waypoints(_waypoints(loop.ghat.roads[0], 0, -1488).filter(func(point): return point.y > 1466)) and await _walk_waypoints(onward)
 		and loop.onward_seen and loop.completed_loops == 0, "Correct onward route works after dismounted ending retry")

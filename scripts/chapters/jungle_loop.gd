@@ -4,12 +4,8 @@ const Safe := preload("res://scripts/chapters/safe_jungle.gd")
 const Checkpoints := Safe.Checkpoints
 const Ending := preload("res://scripts/chapters/jungle_loop_ending.gd")
 const GhatTerrain := preload("res://scripts/chapters/ghat_terrain.gd")
-const WRONG_ARM := Rect2(33, -1578, 10, 8)
-const WRONG_SPAN := Rect2(12, -1578, 32, 8)
-const SEAM_X := 25.0
-const RETURN_OFFSET := Vector3(0, 0, 80)
-const LANDMARK := Vector3(10.6, 0, -1488)
-const ONWARD_END := Rect2(-37, -1556, 4.5, 5)
+const Layout := GhatTerrain.Layout
+const ONWARD_END := Rect2(-10.6, -1579.1, 3.2, 2.6)
 const LINES := [
 	"Arey? Ye jagah toh dekhi hui lag rahi hai...",
 	"Ek minute... main wapas yahin kaise aa gaya?",
@@ -29,8 +25,8 @@ signal onward_reached
 
 var completed_loops := 0
 var onward_seen := false
-var armed := false
-var westbound := false
+var armed_port := -1
+var northbound := false
 var ghat: GhatTerrain
 
 func _ready() -> void:
@@ -51,8 +47,8 @@ func _capture() -> Dictionary:
 func _restore(saved: Dictionary) -> void:
 	completed_loops = saved.completed_loops
 	onward_seen = saved.onward_seen
-	armed = false
-	westbound = false
+	armed_port = -1
+	northbound = false
 	ending.reset()
 
 func _physics_process(_delta: float) -> void:
@@ -67,24 +63,43 @@ func _physics_process(_delta: float) -> void:
 	if not onward_seen and ONWARD_END.has_point(point) and not on_bike:
 		onward_seen = true
 		onward_reached.emit()
-	if WRONG_ARM.has_point(point):
-		armed = true
-		westbound = false
-	elif not WRONG_SPAN.has_point(point):
-		armed = false
-		westbound = false
-	if not armed or point.x > SEAM_X:
+	var port_index := _active_port(local)
+	if port_index != armed_port:
+		armed_port = -1
+		northbound = false
+	if port_index < 0:
+		return
+	var port: Vector3 = Layout.PORTS[port_index]
+	var from_seam := local.z - port.z
+	if from_seam >= 2.5 and traveller.velocity.z < -0.05:
+		armed_port = port_index
+		northbound = false
+	if armed_port < 0 or from_seam > 0:
+		return
+	if traveller.velocity.z > 0.05:
+		northbound = false
 		return
 	# Keep an armed crossing pending while a parked bike or loose object blocks the return lane.
-	westbound = westbound or traveller.velocity.x < -0.05
-	if not westbound or not _translation_clear(traveller, on_bike):
+	northbound = northbound or traveller.velocity.z < -0.05
+	var translation := road.global_basis * (Layout.PORTS[3] - port)
+	if not northbound or not _translation_clear(traveller, on_bike, translation):
 		return
-	_cross(on_bike)
+	_cross(on_bike, translation)
 
-func _translation_clear(traveller: CharacterBody3D, on_bike: bool) -> bool:
+func _active_port(local: Vector3) -> int:
+	for index in 3:
+		var delta: Vector3 = local - Layout.PORTS[index]
+		if delta.z < -2.5 or delta.z > 8.0 or delta.y < -0.5 or delta.y > 2.8:
+			continue
+		var section := ghat._cut_center(delta.z)
+		if absf(delta.x - section.x) < Layout.SEAM_WIDTH * 0.5 - 0.05:
+			return index
+	return -1
+
+func _translation_clear(traveller: CharacterBody3D, on_bike: bool, translation: Vector3) -> bool:
 	var shape: CollisionShape3D = traveller.get_node("Collision")
 	var pose := shape.global_transform
-	pose.origin += RETURN_OFFSET + Vector3.UP * 0.065
+	pose.origin += translation + Vector3.UP * 0.065
 	var exclude: Array[RID] = [traveller.get_rid(), player.get_rid()]
 	var query: PhysicsShapeQueryParameters3D = safe.interaction._shape_query(shape.shape, pose, traveller.collision_mask, exclude)
 	var space := traveller.get_world_3d().direct_space_state
@@ -93,20 +108,20 @@ func _translation_clear(traveller: CharacterBody3D, on_bike: bool) -> bool:
 	if on_bike:
 		var player_shape: CollisionShape3D = safe.interaction.player_collision
 		pose = player_shape.global_transform
-		pose.origin += RETURN_OFFSET + Vector3.UP * 0.065
+		pose.origin += translation + Vector3.UP * 0.065
 		query = safe.interaction._shape_query(player_shape.shape, pose, traveller.collision_mask, exclude)
 		return space.intersect_shape(query, 1).is_empty()
 	return true
 
-func _cross(on_bike: bool) -> void:
-	armed = false
-	westbound = false
+func _cross(on_bike: bool, translation: Vector3) -> void:
+	armed_port = -1
+	northbound = false
 	if on_bike:
-		bike.global_position += RETURN_OFFSET
+		bike.global_position += translation
 		bike.reset_physics_interpolation()
 		bike._sync_player()
 	else:
-		player.global_position += RETURN_OFFSET
+		player.global_position += translation
 	player.reset_physics_interpolation()
 	var prop = safe.interaction.carried_prop
 	if is_instance_valid(prop):
@@ -116,9 +131,11 @@ func _cross(on_bike: bool) -> void:
 	if completed_loops <= LINES.size():
 		safe.pending_lines.append(LINES[completed_loops - 1])
 	else:
-		ending.begin(safe, road.to_global(LANDMARK))
+		ending.begin(safe, road.to_global(ghat.standing_position(Layout.LANDMARK)), ghat)
 
 func _build_route() -> void:
 	ghat = GhatTerrain.new()
 	ghat.name = "SafeGhat"
 	ghat.build(road.terrain)
+	safe.parking_area = ghat.PARKING
+	safe.relief_areas = ghat.relief_areas

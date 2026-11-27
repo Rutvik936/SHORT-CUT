@@ -11,6 +11,9 @@ end_depth = 1440.0
 safe_shoulder = Rect2(0, 0, 0, 0)
 open_terrain_connection = true
 
+[node name="SafeJungle" parent="."]
+draw_ground_markers = false
+
 [node name="JungleLoop" type="Node3D" parent="."]
 script = ExtResource("2")
 

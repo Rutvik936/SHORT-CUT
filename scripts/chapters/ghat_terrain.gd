@@ -1,110 +1,330 @@
 extends Node3D
-## One local-height surface supplies both the visible ground and collision.
+## The approved landforms and road formations share one rendered and collidable mesh.
 
-const MAIN := [Vector2(0, -1440), Vector2(0, -1500), Vector2(0, -1537), Vector2(2, -1547),
-	Vector2(6, -1554), Vector2(13, -1559), Vector2(22, -1562), Vector2(33, -1563), Vector2(39.5, -1561)]
-const TIMBER := [Vector2(10, -1533), Vector2(18, -1532), Vector2(26, -1535),
-	Vector2(33, -1533), Vector2(39.5, -1530)]
-const VALLEY := [Vector2(10, -1512), Vector2(18, -1512), Vector2(26, -1509),
-	Vector2(33, -1509), Vector2(39.5, -1515)]
-const OUTER := [Vector2(39.5, -1515), Vector2(39.5, -1575)]
-const FOOTPATH := [Vector2(-4, -1543), Vector2(-11, -1543), Vector2(-16, -1546), Vector2(-21, -1552),
-	Vector2(-28, -1556), Vector2(-36, -1553)]
-const ROADS := [MAIN, TIMBER, VALLEY, OUTER, FOOTPATH]
-const RADII := [4.65, 3.95, 4.1, 4.4, 1.8]
-const RETURN_CUT := Rect2(12, -1498, 29, 8)
-const SOURCE_CUT := Rect2(12, -1578, 32, 8)
-const FLAT_ROAD := Rect2(-8, -1547, 16, 107)
-const SHOULDER := Rect2(7, -1561, 7.0, 112)
-const RELIEF_TURNOUT := Rect2(3, -1561, 12, 13)
-const CLEARINGS := [Vector2(23, -1526), Vector2(30, -1503)]
-const BOUNDS := Rect2i(-56, -1600, 116, 160)
+const Layout := preload("res://scripts/chapters/ghat_layout.gd")
+const BOUNDS := Layout.BOUNDS
+const STEP := 0.5
+const PORTS := Layout.PORTS
+const PARKING := Layout.PARKING
+const ROAD_KEYS := ["Arrival", "A", "B", "C", "Footpath"]
 
 var terrain: Node3D
 var surface: StaticBody3D
+var roads: Array[PackedVector3Array] = []
+var relief_areas: Array[Rect2] = []
+var heights := PackedFloat32Array()
+var margins := PackedFloat32Array()
+var road_levels := PackedFloat32Array()
+var road_types := PackedInt32Array()
+var grid := Vector2i(233, 321)
+var edge := PackedVector2Array()
+var rock_mesh := SphereMesh.new()
+var rock_shape: ConvexPolygonShape3D
 
 func build(owner_terrain: Node3D) -> void:
 	terrain = owner_terrain
 	terrain.add_child(self)
+	edge = _rounded_edge()
+	for knots: Array in Layout.ROADS:
+		roads.append(_spline(knots))
 	_build_surface()
-	_build_rocks_and_landmarks()
+	rock_mesh.radial_segments = 7
+	rock_mesh.rings = 3
+	rock_shape = rock_mesh.create_convex_shape()
+	_build_landmarks()
 	_build_forest()
-	_build_mountains()
+	_build_ridges()
+
+func _spline(knots: Array) -> PackedVector3Array:
+	var t: Array[float] = [0.0]
+	var plan := PackedVector3Array()
+	for knot: Vector3 in knots:
+		plan.append(Vector3(knot.x, 0, knot.z))
+	for index in range(1, plan.size()):
+		t.append(t[-1] + plan[index - 1].distance_to(plan[index]))
+	var forward := PackedVector3Array()
+	for index in range(1, knots.size()):
+		forward.append((knots[index] - knots[index - 1]) / (t[index] - t[index - 1]))
+	var slopes := PackedVector3Array()
+	for index in knots.size():
+		var tangent := Vector3.ZERO
+		for axis in [0, 2]:
+			if index == 0:
+				tangent[axis] = _end_slope(t[1] - t[0], t[2] - t[1], forward[0][axis], forward[1][axis])
+			elif index == knots.size() - 1:
+				tangent[axis] = _end_slope(t[-1] - t[-2], t[-2] - t[-3], forward[-1][axis], forward[-2][axis])
+			elif forward[index - 1][axis] * forward[index][axis] > 0:
+				var a := t[index] - t[index - 1]
+				var b := t[index + 1] - t[index]
+				var w1 := 2.0 * b + a
+				var w2 := b + 2.0 * a
+				tangent[axis] = (w1 + w2) / (w1 / forward[index - 1][axis] + w2 / forward[index][axis])
+		slopes.append(tangent)
+	var result := PackedVector3Array()
+	var marks: Array[int] = []
+	for index in forward.size():
+		marks.append(result.size())
+		var span := t[index + 1] - t[index]
+		var count := ceili(span / 0.24)
+		for step in count:
+			var u := float(step) / count
+			var u2 := u * u
+			var u3 := u2 * u
+			result.append(knots[index] * (2.0 * u3 - 3.0 * u2 + 1.0) + slopes[index] * span * (u3 - 2.0 * u2 + u)
+				+ knots[index + 1] * (3.0 * u2 - 2.0 * u3) + slopes[index + 1] * span * (u3 - u2))
+	result.append(knots[-1])
+	marks.append(result.size() - 1)
+	_apply_formation_levels(result, knots, marks)
+	return result
+
+func _apply_formation_levels(path: PackedVector3Array, knots: Array, marks: Array[int]) -> void:
+	var lengths: Array[float] = [0.0]
+	for index in range(1, path.size()):
+		lengths.append(lengths[-1] + Vector2(path[index].x - path[index - 1].x, path[index].z - path[index - 1].z).length())
+	var grades: Array[float] = []
+	for index in knots.size() - 1:
+		grades.append((knots[index + 1].y - knots[index].y) / (lengths[marks[index + 1]] - lengths[marks[index]]))
+	var tangents: Array[float] = []
+	for index in knots.size():
+		var tangent := 0.0
+		if index == 0:
+			tangent = _end_slope(lengths[marks[1]], lengths[marks[2]] - lengths[marks[1]], grades[0], grades[1])
+		elif index == knots.size() - 1:
+			tangent = _end_slope(lengths[marks[-1]] - lengths[marks[-2]], lengths[marks[-2]] - lengths[marks[-3]], grades[-1], grades[-2])
+		elif grades[index - 1] * grades[index] > 0:
+			var a := lengths[marks[index]] - lengths[marks[index - 1]]
+			var b := lengths[marks[index + 1]] - lengths[marks[index]]
+			tangent = 3.0 * (a + b) / ((2.0 * b + a) / grades[index - 1] + (b + 2.0 * a) / grades[index])
+		tangents.append(tangent)
+	for index in grades.size():
+		var start := lengths[marks[index]]
+		var span := lengths[marks[index + 1]] - start
+		for n in range(marks[index], marks[index + 1]):
+			var u := (lengths[n] - start) / span
+			var u2 := u * u
+			var u3 := u2 * u
+			var sample := path[n]
+			sample.y = (knots[index].y * (2.0 * u3 - 3.0 * u2 + 1.0) + tangents[index] * span * (u3 - 2.0 * u2 + u)
+				+ knots[index + 1].y * (3.0 * u2 - 2.0 * u3) + tangents[index + 1] * span * (u3 - u2))
+			path[n] = sample
+
+func _end_slope(a: float, b: float, first: float, second: float) -> float:
+	var guess := ((2.0 * a + b) * first - a * second) / (a + b)
+	if signf(guess) != signf(first):
+		return 0.0
+	if signf(first) != signf(second) and absf(guess) > absf(3.0 * first):
+		return 3.0 * first
+	return guess
+
+func _cell(point: Vector2) -> Vector2:
+	return (point - Vector2(BOUNDS.position)) / STEP
+
+func _coordinate(x: int, z: int) -> Vector2:
+	return Vector2(BOUNDS.position) + Vector2(x, z) * STEP
+
+func _flat_index(x: int, z: int) -> int:
+	return z * grid.x + x
+
+func _draw_formation(center: Vector3, radius: float, type: int) -> void:
+	var point := Vector2(center.x, center.z)
+	var local := _cell(point)
+	var reach := ceili(radius / STEP)
+	for z in range(maxi(0, floori(local.y) - reach), mini(grid.y, ceili(local.y) + reach + 1)):
+		for x in range(maxi(0, floori(local.x) - reach), mini(grid.x, ceili(local.x) + reach + 1)):
+			var margin := radius - _coordinate(x, z).distance_to(point)
+			var index := _flat_index(x, z)
+			if margin > margins[index]:
+				margins[index] = margin
+				road_levels[index] = center.y
+				road_types[index] = type
+
+func _sample_road(point: Vector2, route: int) -> Vector3:
+	var distance := INF
+	var nearest := Vector3.ZERO
+	for candidate: Vector3 in roads[route]:
+		var change := point.distance_squared_to(Vector2(candidate.x, candidate.z))
+		if change < distance:
+			nearest = candidate
+			distance = change
+	return nearest
+
+func _prepare_formations() -> void:
+	var count := grid.x * grid.y
+	margins.resize(count)
+	margins.fill(-INF)
+	road_levels.resize(count)
+	road_types.resize(count)
+	for route in roads.size():
+		for spot: Vector3 in roads[route]:
+			var radius := float(Layout.WIDTHS[route]) / 2.0
+			_draw_formation(spot, radius + 4.4, route + 1)
+			if fmod(absf(spot.z) * 4.0, 6.0) < 0.9:
+				terrain._recovery_points.append(spot)
+	var shoulder := PARKING.get_center()
+	var parking_grade := _sample_road(shoulder, 0)
+	_draw_pocket(shoulder, PARKING.size, parking_grade.y, 0)
+	_join_pocket(shoulder, parking_grade, parking_grade.y)
+	for index in Layout.CLEARINGS.size():
+		var pocket: Array = Layout.CLEARINGS[index]
+		var foot: Vector3 = _sample_road(pocket[0], index + 2)
+		var floor := foot.y
+		_draw_pocket(pocket[0], pocket[1] * 2.0, floor, pocket[2])
+		_join_pocket(pocket[0], foot, floor)
+	for index in Layout.RELIEF.size():
+		var pocket: Array = Layout.RELIEF[index]
+		var foot: Vector3 = _sample_road(pocket[0], 2 if index == 0 else 4)
+		var floor := foot.y
+		relief_areas.append(Rect2(Vector2(pocket[0]) - Vector2(pocket[1]) * 0.5, pocket[1]))
+		_draw_pocket(pocket[0], pocket[1], floor, pocket[2])
+		_join_pocket(pocket[0], foot, floor)
+
+func _draw_pocket(center: Vector2, size: Vector2, level: float, angle: float) -> void:
+	var radius := size * 0.5
+	var box := ceili((maxf(radius.x, radius.y) + 4.4) / STEP)
+	var local := _cell(center)
+	for z in range(maxi(0, floori(local.y) - box), mini(grid.y, ceili(local.y) + box + 1)):
+		for x in range(maxi(0, floori(local.x) - box), mini(grid.x, ceili(local.x) + box + 1)):
+			var offset := (_coordinate(x, z) - center).rotated(deg_to_rad(angle))
+			var margin := (1.0 - (offset / radius).length()) * minf(radius.x, radius.y) + 4.4
+			var index := _flat_index(x, z)
+			if margin > margins[index]:
+				margins[index] = margin
+				road_levels[index] = level
+				road_types[index] = 6
+
+func _join_pocket(center: Vector2, closest: Vector3, level: float) -> void:
+	var start := Vector3(center.x, level, center.y)
+	var steps := maxi(1, ceili(start.distance_to(closest) / 0.24))
+	for index in steps:
+		_draw_formation(start.lerp(closest, float(index) / steps), 5.75, 6)
+
+func _landforms(point: Vector2) -> float:
+	var depth := -point.y
+	var height := 0.038 * (depth - 1464.0) + 0.45 * sin((point.x + 8.0) * 0.075) * sin((depth - 1450.0) * 0.075)
+	for hills: Array in [Layout.HILLS, Layout.GULLIES]:
+		for spec: Array in hills:
+			var relative := (point - Vector2(spec[0])).rotated(deg_to_rad(spec[3])) / Vector2(spec[2])
+			height += float(spec[1]) * exp(-0.5 * relative.length_squared())
+	return height
+
+func _seam_local(point: Vector2) -> Vector3:
+	for port: Vector3 in PORTS:
+		if absf(point.x - port.x) < 12 and absf(point.y - port.z) < 17:
+			return port
+	return Vector3.INF
+
+func _local_cut_height(port: Vector3, point: Vector2, height: float) -> float:
+	var delta := point - Vector2(port.x, port.z)
+	var radius := Vector2((delta.x + 0.65) / 7.9, delta.y / 12.5).length()
+	var center: Vector3 = _cut_center(delta.y)
+	var bank := 2.1 * smoothstep(2.8, 7.2, absf(delta.x - center.x))
+	return lerpf(height, port.y + center.y + bank, 1.0 - smoothstep(0.70, 1.30, radius))
+
+func _cut_center(z: float) -> Vector3:
+	# All terminals and the receiving cut share the same horizontal section near the seam.
+	var points := Layout.CUT
+	var x := float(points[0].x)
+	for index in range(1, points.size()):
+		if z >= points[index].y:
+			x = lerpf(points[index - 1].x, points[index].x,
+				clampf(inverse_lerp(points[index - 1].y, points[index].y, z), 0.0, 1.0))
+			break
+		x = points[index].x
+	return Vector3(x, -0.018 * z, z)
+
+func _outer_bank(point: Vector2) -> float:
+	if point.y > -1444 and point.x > -14 and point.x < 11:
+		return 0.0
+	if Geometry2D.is_point_in_polygon(point, edge):
+		return 0.0
+	var minimum := INF
+	for index in edge.size():
+		var closest := Geometry2D.get_closest_point_to_segment(point, edge[index], edge[(index + 1) % edge.size()])
+		minimum = minf(minimum, point.distance_squared_to(closest))
+	var distance := sqrt(minimum)
+	var local_relief := 6.2 + 1.45 * sin(point.x * 0.10 + point.y * 0.084)
+	return local_relief * smoothstep(0.0, 6.4, distance)
+
+func _rounded_edge() -> PackedVector2Array:
+	var rounded := PackedVector2Array()
+	for index in Layout.EDGE.size():
+		var start: Vector2 = Layout.EDGE[index]
+		var next: Vector2 = Layout.EDGE[(index + 1) % Layout.EDGE.size()]
+		rounded.append(start.lerp(next, 0.19))
+		rounded.append(start.lerp(next, 0.81))
+	return rounded
+
+func _vertex_height(point: Vector2, index: int) -> float:
+	var height := _landforms(point) + _outer_bank(point)
+	var port := _seam_local(point)
+	if port != Vector3.INF:
+		height = _local_cut_height(port, point, height)
+	var blend := smoothstep(0.0, 4.4, margins[index])
+	height = lerpf(height, road_levels[index], blend)
+	if port != Vector3.INF:
+		var section := _cut_center(point.y - port.z)
+		var across := absf(point.x - port.x - section.x)
+		var lock := (1.0 - smoothstep(7.0, 9.0, absf(section.z))) * (1.0 - smoothstep(4.8, 7.0, across))
+		height = lerpf(height, port.y + section.y + 2.1 * smoothstep(Layout.SEAM_WIDTH * 0.5, 5.65, across), lock)
+	if point.y > -1442.5 and point.x > -8.1 and point.x < 8.1:
+		height *= smoothstep(-1440.0, -1442.5, point.y)
+	return height
 
 func walkable(point: Vector2) -> bool:
-	return BOUNDS.has_point(Vector2i(floori(point.x), floori(point.y))) and _clearance(point) >= 0
-
-func _clearance(point: Vector2) -> float:
-	var inside := -INF
-	for area: Rect2 in [FLAT_ROAD, SHOULDER, RELIEF_TURNOUT, RETURN_CUT, SOURCE_CUT]:
-		var bounds := (point - area.get_center()).abs() - area.size * 0.5
-		inside = maxf(inside, -maxf(bounds.x, bounds.y))
-	for index in ROADS.size():
-		inside = maxf(inside, RADII[index] - _road_distance(point, ROADS[index]))
-	for clearing: Vector2 in CLEARINGS:
-		inside = maxf(inside, 5.7 - point.distance_to(clearing))
-	# Match the immediate sidewalls of both cuts as well as the centre of the road.
-	if point.x >= 17.0 and point.x <= 36.0 and _cut_distance(point) < 9.0:
-		inside = 4.0 - _cut_distance(point)
-	return inside
-
-func _road_distance(point: Vector2, line: Array) -> float:
-	var nearest := INF
-	for i in range(1, line.size()):
-		var closest := Geometry2D.get_closest_point_to_segment(point, line[i - 1], line[i])
-		nearest = minf(nearest, point.distance_squared_to(closest))
-	return sqrt(nearest)
-
-func _cut_distance(point: Vector2) -> float:
-	return minf(absf(point.y + 1494), absf(point.y + 1574))
-
-func _bump(point: Vector2, center: Vector2, radius: float) -> float:
-	return 1.0 - smoothstep(0.0, radius, point.distance_to(center))
+	var sample := Vector2i(_cell(point).round())
+	return Rect2i(Vector2i.ZERO, grid).has_point(sample) and margins[_flat_index(sample.x, sample.y)] >= 3.9
 
 func grade(point: Vector2) -> float:
-	if point.x >= 12 and point.x <= 44 and _cut_distance(point) <= 6:
-		return 0.0
-	var hillward := smoothstep(14.0, 20.0, point.x)
-	var slopes := -1.85 * _bump(point, Vector2(29, -1510), 19)
-	slopes += 1.35 * _bump(point, Vector2(25, -1535), 16)
-	slopes += 1.8 * _bump(point, Vector2(23, -1562), 17)
-	var trail_rise := 3.55 * smoothstep(8.0, 37.0, -point.x) * _bump(point, Vector2(-31, -1554), 27)
-	return hillward * slopes + trail_rise
+	var local := _cell(point).clamp(Vector2.ZERO, Vector2(grid) - Vector2(1.001, 1.001))
+	var corner := Vector2i(local.floor())
+	var part := local - Vector2(corner)
+	var index := _flat_index(corner.x, corner.y)
+	var east := heights[index + 1]
+	var south := heights[index + grid.x]
+	if part.x + part.y <= 1.0:
+		var base := heights[index]
+		return base + (east - base) * part.x + (south - base) * part.y
+	var far := heights[index + grid.x + 1]
+	return far + (south - far) * (1.0 - part.x) + (east - far) * (1.0 - part.y)
 
-func height_at(point: Vector2) -> float:
-	var rise := maxf(0, -_clearance(point))
-	var form := 10.0 + 4.7 * sin(point.x * 0.14 + point.y * 0.037) * cos(point.y * 0.089)
-	if point.x >= 43 and absf(point.y + 1513) < 13:
-		form = minf(form, 4.2 + absf(point.y + 1513) * 0.28)
-	if point.x >= 16 and point.x <= 37 and _cut_distance(point) <= 9:
-		form = 8.8
-	return grade(point) + minf(form, rise * 1.95)
+func _ground_color(point: Vector2, index: int, steepness: float) -> Color:
+	var color := Color(0.125, 0.168, 0.131).lerp(Color(0.237, 0.237, 0.214), smoothstep(0.35, 1.05, steepness))
+	var port := _seam_local(point)
+	var color_point := point
+	if port != Vector3.INF and absf(point.y - port.z) < 7.75:
+		color_point -= Vector2(port.x, port.z)
+		color = Color(0.167, 0.196, 0.168)
+	var road_color := Color(0.24, 0.253, 0.263)
+	if road_types[index] >= 5:
+		road_color = Color(0.26, 0.226, 0.16)
+	color = color.lerp(road_color, smoothstep(3.65, 4.65, margins[index]))
+	var grain := sin(color_point.x * 2.57 + color_point.y * 1.31) * cos(color_point.y * 2.19)
+	return color * (1.0 + grain * 0.095)
 
 func _build_surface() -> void:
-	var size := BOUNDS.size + Vector2i.ONE
+	_prepare_formations()
 	var vertices := PackedVector3Array()
 	var colors := PackedColorArray()
 	var normals := PackedVector3Array()
 	var indices := PackedInt32Array()
-	for row in size.y:
-		for column in size.x:
-			var point := Vector2(BOUNDS.position + Vector2i(column, row))
-			var height := height_at(point)
+	for z in grid.y:
+		for x in grid.x:
+			var point := _coordinate(x, z)
+			var height := _vertex_height(point, _flat_index(x, z))
+			heights.append(height)
 			vertices.append(Vector3(point.x, height, point.y))
-			colors.append(_ground_color(point, height))
-	for row in size.y:
-		for column in size.x:
-			var left := maxi(0, column - 1)
-			var right := mini(size.x - 1, column + 1)
-			var near := maxi(0, row - 1)
-			var far := mini(size.y - 1, row + 1)
-			var dx := (vertices[row * size.x + right].y - vertices[row * size.x + left].y) / (right - left)
-			var dz := (vertices[far * size.x + column].y - vertices[near * size.x + column].y) / (far - near)
+	for z in grid.y:
+		for x in grid.x:
+			var lo := Vector2i(maxi(0, x - 1), maxi(0, z - 1))
+			var hi := Vector2i(mini(grid.x - 1, x + 1), mini(grid.y - 1, z + 1))
+			var dx := (heights[_flat_index(hi.x, z)] - heights[_flat_index(lo.x, z)]) / ((hi.x - lo.x) * STEP)
+			var dz := (heights[_flat_index(x, hi.y)] - heights[_flat_index(x, lo.y)]) / ((hi.y - lo.y) * STEP)
 			normals.append(Vector3(-dx, 1.0, -dz).normalized())
-	for row in BOUNDS.size.y:
-		for column in BOUNDS.size.x:
-			var start := row * size.x + column
-			indices.append_array([start, start + 1, start + size.x, start + 1, start + size.x + 1, start + size.x])
+			colors.append(_ground_color(_coordinate(x, z), _flat_index(x, z), Vector2(dx, dz).length()))
+	for z in grid.y - 1:
+		for x in grid.x - 1:
+			var index := _flat_index(x, z)
+			indices.append_array([index, index + 1, index + grid.x, index + 1, index + grid.x + 1, index + grid.x])
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
@@ -115,9 +335,9 @@ func _build_surface() -> void:
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
-	material.roughness = 0.57
+	material.roughness = 0.65
 	material.emission_enabled = true
-	material.emission = Color(0.033, 0.041, 0.041)
+	material.emission = Color(0.04, 0.044, 0.041)
 	mesh.surface_set_material(0, material)
 	surface = StaticBody3D.new()
 	surface.name = "GhatSurface"
@@ -131,155 +351,138 @@ func _build_surface() -> void:
 	surface.add_child(collision)
 	terrain._ground.append(surface)
 	terrain.extra_walkable = walkable
-	for line: Array in ROADS:
-		for point: Vector2 in line:
-			terrain._recovery_points.append(Vector3(point.x, grade(point), point.y))
 
-func _ground_color(point: Vector2, height: float) -> Color:
-	var crisp := 0.5 + 0.5 * sin(point.x * 2.3 + point.y * 1.5) * cos(point.y * 1.9)
-	if point.x >= 12 and _cut_distance(point) < 8:
-		crisp = 0.5 + 0.5 * sin(point.x * 2.3 + _cut_distance(point) * 1.5)
-	var margin := _clearance(point)
-	if margin < -0.35:
-		return Color(0.095, 0.13, 0.115).lerp(Color(0.21, 0.227, 0.22), clampf(crisp * 0.68 + height * 0.025, 0, 1))
-	var distance := _cut_distance(point) if point.x >= 12 and _cut_distance(point) < 4 else INF
-	for index in ROADS.size():
-		distance = minf(distance, _road_distance(point, ROADS[index]) / RADII[index] * 4)
-	var dirt := Color(0.205, 0.224, 0.232).lerp(Color(0.15, 0.171, 0.147), smoothstep(2.8, 4.3, distance))
-	return dirt * (0.9 + 0.18 * crisp)
+func standing_position(point: Vector2) -> Vector3:
+	return Vector3(point.x, grade(point), point.y)
 
-func _build_rocks_and_landmarks() -> void:
-	var stone: StandardMaterial3D = terrain._material(Color(0.36, 0.42, 0.45))
-	stone.emission_enabled = true
-	stone.emission = Color(0.031, 0.041, 0.049)
-	var basalt: StandardMaterial3D = terrain._material(Color(0.19, 0.24, 0.215))
-	var moss: StandardMaterial3D = terrain._material(Color(0.15, 0.245, 0.17))
-	var bark: StandardMaterial3D = terrain._material(Color(0.24, 0.18, 0.13))
-	for depth: float in [-1494, -1574]:
-		_cut_arch(depth, basalt, stone)
-	_rock(Vector2(10.6, -1488), Vector3(2.5, 1.45, 1.5), 0.18, stone)
-	_rock(Vector2(12.15, -1488.9), Vector3(1.05, 0.7, 0.9), 0.55, moss)
-	_rock(Vector2(9.10, -1487.15), Vector3(0.85, 0.6, 0.76), -0.4, stone)
-	# Rocks screen the uphill path to the west. The paving line continues around the main bend.
-	_rock(Vector2(-6.7, -1538.8), Vector3(3.5, 3.15, 3.8), -0.32, basalt)
-	_rock(Vector2(-9.0, -1546.9), Vector3(3.3, 2.2, 2.7), 0.39, moss)
-	_rock(Vector2(14, -1554.6), Vector3(3.7, 3.1, 2.7), 0.22, stone)
-	_rock(Vector2(20, -1557.8), Vector3(2.4, 2.65, 2.3), -0.3, basalt)
-	_rock(Vector2(24, -1566.3), Vector3(3.2, 3.5, 3.15), 0.31, moss)
-	_box_at(Vector2(16.5, -1556.25), Vector3(0.65, 1.1, 0.48), stone, 0.12)
-	_box_at(Vector2(17, -1530), Vector3(0.86, 2.6, 0.7), bark, -0.12)
-	_box_at(Vector2(20, -1530), Vector3(5.2, 0.58, 0.63), bark, 0.2)
-	_box_at(Vector2(18, -1528.35), Vector3(1.85, 0.33, 0.41), bark, -0.41)
-	_box_at(Vector2(23.6, -1524), Vector3(1.08, 0.66, 0.74), stone, 0.25)
-	_box_at(Vector2(26.8, -1505.45), Vector3(0.28, 4.8, 0.28), bark, 0.14)
-	terrain._box(Vector3(26.8, _mesh_height(Vector2(26.8, -1505.45)) + 4.43, -1505.45),
-		Vector3(1.85, 0.16, 0.21), bark, false)
-
-func _cut_arch(depth: float, basalt: StandardMaterial3D, stone: StandardMaterial3D) -> void:
-	# Both sections use the same local rocks, roof and texture phase and fit the same player and bike volumes.
-	for x: float in [14, 19, 24, 29, 34, 38]:
-		var roof: StaticBody3D = terrain._box(Vector3(x, 3.94, depth), Vector3(5.8, 1.45, 8.8), basalt)
-		roof.rotation.y = 0.055 * sin(x)
-	_box_at(Vector2(19, depth - 3.25), Vector3(3.3, 2.1, 1.9), stone, 0)
-	_box_at(Vector2(31, depth + 3.25), Vector3(3.3, 2.1, 1.9), stone, 0)
-	_box_at(Vector2(16.4, depth - 1.3), Vector3(0.92, 3.25, 5.45), basalt, 0)
-	_box_at(Vector2(12.9, depth + 2.2), Vector3(0.92, 3.22, 3.65), basalt, 0)
-	_box_at(Vector2(36.7, depth + 1.45), Vector3(0.9, 3.21, 5.15), basalt, 0)
-	# Vertical stone skirts close views above the banks without adding invisible collision.
-	for side: float in [-1, 1]:
-		terrain._box(Vector3(25.5, 2.06, depth + side * 4.15), Vector3(24, 4.12, 0.54), basalt)
-
-func _box_at(point: Vector2, size: Vector3, material: StandardMaterial3D, yaw: float) -> StaticBody3D:
-	var base := grade(point) if _cut_distance(point) <= 6.0 and point.x >= 12.0 else _mesh_height(point)
-	var body: StaticBody3D = terrain._box(Vector3(point.x, base + size.y * 0.5 - 0.06, point.y), size, material)
-	body.rotation.y = yaw
-	return body
-
-func _rock(point: Vector2, size: Vector3, yaw: float, material: StandardMaterial3D) -> void:
-	var geometry := SphereMesh.new()
-	geometry.radial_segments = 7
-	geometry.rings = 3
-	geometry.material = material
+func _rock(point: Vector2, size: Vector3, yaw: float, material: StandardMaterial3D, y := INF) -> void:
 	var rock := StaticBody3D.new()
-	rock.position = Vector3(point.x, _mesh_height(point) + size.y * 0.33, point.y)
+	rock.position = Vector3(point.x, grade(point) + size.y * 0.28 if is_inf(y) else y, point.y)
 	add_child(rock)
 	rock.rotation.y = yaw
 	var visual := MeshInstance3D.new()
-	visual.mesh = geometry
+	visual.mesh = rock_mesh
+	visual.material_override = material
 	visual.scale = size
 	rock.add_child(visual)
-	var collision := CollisionShape3D.new()
-	var hull := geometry.create_convex_shape()
+	var hull := rock_shape.duplicate() as ConvexPolygonShape3D
 	var points := hull.points
 	for index in points.size():
 		points[index] *= size
 	hull.points = points
+	var collision := CollisionShape3D.new()
 	collision.shape = hull
 	rock.add_child(collision)
 
-func _mesh_height(point: Vector2) -> float:
-	# Use the same diagonal interpolation as the ground triangles for prop placement.
-	var corner := point.floor()
-	var fraction := point - corner
-	var east := height_at(corner + Vector2.RIGHT)
-	var south := height_at(corner + Vector2.DOWN)
-	if fraction.x + fraction.y <= 1.0:
-		var base := height_at(corner)
-		return base + (east - base) * fraction.x + (south - base) * fraction.y
-	var far := height_at(corner + Vector2.ONE)
-	return far + (south - far) * (1.0 - fraction.x) + (east - far) * (1.0 - fraction.y)
+func _build_landmarks() -> void:
+	var stone: StandardMaterial3D = terrain._material(Color(0.40, 0.44, 0.43))
+	stone.emission_enabled = true
+	stone.emission = Color(0.047, 0.050, 0.046)
+	var basalt: StandardMaterial3D = terrain._material(Color(0.23, 0.25, 0.225))
+	basalt.emission_enabled = true
+	basalt.emission = Color(0.035, 0.043, 0.038)
+	var wood: StandardMaterial3D = terrain._material(Color(0.28, 0.19, 0.105))
+	for port: Vector3 in PORTS:
+		for rock: Array in [
+			[Vector3(-4.6, 1.90, -2.8), Vector3(4.0, 6.1, 6.1), 0.25],
+			[Vector3(4.2, 1.96, 0.2), Vector3(3.7, 6.3, 6.2), -0.20],
+			[Vector3(-6.2, 1.67, 5.0), Vector3(4.6, 5.2, 6.7), 0.36],
+			[Vector3(3.36, 1.32, -6.2), Vector3(3.9, 4.2, 6.3), -0.60],
+			[Vector3(-7.2, 1.20, -8.6), Vector3(4.2, 4.1, 5.4), 0.20],
+			[Vector3(-0.70, 3.32, -9.5), Vector3(4.5, 8.9, 4.7), 0.34],
+			[Vector3(-0.72, 3.16, 9.5), Vector3(5.0, 8.5, 4.9), -0.35],
+			[Vector3(-5.85, 2.30, 1.0), Vector3(3.5, 5.8, 5.0), 0.21],
+			[Vector3(6.5, 3.67, -6.8), Vector3(6.8, 9.6, 7.2), -0.19],
+			[Vector3(-9.0, 2.82, 8.3), Vector3(5.2, 7.7, 5.9), 0.27],
+		]:
+			var p: Vector3 = port + Vector3(rock[0])
+			_rock(Vector2(p.x, p.z), rock[1], rock[2], basalt, p.y)
+	for point: Vector2 in [Layout.LANDMARK + Vector2(0.58, -1.45), Layout.LANDMARK + Vector2(1.65, -2.45)]:
+		_rock(point, Vector3(2.7, 1.65, 2.25), 0.38, stone)
+	_rock(Layout.BLUFF, Vector3(6.0, 4.7, 6.0), 0.31, basalt)
+	# Organic outcrops on the inside of the bend screen the next junction.
+	_rock(Vector2(23.7, -1527.5), Vector3(6.4, 5.2, 7.0), -0.22, basalt)
+	_rock(Vector2(24.2, -1534.0), Vector3(4.1, 5.3, 5.1), 0.31, basalt)
+	_rock(Vector2(10.8, -1502.0), Vector3(4.0, 4.5, 5.2), 0.42, basalt)
+	_rock(Vector2(25.9, -1547.2), Vector3(3.5, 3.8, 4.6), 0.58, basalt)
+	_rock(Vector2(12.8, -1551.0), Vector3(3.0, 3.6, 4.4), 0.41, basalt)
+	_rock(Vector2(13.9, -1554.6), Vector3(4.3, 7.8, 4.2), -0.23, basalt)
+	for index in 3:
+		var tip := Layout.ROADS[index + 1][-1] as Vector3
+		var point := Vector2(tip.x - 0.7, tip.z - 1.8)
+		_rock(point, Vector3(6.1, 4.65, 2.85), 0.35, basalt)
+	_rock(Layout.ONWARD + Vector2(0.0, -2.25), Vector3(4.8, 3.3, 2.7), 0.17, basalt)
+	var tree := standing_position(Layout.TIMBER_MARKER)
+	terrain._box(tree + Vector3.UP, Vector3(0.67, 2.0, 0.71), wood)
+	var limb: StaticBody3D = terrain._box(tree + Vector3(1.65, 0.45, -0.7), Vector3(3.9, 0.52, 0.61), wood)
+	limb.rotation.y = 0.44
+	var pole := standing_position(Layout.POLE + Vector2(-1.4, 0.0))
+	terrain._box(pole + Vector3.UP * 1.9, Vector3(0.25, 3.8, 0.25), wood)
+	terrain._box(pole + Vector3.UP * 3.45, Vector3(1.32, 0.17, 0.21), wood, false)
 
 func _build_forest() -> void:
-	var random := RandomNumberGenerator.new()
-	random.seed = 944
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4509
 	var trunks: Array[Transform3D] = []
 	var crowns: Array[Transform3D] = []
-	for index in 360:
-		var point := Vector2(random.randf_range(-50, 55), random.randf_range(-1589, -1443))
-		var margin := _clearance(point)
-		if margin > -0.6 or (_cut_distance(point) < 9 and point.x > 11 and point.x < 45):
-			continue
-		var base := Vector3(point.x, _mesh_height(point) - 0.18, point.y)
-		terrain._tree(base, random, trunks, crowns)
-		if index % 3 == 0:
-			var adjacent := point + Vector2(0.38, 0.48)
-			terrain._tree(Vector3(adjacent.x, _mesh_height(adjacent) - 0.18, adjacent.y), random, trunks, crowns)
-	terrain._batch(trunks, terrain._material(Color(0.185, 0.155, 0.13)))
-	var foliage := SphereMesh.new()
-	foliage.radial_segments = 7
-	foliage.rings = 3
-	var leaves: StandardMaterial3D = terrain._material(Color(0.12, 0.22, 0.153))
-	leaves.emission_enabled = true
-	leaves.emission = Color(0.012, 0.024, 0.016)
-	foliage.material = leaves
-	var batch := MultiMesh.new()
-	batch.transform_format = MultiMesh.TRANSFORM_3D
-	batch.mesh = foliage
-	batch.instance_count = crowns.size()
-	for index in crowns.size():
-		batch.set_instance_transform(index, crowns[index])
-	var canopy := MultiMeshInstance3D.new()
-	canopy.multimesh = batch
-	canopy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(canopy)
+	var shrubs: Array[Transform3D] = []
+	for port: Vector3 in PORTS:
+		rng.seed = 4651
+		for local: Vector3 in [Vector3(-4.8, 0.55, -5.0), Vector3(4.25, 0.62, -2.65),
+				Vector3(-6.1, 0.60, 2.1), Vector3(2.5, 0.54, 6.45)]:
+			terrain._tree(port + local, rng, trunks, crowns)
+	for patch: Array in Layout.FORESTS:
+		for index in 67:
+			var center: Vector2 = patch[0]
+			var radius: Vector2 = patch[1]
+			var point := center + radius * Vector2(rng.randfn(0, 0.49), rng.randfn(0, 0.49))
+			if not Rect2(BOUNDS).grow(-1.5).has_point(point) or walkable(point) or _seam_local(point) != Vector3.INF:
+				continue
+			var base := standing_position(point) - Vector3.UP * 0.14
+			terrain._tree(base, rng, trunks, crowns)
+			if index % 3 == 0:
+				shrubs.append(Transform3D(Basis.IDENTITY.scaled(Vector3(1.95, 1.1, 1.55)), base + Vector3.UP * 0.40))
+	terrain._batch(trunks, terrain._material(Color(0.19, 0.145, 0.10)))
+	_foliage(crowns, Color(0.138, 0.239, 0.158))
+	_foliage(shrubs, Color(0.11, 0.194, 0.117))
 
-func _build_mountains() -> void:
-	var colors := [Color(0.086, 0.105, 0.141), Color(0.067, 0.086, 0.119)]
-	for index in 12:
-		var peak := PrismMesh.new()
-		peak.size = Vector3(53 + 23 * sin(index * 2.3), 23 + 13 * cos(index * 1.7), 35)
-		var slate: StandardMaterial3D = terrain._material(colors[index % colors.size()])
-		slate.emission_enabled = true
-		slate.emission = colors[index % colors.size()] * 0.38
-		peak.material = slate
-		var ridge := MeshInstance3D.new()
-		ridge.mesh = peak
-		ridge.position = Vector3(-137 + 28 * index, 7, -1647 - 23 * (index % 3))
-		ridge.rotation.y = -0.32 + index * 0.058
-		ridge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(ridge)
-		if index < 7:
-			var valley_ridge := ridge.duplicate() as MeshInstance3D
-			valley_ridge.position = Vector3(116 + 14 * (index % 2), 9, -1420 - 30 * index)
-			valley_ridge.rotation.y += PI / 2
-			add_child(valley_ridge)
+func _foliage(poses: Array[Transform3D], color: Color) -> void:
+	var leaves := SphereMesh.new()
+	leaves.radial_segments = 6
+	leaves.rings = 3
+	leaves.material = terrain._material(color)
+	var instances := MultiMesh.new()
+	instances.transform_format = MultiMesh.TRANSFORM_3D
+	instances.mesh = leaves
+	instances.instance_count = poses.size()
+	for index in poses.size():
+		instances.set_instance_transform(index, poses[index])
+	var visual := MultiMeshInstance3D.new()
+	visual.multimesh = instances
+	visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(visual)
+
+func _build_ridges() -> void:
+	for layer in 3:
+		var tool := SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var material: StandardMaterial3D = terrain._material(Color(0.128, 0.174, 0.181).lightened(layer * 0.027))
+		material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		tool.set_material(material)
+		var previous := Vector3.ZERO
+		for index in 54:
+			var angle := lerpf(-0.92, 2.76, index / 53.0)
+			var span := 110.0 + layer * 43.0
+			var ridge := Vector3(cos(angle) * span,
+				14.0 + 6.2 * sin(angle * 9.5 + layer) + 3.7 * sin(angle * 17.0 - layer),
+				-1510.0 - sin(angle) * span)
+			if index > 0:
+				for vertex: Vector3 in [previous, ridge, ridge - Vector3.UP * 40.0,
+						previous, ridge - Vector3.UP * 40.0, previous - Vector3.UP * 40.0]:
+					tool.add_vertex(vertex)
+			previous = ridge
+		tool.generate_normals()
+		var visual := MeshInstance3D.new()
+		visual.mesh = tool.commit()
+		visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(visual)

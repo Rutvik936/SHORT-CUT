@@ -19,6 +19,7 @@ var previous_mouse_mode := Input.MOUSE_MODE_CAPTURED
 var next_step := 0.0
 var hud_was_visible := false
 var reticle_was_visible := false
+var ghat: Node3D
 
 var camera: Camera3D
 var figure: Node3D
@@ -33,10 +34,11 @@ func _ready() -> void:
 	_build_presentation()
 	canvas.hide()
 
-func begin(chapter: Safe, landmark: Vector3) -> void:
+func begin(chapter: Safe, landmark: Vector3, landscape: Node3D) -> void:
 	if running:
 		return
 	safe = chapter
+	ghat = landscape
 	running = true
 	elapsed = 0
 	stage = 0
@@ -48,8 +50,8 @@ func begin(chapter: Safe, landmark: Vector3) -> void:
 	if near_motorcycle:
 		anchor = safe.bike.global_position
 		anchor.x += -1.6 if anchor.x > 0 else 1.6
-		anchor.y = landmark.y
-	anchor.x = clampf(anchor.x, -5.5, 12.0)
+	var local := safe.road.to_local(anchor)
+	anchor.y = safe.road.to_global(ghat.standing_position(Vector2(local.x, local.z))).y
 	safe.relief_active = false
 	safe.pending_lines.clear()
 	safe.player.set_physics_process(false)
@@ -111,8 +113,11 @@ func _pose() -> void:
 	var feet := anchor
 	var lift := smoothstep(14.0, 15.75, elapsed)
 	if stage >= 3:
-		feet.x = lerpf(anchor.x, 1.2, smoothstep(15.5, 20.0, elapsed))
-		feet.z -= maxf(0, elapsed - 15.5) * 1.15
+		var local := safe.road.to_local(anchor)
+		var origin := ghat.Layout.JUNCTIONS[0] as Vector2
+		var walk := origin.lerp(Vector2(4, -1494.1), smoothstep(15.5, 24.5, elapsed))
+		var position := Vector2(local.x, local.z).lerp(walk, smoothstep(15.5, 19.5, elapsed))
+		feet = safe.road.to_global(ghat.standing_position(position))
 	figure.global_position = feet
 	var sit := smoothstep(0.4, 3.9, elapsed) * (1.0 - lift)
 	figure.scale.y = lerpf(1.0, 0.55, sit)
