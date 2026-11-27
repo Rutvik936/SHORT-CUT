@@ -14,7 +14,8 @@ const FIXTURE_SCENES := {"b05": MOTORCYCLE_TEST, "b06": OFFICE_TRAFFIC, "b07": O
 	"b09_1": preload("res://scenes/chapters/office_to_safe_jungle_foundation.tscn"),
 	"b09_2": preload("res://scenes/chapters/office_to_jungle_loop.tscn"),
 	"b09_3": preload("res://scenes/chapters/office_to_temple_approach.tscn"),
-	"b09_4": preload("res://scenes/chapters/office_to_silent_hunt.tscn")}
+	"b09_4": preload("res://scenes/chapters/office_to_silent_hunt.tscn"),
+	"b09_5": preload("res://scenes/chapters/office_to_temple_escape.tscn")}
 const CASES := {
 	"b01": preload("res://tests/movement_room_check.gd"),
 	"b02": preload("res://tests/interaction_room_check.gd"),
@@ -32,6 +33,7 @@ const CASES := {
 	"b09_2": preload("res://tests/jungle_loop_check.gd"),
 	"b09_3": preload("res://tests/temple_approach_check.gd"),
 	"b09_4": preload("res://tests/silent_hunt_check.gd"),
+	"b09_5": preload("res://tests/temple_escape_check.gd"),
 }
 
 var _case_name: String

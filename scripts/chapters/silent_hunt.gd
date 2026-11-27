@@ -53,6 +53,9 @@ var grid: AStarGrid2D
 var navigation_query: PhysicsShapeQueryParameters3D
 var path := PackedVector2Array()
 var path_goal := Vector2i.ZERO
+var escape_update: Callable
+var final_pursuit := false
+var hunt_finished := false
 
 
 func _ready() -> void:
@@ -80,6 +83,8 @@ func _restore(_saved: Dictionary) -> void:
 	if safe.interaction.encounter_primary == _primary:
 		safe.interaction.encounter_primary = primary_before
 	combat.silent_hunt_active = false
+	final_pursuit = false
+	hunt_finished = false
 	reveal = Reveal.WAITING
 	state = State.PATROL
 	visible_for = 0.0
@@ -92,7 +97,7 @@ func _restore(_saved: Dictionary) -> void:
 
 
 func _on_bell() -> void:
-	if reveal != Reveal.WAITING or not _may_reveal():
+	if hunt_finished or reveal != Reveal.WAITING or not _may_reveal():
 		return
 	if player.camera.global_position.distance_to(temple.bell.global_position) >= temple.bell.max_distance:
 		return
@@ -109,8 +114,12 @@ func _may_reveal() -> bool:
 
 
 func _physics_process(delta: float) -> void:
-	if not safe.active or temple.loop.ending.running:
+	if hunt_finished or not safe.active or temple.loop.ending.running:
 		return
+	if escape_update.is_valid():
+		escape_update.call()
+		if hunt_finished:
+			return
 	if reveal == Reveal.WAITING:
 		if temple.bell.playing:
 			_on_bell()
@@ -136,10 +145,7 @@ func _tick_reveal(delta: float) -> void:
 					and DisplayServer.get_name() != "headless":
 				step_audio.play()
 			if reveal_left <= 0.0:
-				actor.global_position = _ground(SPAWN)
-				actor.global_rotation = Vector3.ZERO
-				actor.reset_physics_interpolation()
-				actor.show()
+				_show_actor()
 				_line(BHAKSHI_LINE)
 				reveal = Reveal.BHAKSHI
 		Reveal.BHAKSHI:
@@ -148,13 +154,60 @@ func _tick_reveal(delta: float) -> void:
 				reveal = Reveal.REACTION
 		Reveal.REACTION:
 			if _spoken(REACTION_LINE):
-				reveal = Reveal.HUNT
-				item_input_before = safe.jungle.combat_item_input
-				primary_before = safe.interaction.encounter_primary
-				safe.jungle.combat_item_input = _item_input
-				safe.interaction.encounter_primary = _primary
-				combat.silent_hunt_active = true
+				_enable_hunt()
 				_line(LINES[State.PATROL])
+
+
+func _show_actor() -> void:
+	actor.global_position = _ground(SPAWN)
+	actor.global_rotation = Vector3.ZERO
+	actor.reset_physics_interpolation()
+	actor.show()
+
+
+func _enable_hunt() -> void:
+	reveal = Reveal.HUNT
+	item_input_before = safe.jungle.combat_item_input
+	primary_before = safe.interaction.encounter_primary
+	safe.jungle.combat_item_input = _item_input
+	safe.interaction.encounter_primary = _primary
+	combat.silent_hunt_active = true
+
+
+func start_final_pursuit() -> void:
+	if reveal != Reveal.HUNT:
+		if not actor.visible:
+			_show_actor()
+		step_audio.stop()
+		_enable_hunt()
+	final_pursuit = true
+	_clear_hunt_lines()
+	_set_state(State.DETECTED, false)
+
+
+func finish_at_sanctuary() -> void:
+	_cancel_strike()
+	_clear_hunt_lines()
+	actor.hide()
+	step_audio.stop()
+	combat.sound.stop()
+	combat._pending_items.clear()
+	combat._cancel_water()
+	combat.silent_hunt_active = false
+	if safe.jungle.combat_item_input == _item_input:
+		safe.jungle.combat_item_input = item_input_before
+	if safe.interaction.encounter_primary == _primary:
+		safe.interaction.encounter_primary = primary_before
+	observed_bush = null
+	final_pursuit = false
+	hunt_finished = true
+
+
+func _clear_hunt_lines() -> void:
+	for line: String in [APPROACH_LINE, BHAKSHI_LINE, REACTION_LINE] + LINES:
+		safe.pending_lines.erase(line)
+		if safe.subtitle.text == line:
+			safe.subtitle.clear()
 
 
 func _tick_hunt(delta: float) -> void:
@@ -162,11 +215,17 @@ func _tick_hunt(delta: float) -> void:
 	if combat.stun_left > 0.0 or combat.stagger_left > 0.0:
 		_cancel_strike()
 		return
-	if not Temple.RESERVE.has_point(_plan(player.global_position)):
+	var point := _plan(player.global_position)
+	if not Temple.RESERVE.has_point(point):
 		_cancel_strike()
 		observed_bush = null
 	if strike != Strike.IDLE:
 		_tick_strike(delta)
+		return
+	if final_pursuit and Temple.RESERVE.has_point(point) and not player.is_hiding():
+		last_known = point
+		state = State.DETECTED
+		_pursue(delta)
 		return
 	var sees := _can_see()
 	visible_for = visible_for + delta if sees else 0.0
@@ -196,19 +255,24 @@ func _tick_hunt(delta: float) -> void:
 			if investigation_left <= 0.0 and not sees:
 				_set_state(State.PATROL)
 		State.DETECTED:
-			if _in_attack_range() and _clear_to(player.camera.global_position):
-				_face(last_known)
-				if cooldown == 0.0:
-					_start_telegraph()
-			else:
-				_move_toward(last_known, PURSUIT_SPEED * delta)
+			_pursue(delta)
 
 
-func _set_state(next: State) -> void:
+func _pursue(delta: float) -> void:
+	if _in_attack_range() and _clear_to(player.camera.global_position):
+		_face(last_known)
+		if cooldown == 0.0:
+			_start_telegraph()
+	else:
+		_move_toward(last_known, PURSUIT_SPEED * delta)
+
+
+func _set_state(next: State, announce := true) -> void:
 	if state == next:
 		return
 	state = next
-	_line(LINES[next])
+	if announce:
+		_line(LINES[next])
 	if next == State.INVESTIGATING:
 		investigation_left = randf_range(4.0, 6.0)
 	elif next == State.DETECTED:
@@ -253,7 +317,7 @@ func _hears_motion(radius: float) -> bool:
 
 
 func _observe_entry(bush: Temple.Bush) -> void:
-	if reveal == Reveal.HUNT and bush in temple.bushes and _can_see():
+	if not hunt_finished and reveal == Reveal.HUNT and bush in temple.bushes and _can_see():
 		observed_bush = bush
 		last_known = _plan(bush.hide_position)
 		if state != State.DETECTED:

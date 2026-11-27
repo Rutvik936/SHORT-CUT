@@ -6,6 +6,9 @@ const DISCOVERY := "Mandir ki ghanti? Matlab aas-paas koi toh hai!"
 const RANGES := [43.0, 43.0, 58.0, 77.0, 100.0]
 const LEVELS := [-10.0, -10.0, -8.0, -5.0, -2.0]
 const TEMPLE := Vector2(-19.0, -1597.0)
+const STAIR_FOOT := -1592.98
+const STAIR_GROUND := 15.0
+const LANDING_HEIGHT := 16.6
 const ENTRY := Rect2(-26.0, -1585.0, 18.5, 2.5)
 const RESERVE := Rect2(-29.0, -1600.0, 23.0, 22.5)
 
@@ -21,6 +24,7 @@ var bell_discovered := false
 var announced := false
 var bell_in := 10.0
 var bushes: Array[Bush] = []
+var sanctuary_bells := false
 
 
 func terrain_height(point: Vector2, original: float) -> float:
@@ -56,6 +60,7 @@ func _capture() -> Dictionary:
 
 func _restore(saved: Dictionary) -> void:
 	bell.stop()
+	sanctuary_bells = false
 	bell_discovered = saved.discovered
 	bell_in = saved.bell_in
 	announced = false
@@ -92,17 +97,18 @@ func _physics_process(delta: float) -> void:
 
 
 func _ring() -> void:
-	var tier := clampi(loop.completed_loops, 0, 4)
+	var tier := 0 if sanctuary_bells else clampi(loop.completed_loops, 0, 4)
 	bell.max_distance = RANGES[tier]
 	bell.volume_db = LEVELS[tier]
 	bell.play()
 	bell_in = randf_range(8.0, 12.0)
-	_notice_bell()
-	bell_rang.emit()
+	if not sanctuary_bells:
+		_notice_bell()
+		bell_rang.emit()
 
 
 func _notice_bell() -> void:
-	if announced or player.camera.global_position.distance_to(bell.global_position) >= bell.max_distance:
+	if sanctuary_bells or announced or player.camera.global_position.distance_to(bell.global_position) >= bell.max_distance:
 		return
 	announced = true
 	bell_discovered = true
@@ -128,12 +134,12 @@ func _build_approach() -> void:
 		_box(Vector3(spot.x, ground + 3.1, spot.y), Vector3(2.1, 1.65, 2.0), Color(0.12, 0.25, 0.15), false)
 	for spot: Vector2 in [Vector2(-23, -1587.0), Vector2(-23, -1592.1), Vector2(-11.0, -1586.0), Vector2(-12.0, -1590.5)]:
 		_add_bush(spot)
-	var stairs_base := 15.0
+	var walkable_arrival := get_parent().has_node("TempleEscape")
 	for step in 8:
 		var rise := (step + 1) * 0.20
-		_box(Vector3(-19, stairs_base + rise * 0.5, -1593.2 - step * 0.43),
-			Vector3(3.0, rise, 0.44), stone)
-	var door_height := stairs_base + 1.6
+		_box(Vector3(-19, STAIR_GROUND + rise * 0.5, -1593.2 - step * 0.43),
+			Vector3(3.0, rise, 0.44), stone, not walkable_arrival)
+	var door_height := LANDING_HEIGHT
 	_box(Vector3(-19, door_height - 0.14, -1597), Vector3(3.8, 0.28, 1.35), stone)
 	for side: float in [-1.0, 1.0]:
 		_box(Vector3(-19 + side * 1.35, door_height + 1.2, -1597.25), Vector3(0.48, 2.4, 0.66), stone)
