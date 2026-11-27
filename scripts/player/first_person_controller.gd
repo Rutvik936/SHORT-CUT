@@ -12,6 +12,7 @@ const PITCH_LIMIT: float = deg_to_rad(85.0)
 
 var encounter_motion_locked := false
 var encounter_sprint_blocked := false
+var sprint_drain_policy: Callable
 
 @onready var camera: Camera3D = $Camera3D
 @onready var interaction = $Interaction
@@ -70,7 +71,8 @@ func _physics_process(delta: float) -> void:
 	var direction := right * movement.x - forward * movement.y
 	var sprinting := Input.is_action_pressed("sprint") and not encounter_sprint_blocked and not encounter_motion_locked
 	if run_state != null:
-		sprinting = run_state.update_sprint(sprinting, not movement.is_zero_approx(), delta)
+		var drain: float = sprint_drain_policy.call() if sprint_drain_policy.is_valid() else -1.0
+		sprinting = run_state.update_sprint(sprinting, not movement.is_zero_approx(), delta, drain)
 	var speed := sprint_speed if sprinting else walk_speed
 	velocity.x = direction.x * speed
 	velocity.z = direction.z * speed

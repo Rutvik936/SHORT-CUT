@@ -95,7 +95,7 @@ func change_meter(meter: StringName, amount: float) -> void:
 		meter_changed.emit(meter, value)
 
 
-func update_sprint(requested: bool, moving: bool, delta: float) -> bool:
+func update_sprint(requested: bool, moving: bool, delta: float, drain_override := -1.0) -> bool:
 	if not is_finite(delta) or delta < 0.0:
 		return false
 	if not requested:
@@ -103,7 +103,8 @@ func update_sprint(requested: bool, moving: bool, delta: float) -> bool:
 	var minimum := meter_bounds(&"stamina").x
 	var sprinting := requested and moving and not _sprint_exhausted and meter_value(&"stamina") > minimum
 	if sprinting:
-		change_meter(&"stamina", -_positive(balance.sprint_drain_per_second) * delta)
+		var drain := drain_override if drain_override >= 0.0 else balance.sprint_drain_per_second
+		change_meter(&"stamina", -_positive(drain) * delta)
 		_sprint_exhausted = meter_value(&"stamina") <= minimum
 	else:
 		if requested and moving and meter_value(&"stamina") <= minimum:

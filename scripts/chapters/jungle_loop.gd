@@ -3,10 +3,10 @@ extends Node3D
 const Safe := preload("res://scripts/chapters/safe_jungle.gd")
 const Checkpoints := Safe.Checkpoints
 const Ending := preload("res://scripts/chapters/jungle_loop_ending.gd")
-const WRONG_ARM := Rect2(33, -1628, 10, 8)
-const WRONG_SPAN := Rect2(12, -1628, 32, 8)
+const WRONG_ARM := Rect2(33, -1578, 10, 8)
+const WRONG_SPAN := Rect2(12, -1578, 32, 8)
 const SEAM_X := 25.0
-const RETURN_OFFSET := Vector3(0, 0, 130)
+const RETURN_OFFSET := Vector3(0, 0, 80)
 const LANDMARK := Vector3(10.6, 0, -1488)
 const ONWARD_END := Rect2(-32, -1557, 5, 6)
 const LINES := [
@@ -17,6 +17,8 @@ const LINES := [
 ]
 
 signal onward_reached
+
+@export var safe_sprint_drain := 10.0
 
 @onready var safe: Safe = $"../SafeJungle"
 @onready var road := safe.road
@@ -31,7 +33,12 @@ var westbound := false
 
 func _ready() -> void:
 	safe.jungle.checkpoint_prepared.connect(_register)
+	player.sprint_drain_policy = _sprint_drain
 	_build_route()
+
+func _sprint_drain() -> float:
+	var safe_start := safe.finale.origin + safe.finale.clearing_distance
+	return safe_sprint_drain if safe.active and -road.to_local(player.global_position).z >= safe_start else -1.0
 
 func _register(store: Checkpoints) -> void:
 	store.register_participant(&"jungle_loop", _capture, _restore)
@@ -116,8 +123,10 @@ func _build_route() -> void:
 	rock.emission_enabled = true
 	rock.emission = Color(0.035, 0.032, 0.027)
 	for area: Rect2 in [
-		Rect2(14, -1498, 26, 8), Rect2(14, -1578, 30, 8),
-		Rect2(36, -1628, 8, 50), Rect2(12, -1628, 24, 8),
+		Rect2(14, -1498, 26, 8),
+		Rect2(14, -1516, 22, 8), Rect2(14, -1537, 22, 8),
+		Rect2(14, -1557, 10, 8), Rect2(24, -1563, 8, 14), Rect2(32, -1563, 4, 8),
+		Rect2(36, -1578, 8, 70), Rect2(12, -1578, 24, 8),
 		Rect2(-32, -1557, 24, 6),
 	]:
 		road.terrain._walkable.append(area)
@@ -125,15 +134,21 @@ func _build_route() -> void:
 	for edges: Array in [
 		[Vector2(14, -1490), Vector2(40, -1490)], [Vector2(14, -1498), Vector2(40, -1498)],
 		[Vector2(40, -1490), Vector2(40, -1498)],
-		[Vector2(14, -1570), Vector2(44, -1570)], [Vector2(44, -1570), Vector2(44, -1628)],
-		[Vector2(14, -1578), Vector2(36, -1578)], [Vector2(36, -1578), Vector2(36, -1620)],
-		[Vector2(36, -1620), Vector2(12, -1620)], [Vector2(44, -1628), Vector2(12, -1628)],
-		[Vector2(12, -1620), Vector2(12, -1628)],
+		[Vector2(14, -1508), Vector2(44, -1508)], [Vector2(44, -1508), Vector2(44, -1578)],
+		[Vector2(14, -1516), Vector2(36, -1516)], [Vector2(36, -1516), Vector2(36, -1529)],
+		[Vector2(14, -1529), Vector2(36, -1529)], [Vector2(14, -1537), Vector2(36, -1537)],
+		[Vector2(36, -1537), Vector2(36, -1555)],
+		[Vector2(14, -1549), Vector2(32, -1549)], [Vector2(32, -1549), Vector2(32, -1555)],
+		[Vector2(32, -1555), Vector2(36, -1555)],
+		[Vector2(14, -1557), Vector2(24, -1557)], [Vector2(24, -1557), Vector2(24, -1563)],
+		[Vector2(24, -1563), Vector2(36, -1563)], [Vector2(36, -1563), Vector2(36, -1570)],
+		[Vector2(36, -1570), Vector2(12, -1570)], [Vector2(44, -1578), Vector2(12, -1578)],
+		[Vector2(12, -1570), Vector2(12, -1578)],
 		[Vector2(-8, -1551), Vector2(-32, -1551)], [Vector2(-8, -1557), Vector2(-32, -1557)],
 		[Vector2(-32, -1551), Vector2(-32, -1557)],
 	]:
 		road.terrain._bank(edges[0], edges[1], bank)
-	for depth: float in [-1494, -1624]:
+	for depth: float in [-1494, -1574]:
 		# Repeat the same floor edges, canopy and rock silhouettes around the crossing.
 		road.terrain._box(Vector3(25, 3.45, depth), Vector3(22, 0.55, 8.2), bank, false)
 		for block: Vector2 in [Vector2(19, -3.25), Vector2(31, 3.25)]:
@@ -145,3 +160,29 @@ func _build_route() -> void:
 	road.terrain._box(LANDMARK + Vector3.UP * 0.62, Vector3(2.35, 1.25, 1.55), rock)
 	for offset: Vector3 in [Vector3(1.65, 0.24, -0.6), Vector3(-1.6, 0.33, 0.75)]:
 		road.terrain._box(LANDMARK + offset, Vector3(0.78, 0.65, 0.72), rock)
+	_add_branch_landmarks(rock, bank)
+
+func _add_branch_landmarks(rock: StandardMaterial3D, leaves: StandardMaterial3D) -> void:
+	# Pale rock clusters at the first fork, a broken trunk at the second, dense canopy at the bend.
+	for point: Vector3 in [Vector3(16, 0.48, -1509), Vector3(19, 0.64, -1515), Vector3(21, 0.35, -1515.6)]:
+		road.terrain._box(point, Vector3(1.4, point.y * 2, 1.0), rock)
+	var bark := road.terrain._material(Color(0.32, 0.23, 0.14))
+	road.terrain._box(Vector3(17.8, 0.85, -1530), Vector3(0.92, 1.7, 1), bark)
+	road.terrain._box(Vector3(20.6, 0.22, -1530), Vector3(4.9, 0.44, 0.7), bark)
+	for x: float in [18.0, 22.0, 25.5, 29.0, 33.0]:
+		var depth := -1555.0 if x < 25.0 else -1560.0
+		road.terrain._box(Vector3(x, 3.35, depth), Vector3(4.2, 0.6, 5.4), leaves, false)
+		for side: float in [-1.0, 1.0]:
+			road.terrain._box(Vector3(x, 2.1, depth + side * 3), Vector3(0.52, 4.2, 0.58), bark, false)
+	var trunks: Array[Transform3D] = []
+	var crowns: Array[Transform3D] = []
+	var random := RandomNumberGenerator.new()
+	random.seed = 943
+	for depth: float in [-1520, -1525, -1542, -1546]:
+		for x in range(16, 35, 4 if depth < -1530 else 7):
+			road.terrain._tree(Vector3(x, 0, depth), random, trunks, crowns)
+	for depth in range(-1512, -1570, -5):
+		var x := random.randf_range(46.0, 49.0)
+		road.terrain._tree(Vector3(x, 0, depth), random, trunks, crowns)
+	road.terrain._batch(trunks, bark)
+	road.terrain._batch(crowns, leaves)

@@ -7,7 +7,9 @@
 [node name="OfficeToJungleLoop" instance=ExtResource("1")]
 
 [node name="PursuitRoad" parent="."]
-shoulder_openings = Array[Vector2]([Vector2(-1498, -1490), Vector2(-1578, -1570)])
+end_depth = 1570.0
+safe_shoulder = Rect2(8, -1568, 6, 128)
+shoulder_openings = Array[Vector2]([Vector2(-1498, -1490), Vector2(-1516, -1508), Vector2(-1537, -1529), Vector2(-1557, -1549)])
 left_opening = Vector2(-1557, -1551)
 
 [node name="JungleLoop" type="Node3D" parent="."]
