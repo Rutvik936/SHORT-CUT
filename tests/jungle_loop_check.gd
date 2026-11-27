@@ -42,6 +42,7 @@ func run(scene_fixture: Fixture, assertion: Callable) -> bool:
 		return false
 	await _sprint_through_crossing()
 	await _jump_through_crossing()
+	await _transition_retest()
 	await _blocked_destination()
 	await _push_pull()
 	await _dismounted_entry()
@@ -293,7 +294,7 @@ func _bike_on_grade() -> void:
 	check.call(opening.interaction.vehicle == bike and bike.mode == Motorcycle.Mode.RIDING and bike.fuel == 0,
 		"The original empty bike can be released and remounted on the slope")
 	_key(KEY_E)
-	await fixture.advance(14)
+	await fixture.advance(32)
 	check.call(not opening.interaction.has_vehicle() and opening.player.is_on_floor() and _identities_match(),
 		"Existing exit clearance finds ground when dismounting on the slope",
 		str([bike.mode, opening.player.is_on_floor(), opening.interaction.prompt.text]))
@@ -420,7 +421,7 @@ func _onward_and_partial() -> bool:
 		return false
 	for route in range(3):
 		# Go far enough to traverse a genuine branch, then return without its terminal.
-		var portion: Array = approaches[route].slice(0, approaches[route].size() - 4)
+		var portion: Array = approaches[route].slice(0, approaches[route].size() - 7)
 		if not await _walk_waypoints(portion):
 			return false
 		await fixture.advance(30)
@@ -612,6 +613,161 @@ func _blocked_destination() -> void:
 	check.call(loop.completed_loops == 1 and bike.global_transform.is_equal_approx(original),
 		"An adjacent clear arrival lane completes the same pending crossing once")
 	jungle.retry_jungle()
+
+func _transition_retest() -> void:
+	var bearings := [
+		["forward", 0.0, 0.0, 0.0],
+		["left", PI / 2.0, 0.0, 0.0],
+		["right", -PI / 2.0, 0.0, 0.0],
+		["rear", PI, 0.0, 0.0],
+		["up", 0.0, 0.82, 0.0],
+		["down", 0.0, -0.73, 0.0],
+		["free look", 0.0, 0.0, 0.0],
+		["left edge", 0.0, 0.0, -1.65],
+		["right edge", 0.0, 0.0, 1.65],
+		["held object", 0.0, 0.0, 0.0],
+		["sprint", 0.0, 0.0, 0.0],
+		["jump", 0.0, 0.0, 0.0],
+	]
+	for route in 3:
+		var port: Vector3 = Layout.PORTS[route]
+		var destination: Vector3 = Layout.PORTS[3]
+		var deviation := 0.0
+		for x: float in [-1.8, -0.9, 0.0, 0.9, 1.8]:
+			for z: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+				var a := loop.ghat.grade(Vector2(port.x + x, port.z + z)) - port.y
+				var b := loop.ghat.grade(Vector2(destination.x + x, destination.z + z)) - destination.y
+				deviation = maxf(deviation, absf(a - b))
+		check.call(deviation < 0.005, "%s floor profile matches its receiving zone across the supported lane" % "ABC"[route], deviation)
+		for bearing: Array in bearings:
+			await _retest_view(route, bearing)
+		for mode: String in ["push", "pull", "mounted reverse"]:
+			await _retest_attached(route, mode)
+	await _parked_sightline_test()
+	jungle.retry_jungle()
+
+func _ready_crossing(route: int, offset: float) -> Vector3:
+	jungle.retry_jungle()
+	await _leave_bike()
+	var port: Vector3 = Layout.PORTS[route]
+	var center: Vector3 = loop.ghat._cut_center(3.32)
+	await _place(port.x + center.x + offset, -port.z - center.z)
+	return port
+
+func _retest_view(route: int, bearing: Array) -> void:
+	var name: String = bearing[0]
+	var yaw: float = bearing[1]
+	var pitch: float = bearing[2]
+	var port := await _ready_crossing(route, bearing[3])
+	var camera: Camera3D = opening.player.camera
+	var original_bike := bike.global_transform
+	var prop: RigidBody3D
+	if name == "held object":
+		prop = PROP.instantiate()
+		fixture.room.add_child(prop)
+		opening.interaction.pick_up(prop)
+	if name == "sprint":
+		Input.action_press("sprint")
+	var crossing_is_continuous := false
+	var jumped := false
+	for tick in 115:
+		if name == "free look":
+			opening.player.apply_mouse_look(Vector2(-40, 13.0 * sin(tick * 0.25)))
+			yaw = opening.player.rotation.y
+		else:
+			opening.player.rotation.y = yaw
+			camera.rotation.x = pitch
+		var local := chase.road.to_local(opening.player.global_position)
+		var center: Vector3 = loop.ghat._cut_center(local.z - port.z - 0.55)
+		var lateral := clampf(port.x + center.x + float(bearing[3]) - local.x, -0.85, 0.85)
+		_walk_north(yaw, lateral)
+		if name == "jump" and not jumped and chase.road.to_local(opening.player.global_position).z - port.z < 0.92:
+			Input.action_press("jump")
+			jumped = true
+		var before := camera.global_transform
+		var move := opening.player.velocity as Vector3
+		var before_prop := camera.to_local(prop.global_position) if prop != null else Vector3.ZERO
+		await fixture.advance(1)
+		if loop.completed_loops != 0:
+			var offset: Vector3 = chase.road.global_basis * (Layout.PORTS[3] - port)
+			var relative_change := camera.global_position - before.origin - offset
+			var pose_ok: bool = prop == null or (
+				opening.interaction.carried_prop == prop and prop.visible
+				and camera.to_local(prop.global_position).distance_to(before_prop) < 0.025)
+			crossing_is_continuous = (
+				camera.global_basis.is_equal_approx(before.basis)
+				and relative_change.length() < 0.15 and relative_change.z < -0.015
+				and opening.player.velocity.distance_to(move) < 0.26
+				and (not jumped or not opening.player.is_on_floor()) and pose_ok)
+			break
+	_release_north()
+	await fixture.advance(4)
+	check.call(crossing_is_continuous and loop.completed_loops == 1 and bike.global_transform.is_equal_approx(original_bike),
+		"%s crossing keeps camera, velocity and parked identity with %s" % ["ABC"[route], name],
+		str([loop.completed_loops, chase.road.to_local(opening.player.global_position), loop.armed_port]))
+	if prop != null:
+		jungle.retry_jungle()
+		prop.queue_free()
+
+func _walk_north(yaw: float, lateral: float) -> void:
+	var direction := Vector2(lateral, -1.0).normalized()
+	var forward := direction.dot(Vector2(-sin(yaw), -cos(yaw)))
+	var side := direction.dot(Vector2(cos(yaw), -sin(yaw)))
+	for key: String in ["move_forward", "move_back", "move_left", "move_right"]:
+		Input.action_release(key)
+	if absf(forward) > 0.001:
+		Input.action_press("move_forward" if forward > 0.0 else "move_back", absf(forward))
+	if absf(side) > 0.001:
+		Input.action_press("move_right" if side > 0.0 else "move_left", absf(side))
+
+func _release_north() -> void:
+	for key: String in ["move_forward", "move_back", "move_left", "move_right", "sprint", "jump"]:
+		Input.action_release(key)
+
+func _retest_attached(route: int, mode: String) -> void:
+	var port := await _ready_crossing(route, 0.0)
+	var center: Vector3 = loop.ghat._cut_center(3.32)
+	var point := Vector2(port.x + center.x, port.z + center.z)
+	var operator_start := point + Vector2(2.6, 1.25)
+	fixture.place_player(chase.road.to_global(loop.ghat.standing_position(operator_start)) + Vector3.UP * 0.06)
+	bike.global_position = chase.road.to_global(loop.ghat.standing_position(point)) + Vector3.UP * 0.06
+	bike.rotation.y = 0.0 if mode == "push" else PI
+	await fixture.advance(9)
+	var pushing := mode != "mounted reverse"
+	var mounted := bike.begin_use(opening.interaction, pushing)
+	var view := opening.player.camera as Camera3D
+	view.rotation.y += 0.31
+	var camera_basis := view.global_basis
+	var relation: Vector3 = opening.player.global_position - bike.global_position
+	var fuel_left := bike.fuel
+	Input.action_press("move_forward" if mode == "push" else "move_back")
+	for tick in 320:
+		await fixture.advance(1)
+		if loop.completed_loops != 0:
+			break
+	_release_north()
+	check.call(mounted and loop.completed_loops == 1
+		and view.global_basis.is_equal_approx(camera_basis) and opening.interaction.vehicle == bike
+		and (opening.player.global_position - bike.global_position).is_equal_approx(relation)
+		and bike.fuel == fuel_left and _identities_match(),
+		"%s crossing retains camera and the same attached bike during %s" % ["ABC"[route], mode],
+		str([mounted, loop.completed_loops, chase.road.to_local(bike.global_position)]))
+
+func _parked_sightline_test() -> void:
+	jungle.retry_jungle()
+	await _leave_bike()
+	var port: Vector3 = Layout.PORTS[3]
+	var no_view := true
+	var samples: Array = []
+	for x: float in [-1.65, 0.0, 1.65]:
+		var eye := chase.road.to_global(loop.ghat.standing_position(Vector2(port.x + x, port.z)) + Vector3.UP * 1.62)
+		for site: Vector2 in [Vector2(-4.49, -1463.9), safe.parking_area.get_center()]:
+			var parked := chase.road.to_global(loop.ghat.standing_position(site) + Vector3.UP)
+			var ray := PhysicsRayQueryParameters3D.create(eye, parked, 1, [opening.player.get_rid(), bike.get_rid()])
+			if chase.road.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+				samples.append([x, site])
+				no_view = false
+	check.call(no_view, "Static scenery screens the original stop and pull-off at the crossing plane", str(samples))
 
 func _push_pull() -> void:
 	await _leave_bike()

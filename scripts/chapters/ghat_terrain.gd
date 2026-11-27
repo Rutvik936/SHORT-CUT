@@ -7,6 +7,7 @@ const STEP := 0.5
 const PORTS := Layout.PORTS
 const PARKING := Layout.PARKING
 const ROAD_KEYS := ["Arrival", "A", "B", "C", "Footpath"]
+const CUT_RUNOUT := 11.6
 
 var terrain: Node3D
 var surface: StaticBody3D
@@ -20,13 +21,19 @@ var grid := Vector2i(233, 321)
 var edge := PackedVector2Array()
 var rock_mesh := SphereMesh.new()
 var rock_shape: ConvexPolygonShape3D
+var cut_guide := PackedVector2Array()
 
 func build(owner_terrain: Node3D) -> void:
 	terrain = owner_terrain
 	terrain.add_child(self)
 	edge = _rounded_edge()
-	for knots: Array in Layout.ROADS:
-		roads.append(_spline(knots))
+	for step in 105:
+		var center := _cut_center(-13.0 + 0.25 * step)
+		cut_guide.append(Vector2(center.x, center.z))
+	for index in Layout.ROADS.size():
+		var road := _spline(Layout.ROADS[index])
+		_fit_cut(index, road)
+		roads.append(road)
 	_build_surface()
 	rock_mesh.radial_segments = 7
 	rock_mesh.rings = 3
@@ -209,16 +216,25 @@ func _landforms(point: Vector2) -> float:
 
 func _seam_local(point: Vector2) -> Vector3:
 	for port: Vector3 in PORTS:
-		if absf(point.x - port.x) < 12 and absf(point.y - port.z) < 17:
+		if point.x > port.x - 14 and point.x < port.x + 9 and absf(point.y - port.z) < 15:
 			return port
 	return Vector3.INF
 
-func _local_cut_height(port: Vector3, point: Vector2, height: float) -> float:
-	var delta := point - Vector2(port.x, port.z)
-	var radius := Vector2((delta.x + 0.65) / 7.9, delta.y / 12.5).length()
-	var center: Vector3 = _cut_center(delta.y)
-	var bank := 2.1 * smoothstep(2.8, 7.2, absf(delta.x - center.x))
-	return lerpf(height, port.y + center.y + bank, 1.0 - smoothstep(0.70, 1.30, radius))
+func _bend_offset(z: float) -> float:
+	var distance := absf(z)
+	var start := 7.45 if z < 0.0 else 8.0
+	var finish := 10.75 if z < 0.0 else CUT_RUNOUT
+	return -3.65 * smoothstep(2.2, 6.25, distance) * (1.0 - smoothstep(start, finish, distance))
+
+func _fit_cut(route: int, road: PackedVector3Array) -> void:
+	if route == 4:
+		return
+	var port: Vector3 = PORTS[3 if route == 0 else route - 1]
+	for index in road.size():
+		var spot := road[index]
+		if absf(spot.x - port.x) < 7.0:
+			spot.x += _bend_offset(spot.z - port.z)
+			road[index] = spot
 
 func _cut_center(z: float) -> Vector3:
 	# All terminals and the receiving cut share the same horizontal section near the seam.
@@ -230,7 +246,29 @@ func _cut_center(z: float) -> Vector3:
 				clampf(inverse_lerp(points[index - 1].y, points[index].y, z), 0.0, 1.0))
 			break
 		x = points[index].x
-	return Vector3(x, -0.018 * z, z)
+	return Vector3(x + _bend_offset(z), -0.018 * z, z)
+
+func _cut_distance(point: Vector2) -> float:
+	var nearest := INF
+	var lead := clampi(floori((point.y + 13.0) * 4.0), 0, cut_guide.size() - 2)
+	for index in range(maxi(0, lead - 18), mini(cut_guide.size() - 1, lead + 19)):
+		var spot := Geometry2D.get_closest_point_to_segment(point, cut_guide[index], cut_guide[index + 1])
+		nearest = minf(nearest, spot.distance_squared_to(point))
+	return sqrt(nearest)
+
+func _cut_weight(point: Vector2) -> float:
+	return ((1.0 - smoothstep(8.0, 11.65, absf(point.y)))
+		* smoothstep(-13.0, -10.4, point.x) * (1.0 - smoothstep(5.4, 8.0, point.x)))
+
+func _cut_surface(point: Vector2, distance: float) -> float:
+	var along := -0.018 * point.y
+	var inward := point.x > _cut_center(point.y).x
+	var shoulder := 7.15 + 0.86 * sin(point.y * 0.76 + (0.7 if inward else 2.2))
+	if not inward:
+		var depth := absf(point.y)
+		shoulder += 2.6 * smoothstep(1.5, 4.1, depth) * (1.0 - smoothstep(6.2, 9.5, depth))
+	var ripple := 0.42 * sin(point.x * 1.4 + point.y * 0.49) * sin(point.y * 1.07)
+	return along + (shoulder + ripple) * smoothstep(Layout.SEAM_WIDTH * 0.5, 3.95 if inward else 4.55, distance)
 
 func _outer_bank(point: Vector2) -> float:
 	if point.y > -1444 and point.x > -14 and point.x < 11:
@@ -256,16 +294,23 @@ func _rounded_edge() -> PackedVector2Array:
 
 func _vertex_height(point: Vector2, index: int) -> float:
 	var height := _landforms(point) + _outer_bank(point)
-	var port := _seam_local(point)
-	if port != Vector3.INF:
-		height = _local_cut_height(port, point, height)
 	var blend := smoothstep(0.0, 4.4, margins[index])
 	height = lerpf(height, road_levels[index], blend)
+	var port := _seam_local(point)
 	if port != Vector3.INF:
-		var section := _cut_center(point.y - port.z)
-		var across := absf(point.x - port.x - section.x)
-		var lock := (1.0 - smoothstep(7.0, 9.0, absf(section.z))) * (1.0 - smoothstep(4.8, 7.0, across))
-		height = lerpf(height, port.y + section.y + 2.1 * smoothstep(Layout.SEAM_WIDTH * 0.5, 5.65, across), lock)
+		var local := point - Vector2(port.x, port.z)
+		var distance := _cut_distance(local)
+		var apron := 1.0 - smoothstep(5.5, 8.15, absf(local.y))
+		var weight := _cut_weight(local) * lerpf(apron, 1.0, smoothstep(2.25, 3.5, distance))
+		height = lerpf(height, port.y + _cut_surface(local, distance), weight)
+		if port == PORTS[3]:
+			var start: Vector3 = Layout.ARRIVAL[-2]
+			var finish: Vector3 = Layout.ARRIVAL[-1]
+			var progress := inverse_lerp(start.z, finish.z, point.y)
+			if progress > -0.07 and progress <= 1.0:
+				var ramp := lerpf(start.y, finish.y, clampf(progress, 0.0, 1.0))
+				var fit := smoothstep(-0.07, 0.06, progress) * (1.0 - smoothstep(2.1, 2.9, distance))
+				height = lerpf(height, ramp, fit)
 	if point.y > -1442.5 and point.x > -8.1 and point.x < 8.1:
 		height *= smoothstep(-1440.0, -1442.5, point.y)
 	return height
@@ -289,17 +334,19 @@ func grade(point: Vector2) -> float:
 
 func _ground_color(point: Vector2, index: int, steepness: float) -> Color:
 	var color := Color(0.125, 0.168, 0.131).lerp(Color(0.237, 0.237, 0.214), smoothstep(0.35, 1.05, steepness))
-	var port := _seam_local(point)
-	var color_point := point
-	if port != Vector3.INF and absf(point.y - port.z) < 7.75:
-		color_point -= Vector2(port.x, port.z)
-		color = Color(0.167, 0.196, 0.168)
 	var road_color := Color(0.24, 0.253, 0.263)
 	if road_types[index] >= 5:
 		road_color = Color(0.26, 0.226, 0.16)
 	color = color.lerp(road_color, smoothstep(3.65, 4.65, margins[index]))
-	var grain := sin(color_point.x * 2.57 + color_point.y * 1.31) * cos(color_point.y * 2.19)
-	return color * (1.0 + grain * 0.095)
+	color *= 1.0 + sin(point.x * 2.57 + point.y * 1.31) * cos(point.y * 2.19) * 0.095
+	var port := _seam_local(point)
+	if port == Vector3.INF:
+		return color
+	var local := point - Vector2(port.x, port.z)
+	var distance := _cut_distance(local)
+	var cut_color := Color(0.23, 0.249, 0.25).lerp(Color(0.186, 0.221, 0.164), smoothstep(2.05, 3.8, distance))
+	cut_color *= 1.0 + sin(local.x * 2.57 + local.y * 1.31) * cos(local.y * 2.19) * 0.095
+	return color.lerp(cut_color, _cut_weight(local))
 
 func _build_surface() -> void:
 	_prepare_formations()
@@ -384,19 +431,16 @@ func _build_landmarks() -> void:
 	var wood: StandardMaterial3D = terrain._material(Color(0.28, 0.19, 0.105))
 	for port: Vector3 in PORTS:
 		for rock: Array in [
-			[Vector3(-4.6, 1.90, -2.8), Vector3(4.0, 6.1, 6.1), 0.25],
-			[Vector3(4.2, 1.96, 0.2), Vector3(3.7, 6.3, 6.2), -0.20],
-			[Vector3(-6.2, 1.67, 5.0), Vector3(4.6, 5.2, 6.7), 0.36],
-			[Vector3(3.36, 1.32, -6.2), Vector3(3.9, 4.2, 6.3), -0.60],
-			[Vector3(-7.2, 1.20, -8.6), Vector3(4.2, 4.1, 5.4), 0.20],
-			[Vector3(-0.70, 3.32, -9.5), Vector3(4.5, 8.9, 4.7), 0.34],
-			[Vector3(-0.72, 3.16, 9.5), Vector3(5.0, 8.5, 4.9), -0.35],
-			[Vector3(-5.85, 2.30, 1.0), Vector3(3.5, 5.8, 5.0), 0.21],
-			[Vector3(6.5, 3.67, -6.8), Vector3(6.8, 9.6, 7.2), -0.19],
-			[Vector3(-9.0, 2.82, 8.3), Vector3(5.2, 7.7, 5.9), 0.27],
+			[Vector2(3.45, -0.65), Vector3(2.7, 1.65, 3.9), -0.27],
+			[Vector2(-4.15, 1.15), Vector3(2.9, 1.55, 3.4), 0.32],
+			[Vector2(-0.75, 6.9), Vector3(3.7, 2.2, 3.3), 0.52],
+			[Vector2(-0.35, -7.45), Vector3(3.1, 2.45, 4.3), -0.61],
 		]:
-			var p: Vector3 = port + Vector3(rock[0])
-			_rock(Vector2(p.x, p.z), rock[1], rock[2], basalt, p.y)
+			var local: Vector2 = rock[0]
+			var level := port.y + _cut_surface(local, _cut_distance(local))
+			_rock(Vector2(port.x, port.z) + local, rock[1], rock[2], basalt, level + rock[1].y * 0.22)
+		# The low exposed toe hides the CP5 stop from the outside edge of the seam.
+		_rock(Vector2(port.x - 2.50, port.z + 8.4), Vector3(3.3, 2.45, 2.7), 0.23, basalt, port.y + 0.83)
 	for point: Vector2 in [Layout.LANDMARK + Vector2(0.58, -1.45), Layout.LANDMARK + Vector2(1.65, -2.45)]:
 		_rock(point, Vector3(2.7, 1.65, 2.25), 0.38, stone)
 	_rock(Layout.BLUFF, Vector3(6.0, 4.7, 6.0), 0.31, basalt)
@@ -428,15 +472,24 @@ func _build_forest() -> void:
 	var shrubs: Array[Transform3D] = []
 	for port: Vector3 in PORTS:
 		rng.seed = 4651
-		for local: Vector3 in [Vector3(-4.8, 0.55, -5.0), Vector3(4.25, 0.62, -2.65),
-				Vector3(-6.1, 0.60, 2.1), Vector3(2.5, 0.54, 6.45)]:
-			terrain._tree(port + local, rng, trunks, crowns)
+		for local: Vector2 in [Vector2(-8.95, -7.8), Vector2(0.8, -6.25), Vector2(-6.2, 1.65), Vector2(1.1, 6.9)]:
+			var level := _cut_surface(local, _cut_distance(local))
+			terrain._tree(port + Vector3(local.x, level - 0.10, local.y), rng, trunks, crowns)
+		for local: Vector2 in [Vector2(4.38, -0.6), Vector2(-4.45, -0.55), Vector2(1.0, -4.9),
+				Vector2(-0.9, -8.7), Vector2(-1.85, 6.95), Vector2(2.8, 6.0), Vector2(-8.0, 6.9)]:
+			var level := _cut_surface(local, _cut_distance(local))
+			var size := Vector3(2.5 + 0.53 * sin(local.x), 2.05 + 0.35 * cos(local.y), 2.75)
+			shrubs.append(Transform3D(Basis.IDENTITY.scaled(size), port + Vector3(local.x, level + 0.65, local.y)))
+		_cut_canopy(port, Vector2(-0.95, -8.85), Vector3(-3.95, 5.9, -9.1), trunks, crowns)
+		_cut_canopy(port, Vector2(-9.35, 8.85), Vector3(-5.65, 5.8, 9.25), trunks, crowns)
+		_cut_canopy(port, Vector2(-10.1, 7.35), Vector3(-8.1, 4.25, 7.0), trunks, crowns)
+		_cut_canopy(port, Vector2(-10.1, -7.1), Vector3(-8.05, 4.35, -6.9), trunks, crowns)
 	for patch: Array in Layout.FORESTS:
 		for index in 67:
 			var center: Vector2 = patch[0]
 			var radius: Vector2 = patch[1]
 			var point := center + radius * Vector2(rng.randfn(0, 0.49), rng.randfn(0, 0.49))
-			if not Rect2(BOUNDS).grow(-1.5).has_point(point) or walkable(point) or _seam_local(point) != Vector3.INF:
+			if not Rect2(BOUNDS).grow(-1.5).has_point(point) or walkable(point) or _is_cut_foreground(point):
 				continue
 			var base := standing_position(point) - Vector3.UP * 0.14
 			terrain._tree(base, rng, trunks, crowns)
@@ -445,6 +498,27 @@ func _build_forest() -> void:
 	terrain._batch(trunks, terrain._material(Color(0.19, 0.145, 0.10)))
 	_foliage(crowns, Color(0.138, 0.239, 0.158))
 	_foliage(shrubs, Color(0.11, 0.194, 0.117))
+
+func _cut_canopy(port: Vector3, root: Vector2, branch_tip: Vector3,
+		trunks: Array[Transform3D], crowns: Array[Transform3D]) -> void:
+	var base := _cut_surface(root, _cut_distance(root)) - 0.15
+	var stem := Vector3(root.x, base, root.y)
+	var junction := Vector3(root.x, maxf(base + 0.9, branch_tip.y - 0.9), root.y)
+	for segment: Array in [[stem, junction, 0.35], [junction, branch_tip, 0.27]]:
+		var start: Vector3 = segment[0]
+		var finish: Vector3 = segment[1]
+		var run := finish - start
+		var basis := Basis(Quaternion(Vector3.UP, run.normalized())).scaled_local(Vector3(segment[2], run.length(), segment[2]))
+		trunks.append(Transform3D(basis, port + (start + finish) * 0.5))
+	crowns.append(Transform3D(Basis.IDENTITY.scaled(Vector3(5.3, 4.0, 4.3)), port + branch_tip))
+	crowns.append(Transform3D(Basis.from_euler(Vector3(0.18, 0.53, 0.08)).scaled_local(Vector3(3.8, 3.2, 3.7)),
+		port + branch_tip + Vector3(-1.05, 0.56, 0.84)))
+
+func _is_cut_foreground(point: Vector2) -> bool:
+	for port: Vector3 in PORTS:
+		if absf(point.x - port.x) < 12.0 and absf(point.y - port.z) < 17.0:
+			return true
+	return false
 
 func _foliage(poses: Array[Transform3D], color: Color) -> void:
 	var leaves := SphereMesh.new()
