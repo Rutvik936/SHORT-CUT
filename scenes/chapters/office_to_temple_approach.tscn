@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/chapters/office_to_jungle_loop.tscn" id="1"]
+[ext_resource type="Script" path="res://scripts/chapters/temple_approach.gd" id="2"]
+
+[node name="OfficeToTempleApproach" instance=ExtResource("1")]
+
+[node name="TempleApproach" type="Node3D" parent="."]
+script = ExtResource("2")

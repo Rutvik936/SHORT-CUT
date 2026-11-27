@@ -135,6 +135,10 @@ func attach_vehicle(bike: Motorcycle, restoring_checkpoint := false) -> bool:
 		return false
 	if encounter_vehicle_blocked and not restoring_checkpoint:
 		return false
+	if player.crouched:
+		if not restoring_checkpoint and not player._standing_clear():
+			return false
+		player.restore_stance(false)
 	vehicle = bike
 	_vehicle_collision = Vector2i(player.collision_layer, player.collision_mask)
 	player.collision_layer = 0

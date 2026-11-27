@@ -9,12 +9,22 @@ const RunState := preload("res://scripts/state/run_state.gd")
 @export_range(0.0001, 0.02, 0.0001) var mouse_sensitivity: float = 0.0025
 
 const PITCH_LIMIT: float = deg_to_rad(85.0)
+const CROUCH := &"temple_crouch"
+const CROUCH_HEIGHT := 1.1
+const CROUCH_SPEED := 1.8
 
 var encounter_motion_locked := false
 var encounter_sprint_blocked := false
 var sprint_drain_policy: Callable
+var crouch_allowed: Callable
+var crouched := false
+var standing_shape: CapsuleShape3D
+var crouch_shape: CapsuleShape3D
+var standing_camera_height: float
+var standing_collision_height: float
 
 @onready var camera: Camera3D = $Camera3D
+@onready var capsule: CollisionShape3D = $Collision
 @onready var interaction = $Interaction
 
 
@@ -51,6 +61,37 @@ func apply_mouse_look(motion: Vector2) -> void:
 		rotate_y(-motion.x * mouse_sensitivity)
 	camera.rotation.x = clampf(camera.rotation.x - motion.y * mouse_sensitivity, -PITCH_LIMIT, PITCH_LIMIT)
 
+func enable_crouch(allowed: Callable) -> void:
+	crouch_allowed = allowed
+	if not InputMap.has_action(CROUCH):
+		InputMap.add_action(CROUCH)
+		var control := InputEventKey.new()
+		control.physical_keycode = KEY_CTRL
+		InputMap.action_add_event(CROUCH, control)
+	standing_shape = capsule.shape as CapsuleShape3D
+	crouch_shape = standing_shape.duplicate() as CapsuleShape3D
+	crouch_shape.height = CROUCH_HEIGHT
+	standing_camera_height = camera.position.y
+	standing_collision_height = capsule.position.y
+
+func restore_stance(low: bool) -> void:
+	if crouch_shape == null or crouched == low:
+		return
+	crouched = low
+	capsule.shape = crouch_shape if low else standing_shape
+	var lowered := standing_shape.height - CROUCH_HEIGHT if low else 0.0
+	capsule.position.y = standing_collision_height - lowered * 0.5
+	camera.position.y = standing_camera_height - lowered
+
+func _standing_clear() -> bool:
+	var pose := capsule.global_transform
+	pose.origin.y += standing_collision_height - capsule.position.y + 0.015
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = standing_shape
+	query.transform = pose
+	query.collision_mask = collision_mask
+	query.exclude = [get_rid()]
+	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 func _physics_process(delta: float) -> void:
 	if interaction.has_vehicle():
@@ -59,6 +100,12 @@ func _physics_process(delta: float) -> void:
 		if run_state != null:
 			run_state.recover_stamina(delta, false)
 		return
+
+	if crouch_allowed.is_valid():
+		if crouch_allowed.call() and Input.is_action_pressed(CROUCH):
+			restore_stance(true)
+		elif crouched and _standing_clear():
+			restore_stance(false)
 
 	# get_vector limits combined input to unit length, including diagonals.
 	var movement := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
@@ -69,11 +116,11 @@ func _physics_process(delta: float) -> void:
 	forward = forward.normalized()
 	var right := forward.cross(Vector3.UP)
 	var direction := right * movement.x - forward * movement.y
-	var sprinting := Input.is_action_pressed("sprint") and not encounter_sprint_blocked and not encounter_motion_locked
+	var sprinting := not crouched and Input.is_action_pressed("sprint") and not encounter_sprint_blocked and not encounter_motion_locked
 	if run_state != null:
 		var drain: float = sprint_drain_policy.call() if sprint_drain_policy.is_valid() else -1.0
 		sprinting = run_state.update_sprint(sprinting, not movement.is_zero_approx(), delta, drain)
-	var speed := sprint_speed if sprinting else walk_speed
+	var speed := CROUCH_SPEED if crouched else (sprint_speed if sprinting else walk_speed)
 	velocity.x = direction.x * speed
 	velocity.z = direction.z * speed
 

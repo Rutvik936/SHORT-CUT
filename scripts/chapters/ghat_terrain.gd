@@ -22,10 +22,14 @@ var edge := PackedVector2Array()
 var rock_mesh := SphereMesh.new()
 var rock_shape: ConvexPolygonShape3D
 var cut_guide := PackedVector2Array()
+var approach_height: Callable
 
 func build(owner_terrain: Node3D) -> void:
 	terrain = owner_terrain
 	terrain.add_child(self)
+	var approach := terrain.get_parent().get_node_or_null("../TempleApproach")
+	if approach != null:
+		approach_height = approach.terrain_height
 	edge = _rounded_edge()
 	for step in 105:
 		var center := _cut_center(-13.0 + 0.25 * step)
@@ -313,6 +317,8 @@ func _vertex_height(point: Vector2, index: int) -> float:
 				height = lerpf(height, ramp, fit)
 	if point.y > -1442.5 and point.x > -8.1 and point.x < 8.1:
 		height *= smoothstep(-1440.0, -1442.5, point.y)
+	if approach_height.is_valid():
+		height = approach_height.call(point, height)
 	return height
 
 func walkable(point: Vector2) -> bool:
@@ -455,7 +461,8 @@ func _build_landmarks() -> void:
 		var tip := Layout.ROADS[index + 1][-1] as Vector3
 		var point := Vector2(tip.x - 0.7, tip.z - 1.8)
 		_rock(point, Vector3(6.1, 4.65, 2.85), 0.35, basalt)
-	_rock(Layout.ONWARD + Vector2(0.0, -2.25), Vector3(4.8, 3.3, 2.7), 0.17, basalt)
+	if not approach_height.is_valid():
+		_rock(Layout.ONWARD + Vector2(0.0, -2.25), Vector3(4.8, 3.3, 2.7), 0.17, basalt)
 	var tree := standing_position(Layout.TIMBER_MARKER)
 	terrain._box(tree + Vector3.UP, Vector3(0.67, 2.0, 0.71), wood)
 	var limb: StaticBody3D = terrain._box(tree + Vector3(1.65, 0.45, -0.7), Vector3(3.9, 0.52, 0.61), wood)

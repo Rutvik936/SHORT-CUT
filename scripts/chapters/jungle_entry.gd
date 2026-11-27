@@ -34,6 +34,7 @@ var jeep_seen := false
 var _flags: Dictionary = {}
 var _recovery_cooldown := 0.0
 var combat_item_input: Callable
+var supports_placed_canister: Callable
 
 
 func _ready() -> void:
@@ -136,6 +137,8 @@ func _update_exploration() -> void:
 func retry_jungle() -> bool:
 	if checkpoint == null:
 		return false
+	if checkpoint.has_checkpoint(Checkpoints.CP6):
+		return checkpoint.retry(Checkpoints.CP6)
 	if checkpoint.has_checkpoint(Checkpoints.CP5):
 		return checkpoint.retry(Checkpoints.CP5)
 	if checkpoint.has_checkpoint(Checkpoints.CP4):
@@ -179,6 +182,8 @@ func _recover_canister() -> void:
 	if canister.is_carried or canister.spent:
 		return
 	var point := canister.global_position
+	if supports_placed_canister.is_valid() and supports_placed_canister.call(point):
+		return
 	var supported := terrain.contains_ground(point)
 	# A normal drop on the existing B07 road remains where it landed.
 	if point.z > global_position.z and point.z <= -37.0 and absf(point.x) < 6.1:

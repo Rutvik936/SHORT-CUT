@@ -7,7 +7,8 @@ const CP2 := &"jungle_before_canister_pickup"
 const CP3 := &"jungle_successful_ignition"
 const CP4 := &"jungle_beyond_fallen_tree"
 const CP5 := &"safe_jungle_entry"
-const IDS := [CP1, CP2, CP3, CP4, CP5]
+const CP6 := &"temple_approach"
+const IDS := [CP1, CP2, CP3, CP4, CP5, CP6]
 
 var _run: RunState
 var _participants: Dictionary[StringName, Array] = {}
@@ -44,7 +45,7 @@ func activate(id: StringName) -> bool:
 		return false
 	_busy = true
 	var world := _capture_world()
-	if id != CP5:
+	if id != CP5 and id != CP6:
 		_run.recover_at_checkpoint()
 	_checkpoints[id] = {"run": _run.snapshot(), "world": world}
 	_busy = false
@@ -52,7 +53,10 @@ func activate(id: StringName) -> bool:
 
 
 func retry(id: StringName) -> bool:
-	return _restore(_checkpoints.get(id, {}))
+	var restored := _restore(_checkpoints.get(id, {}))
+	if restored and id == CP5:
+		_checkpoints.erase(CP6)
+	return restored
 
 
 func has_checkpoint(id: StringName) -> bool:
