@@ -5,6 +5,8 @@ const HidingSpot = preload("res://scripts/props/hiding_spot.gd")
 const Motorcycle = preload("res://scripts/vehicles/motorcycle.gd")
 const INTERACTION_ACTIONS := [&"interact", &"drop_prop", &"throw_prop", &"bike_engine"]
 
+signal hiding_entered(spot: HidingSpot)
+
 @export_range(0.5, 8.0, 0.1) var interaction_distance: float = 2.5
 @export_range(0.5, 3.0, 0.1) var punch_distance: float = 1.4
 @export var carry_offset := Vector3(0.32, -0.34, -1.1)
@@ -253,6 +255,7 @@ func enter_hiding_spot(spot: HidingSpot) -> void:
 	if is_hiding():
 		return
 	if _can_stand_at(spot.hide_position) and _can_stand_at(spot.exit_position):
+		hiding_entered.emit(spot)
 		hiding_spot = spot
 		_move_player_to(spot.hide_position)
 

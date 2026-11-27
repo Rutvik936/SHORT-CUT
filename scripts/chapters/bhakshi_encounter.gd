@@ -44,6 +44,7 @@ signal escape_reached(payload: Dictionary)
 
 var stage := Stage.WAITING
 var escape_combat := false
+var silent_hunt_active := false
 var release_dialogue := RELEASE_LINE
 var sticker_recoil := false
 var bike_touched := false
@@ -133,6 +134,9 @@ func _physics_process(delta: float) -> void:
 	_feedback_left = maxf(0, _feedback_left - delta)
 	if _feedback_left == 0.0:
 		feedback.text = ""
+	if silent_hunt_active:
+		_tick_items(delta)
+		return
 	if stage in [Stage.WAITING, Stage.RELEASED] or _state().meter_value(&"health") <= _state().meter_bounds(&"health").x:
 		return
 	_elapsed += delta
@@ -555,7 +559,7 @@ func _place_canister_near_player() -> void:
 
 
 func _queue_item(event: InputEventKey) -> bool:
-	if (stage in [Stage.WAITING, Stage.RELEASED] and not escape_combat) or event.physical_keycode not in [KEY_U, KEY_V, KEY_B]:
+	if (stage in [Stage.WAITING, Stage.RELEASED] and not escape_combat and not silent_hunt_active) or event.physical_keycode not in [KEY_U, KEY_V, KEY_B]:
 		return false
 	_pending_items.append(event.physical_keycode)
 	return true
@@ -617,7 +621,7 @@ func _vibhuti_hit() -> void:
 
 
 func _primary(action: StringName) -> bool:
-	if stage in [Stage.WAITING, Stage.RELEASED] and not escape_combat:
+	if stage in [Stage.WAITING, Stage.RELEASED] and not escape_combat and not silent_hunt_active:
 		return false
 	if jungle.canister.is_carried:
 		_notice("Drop the petrol canister to punch")
@@ -648,7 +652,7 @@ func _try_stagger() -> void:
 
 
 func _aim_hits_ghost(distance: float) -> bool:
-	if not ghost.visible or (stage not in [Stage.CHASE, Stage.CONFRONTATION] and not escape_combat):
+	if not ghost.visible or (stage not in [Stage.CHASE, Stage.CONFRONTATION] and not escape_combat and not silent_hunt_active):
 		return false
 	var camera := _player().camera
 	var ray := PhysicsRayQueryParameters3D.create(camera.global_position,
@@ -665,6 +669,7 @@ func _capture() -> Dictionary:
 
 
 func _restore(saved: Dictionary) -> void:
+	silent_hunt_active = false
 	escape_combat = false
 	stage = saved.stage
 	sticker_recoil = saved.sticker_recoil

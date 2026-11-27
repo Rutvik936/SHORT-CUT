@@ -9,6 +9,8 @@ const TEMPLE := Vector2(-19.0, -1597.0)
 const ENTRY := Rect2(-26.0, -1585.0, 18.5, 2.5)
 const RESERVE := Rect2(-29.0, -1600.0, 23.0, 22.5)
 
+signal bell_rang
+
 @onready var loop: Loop = $"../JungleLoop"
 @onready var ghat := loop.ghat
 @onready var safe := loop.safe
@@ -96,6 +98,7 @@ func _ring() -> void:
 	bell.play()
 	bell_in = randf_range(8.0, 12.0)
 	_notice_bell()
+	bell_rang.emit()
 
 
 func _notice_bell() -> void:
