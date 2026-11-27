@@ -1,7 +1,12 @@
 extends "res://tests/safe_jungle_check.gd"
 
 const Loop := preload("res://scripts/chapters/jungle_loop.gd")
-const FORKS := [1512.0, 1533.0, 1553.0]
+const APPROACHES := [
+	[Vector2(5, 1495), Vector2(1, 1537), Vector2(2, 1547), Vector2(6, 1554), Vector2(13, 1559), Vector2(22, 1562), Vector2(33, 1563), Vector2(39.5, 1561)],
+	[Vector2(9, 1533), Vector2(18, 1532), Vector2(26, 1535), Vector2(33, 1533), Vector2(39.5, 1530)],
+	[Vector2(9, 1512), Vector2(18, 1512), Vector2(26, 1509), Vector2(33, 1509), Vector2(39.5, 1515)],
+]
+const ONWARD := [Vector2(0, 1543), Vector2(-11, 1543), Vector2(-16, 1546), Vector2(-21, 1552), Vector2(-28, 1556), Vector2(-35, 1553)]
 var loop: Loop
 
 func run(scene_fixture: Fixture, assertion: Callable) -> bool:
@@ -27,6 +32,8 @@ func run(scene_fixture: Fixture, assertion: Callable) -> bool:
 		and state.snapshot() == entry.run and finale.phase == Phase.COMPLETE, "Item-free B08.6 handoff reaches the same mounted CP5 with zero loops")
 	await _leave_bike()
 	await _sprint_policy()
+	await _terrain_checks()
+	await _bike_on_grade()
 	if not await _onward_and_partial():
 		return false
 	if not await _five_loops():
@@ -34,6 +41,7 @@ func run(scene_fixture: Fixture, assertion: Callable) -> bool:
 	if not await _repeat_one_road():
 		return false
 	await _sprint_through_crossing()
+	await _jump_through_crossing()
 	await _blocked_destination()
 	await _push_pull()
 	await _dismounted_entry()
@@ -47,6 +55,133 @@ func _leave_bike() -> void:
 	await fixture.advance(8)
 	_key(KEY_E)
 	await fixture.advance(5)
+
+func _terrain_checks() -> void:
+	for index in APPROACHES.size():
+		var points: Array = APPROACHES[index]
+		var valid := true
+		for segment in range(1, points.size()):
+			var from: Vector2 = points[segment - 1]
+			var to: Vector2 = points[segment]
+			var samples := ceili(from.distance_to(to))
+			for sample in range(samples + 1):
+				var point := from.lerp(to, float(sample) / samples)
+				var hit := _ground_at(point)
+				if hit.is_empty() or not loop.ghat.walkable(Vector2(point.x, -point.y)) or hit.normal.y < 0.79:
+					valid = false
+		check.call(valid, "Road %s has a continuous traversable collision surface along its surveyed centre" % "ABC"[index])
+	var uphill := _ground_at(Vector2(-35, 1553))
+	var downhill := _ground_at(Vector2(29, 1510))
+	check.call(not uphill.is_empty() and not downhill.is_empty() and uphill.position.y > 2.6 and downhill.position.y < -1.2,
+		"Genuine path rises over 2.6 m and the ghat road descends over 1.2 m")
+	var hill := _ground_at(Vector2(26, 1545), 20)
+	check.call(not hill.is_empty() and hill.position.y >= 8 and not loop.ghat.walkable(Vector2(26, -1545)),
+		"The hill separating the forest cut from the main road has physical height")
+	var entry_floor := _ground_at(Vector2(entry.player.origin.x, -chase.road.to_local(entry.player.origin).z))
+	check.call(not entry_floor.is_empty() and absf(entry_floor.position.y - entry.player.origin.y) < 0.09,
+		"The original CP5 location continues to have grounded collision")
+	for point: Vector2 in [Vector2(10.5, 1480), Vector2(11, 1523), Vector2(11, 1555)]:
+		var flat := _ground_at(point)
+		check.call(not flat.is_empty() and absf(flat.position.y) < 0.04 and flat.normal.y > 0.98,
+			"Parking and relief point %s retains level collision" % point)
+
+	var forest_entry := _ground_at(Vector2(26, 1535))
+	if not forest_entry.is_empty():
+		fixture.place_player(forest_entry.position + Vector3.UP * 0.05)
+		await fixture.advance(12)
+		await _face(opening.player.global_position + Vector3.FORWARD * 12 + Vector3.UP * 1.6)
+		Input.action_press("move_forward")
+		for attempt in 3:
+			Input.action_press("jump")
+			await fixture.advance(32)
+			Input.action_release("jump")
+			await fixture.advance(20)
+		Input.action_release("move_forward")
+		check.call(chase.road.to_local(opening.player.global_position).z > -1544 and loop.completed_loops == 0,
+			"Walking and repeated jumps into the central hillside cannot bypass the road or count as a loop")
+		await _walk_segment(23, 1533)
+		check.call(await _walk_segment(23, 1525.5) and loop.completed_loops == 0,
+			"The timber road's forest pocket is walkable and stays outside loop progression")
+	await _place(9, 1495)
+
+func _ground_at(point: Vector2, from_height := 6.6) -> Dictionary:
+	var local := Vector3(point.x, 0, -point.y)
+	var world := chase.road.to_global(local)
+	var ray := PhysicsRayQueryParameters3D.create(world + Vector3.UP * from_height, world - Vector3.UP * 4, 1,
+		[opening.player.get_rid(), bike.get_rid()])
+	return chase.road.get_world_3d().direct_space_state.intersect_ray(ray)
+
+func _bike_on_grade() -> void:
+	var bike_floor := _ground_at(Vector2(22, 1510))
+	var player_floor := _ground_at(Vector2(22, 1512))
+	if bike_floor.is_empty() or player_floor.is_empty():
+		check.call(false, "Sloped bike road has reachable floor for both actors")
+		return
+	bike.global_position = bike_floor.position + Vector3.UP * 0.16
+	bike.rotation.y = -PI / 2.0
+	fixture.place_player(player_floor.position + Vector3.UP * 0.08)
+	await fixture.advance(70)
+	await _face(bike.global_position + Vector3.UP)
+	_key(KEY_G)
+	await fixture.advance(5)
+	var initial := bike.global_position
+	Input.action_press("move_forward")
+	await fixture.advance(105)
+	Input.action_release("move_forward")
+	await fixture.advance(20)
+	var downhill := bike.global_position
+	check.call(bike.mode == Motorcycle.Mode.PUSHING and downhill.x > initial.x + 2
+		and downhill.y < initial.y - 0.16 and opening.interaction.vehicle == bike,
+		"Original motorcycle pushes downhill and follows the continuous grade")
+	Input.action_press("move_back")
+	await fixture.advance(90)
+	Input.action_release("move_back")
+	await fixture.advance(20)
+	check.call(bike.global_position.x < downhill.x - 0.65 and bike.global_position.y > downhill.y + 0.06,
+		"Pulling the same motorcycle back up the grade keeps traction")
+	_key(KEY_G)
+	await fixture.advance(8)
+	await _face(bike.global_position + Vector3.UP)
+	_key(KEY_E)
+	await fixture.advance(8)
+	check.call(opening.interaction.vehicle == bike and bike.mode == Motorcycle.Mode.RIDING and bike.fuel == 0,
+		"The original empty bike can be released and remounted on the slope")
+	_key(KEY_E)
+	await fixture.advance(14)
+	check.call(not opening.interaction.has_vehicle() and opening.player.is_on_floor() and _identities_match(),
+		"Existing exit clearance finds ground when dismounting on the slope",
+		str([bike.mode, opening.player.is_on_floor(), opening.interaction.prompt.text]))
+	jungle.retry_jungle()
+	await _leave_bike()
+	await _place(9, 1495)
+
+func _jump_through_crossing() -> void:
+	await _leave_bike()
+	await _place(34.0, 1574)
+	await _place(25.65, 1574)
+	await fixture.advance(9)
+	var camera: Camera3D = opening.player.get_node("Camera3D")
+	await _face(opening.player.global_position + Vector3.LEFT * 5 + Vector3.UP * 1.6)
+	var prop := PROP.instantiate()
+	fixture.room.add_child(prop)
+	opening.interaction.pick_up(prop)
+	Input.action_press("move_forward")
+	Input.action_press("jump")
+	var ticks := 0
+	while loop.completed_loops == 0 and ticks < 25:
+		opening.player.apply_mouse_look(Vector2(8, 0))
+		await fixture.advance(1)
+		ticks += 1
+	Input.action_release("jump")
+	Input.action_release("move_forward")
+	check.call(loop.completed_loops == 1 and opening.player.global_position.y > 0.15 and camera.current
+		and opening.interaction.carried_prop == prop and prop.is_carried,
+		"Jumping and rotating the view mid-crossing preserves height, camera and held identity")
+	await fixture.advance(44)
+	check.call(loop.completed_loops == 1 and opening.player.is_on_floor(),
+		"Jump arrival lands without penetration or repeated progression")
+	jungle.retry_jungle()
+	prop.queue_free()
 
 func _sprint_policy() -> void:
 	var meter := &"stamina"
@@ -118,19 +253,19 @@ func _walk_segment(x: float, depth: float, crossover := false, view := 0) -> boo
 
 func _onward_and_partial() -> bool:
 	var parked := bike.global_transform
-	if not await _walk_segment(0, 1554) or not await _walk_segment(-29, 1554):
+	if not await _walk_waypoints(ONWARD):
 		return false
 	check.call(loop.onward_seen and loop.completed_loops == 0 and bike.global_transform.is_equal_approx(parked),
 		"Reserved onward branch is reachable with zero loops and the parked bike stays put")
-	if not await _walk_segment(0, 1554):
+	if not await _walk_waypoints(_reversed(ONWARD)):
 		return false
 	for route in range(3):
-		var fork: float = FORKS[route]
-		if not await _walk_segment(0, fork) or not await _walk_segment(21, fork):
+		var portion: Array = APPROACHES[route].slice(0, 3)
+		if not await _walk_waypoints(portion):
 			return false
 		await fixture.advance(30)
 		check.call(loop.completed_loops == 0 and not loop.armed, "Partial road %s and waiting leave the counter zero" % "ABC"[route])
-		if not await _walk_segment(0, fork):
+		if not await _walk_waypoints(_reversed(portion)):
 			return false
 	if not await _approach(0) or not await _walk_segment(27.5, 1574):
 		return false
@@ -138,18 +273,22 @@ func _onward_and_partial() -> bool:
 	check.call(loop.armed and loop.completed_loops == 0 and not loop.ending.running,
 		"An armed partial traversal and waiting near the seam cannot count")
 	return await _walk_segment(35.3, 1576.6) and await _walk_segment(39.5, 1576.6) \
-		and await _walk_segment(39.5, 1512) and await _walk_segment(9, 1512) and await _walk_segment(9, 1495)
+		and await _walk_segment(39.5, 1515) and await _walk_waypoints(_reversed(APPROACHES[2])) and await _walk_segment(9, 1495)
 
 func _approach(route: int) -> bool:
-	var fork: float = FORKS[route]
-	if not await _walk_segment(9, fork) or not await _walk_segment(26, fork):
-		return false
-	if route == 2:
-		if not await _walk_segment(28.5, 1559):
-			return false
-		fork = 1559
-	return await _walk_segment(39.5, fork) and await _walk_segment(39.5, 1576.6) \
+	return await _walk_waypoints(APPROACHES[route]) and await _walk_segment(39.5, 1576.6) \
 		and await _walk_segment(35.3, 1576.6)
+
+func _walk_waypoints(points: Array) -> bool:
+	for point: Vector2 in points:
+		if not await _walk_segment(point.x, point.y):
+			return false
+	return true
+
+func _reversed(points: Array) -> Array:
+	var reversed := points.duplicate()
+	reversed.reverse()
+	return reversed
 
 func _finish_lap(view := 0) -> bool:
 	return await _walk_segment(28, 1574) and await _walk_segment(19, 1574, true, view)
@@ -201,10 +340,10 @@ func _five_loops() -> bool:
 				print("B09.2 Road %s normal walking simulated duration: %.2f s" % ["ABC"[route], seconds])
 				check.call(seconds >= 30 and seconds <= 45, "Road %s meets the 30–45 s target for a full landmark-to-landmark lap" % "ABC"[route], seconds)
 			if count == 4:
-				if not await _walk_segment(0, 1554) or not await _walk_segment(-29, 1554):
+				if not await _walk_waypoints(ONWARD):
 					return false
 				check.call(loop.completed_loops == 4 and not loop.ending.running, "Correct onward branch remains available after loop four")
-				if not await _walk_segment(0, 1554) or not await _walk_segment(9, 1495):
+				if not await _walk_waypoints(_reversed(ONWARD)) or not await _walk_segment(9, 1495):
 					return false
 	check.call(loop.ending.running and loop.ending.near_motorcycle and bike.global_transform.is_equal_approx(bike_pose)
 		and safe.subtitle.text == Loop.Ending.REALIZATION and not camera.current and not opening.interaction.is_physics_processing(),
@@ -375,5 +514,5 @@ func _detached_ending() -> void:
 	check.call(loop.ending.running and not loop.ending.near_motorcycle and not opening.interaction.has_vehicle()
 		and bike.global_transform.is_equal_approx(entry.bike.pose), "Fallback ending uses the rock with the original bike elsewhere")
 	await _ending_and_retry(false)
-	check.call(await _walk_segment(0, 1482) and await _walk_segment(0, 1554) and await _walk_segment(-29, 1554)
+	check.call(await _walk_segment(0, 1482) and await _walk_waypoints(ONWARD)
 		and loop.onward_seen and loop.completed_loops == 0, "Correct onward route works after dismounted ending retry")

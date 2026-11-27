@@ -174,18 +174,22 @@ func drop_for_encounter(prop: CarryableProp, position: Vector3) -> void:
 
 
 func try_leave_vehicle(exit_position: Vector3) -> bool:
+	var sweep_lift := 0.06
 	if not _can_stand_at(exit_position, _vehicle_collision.y):
-		return false
+		exit_position = _sloped_vehicle_exit(exit_position)
+		if not exit_position.is_finite() or not _can_stand_at(exit_position, _vehicle_collision.y):
+			return false
+		sweep_lift = 0.16
 	var pose := player_collision.global_transform
 	# Raise the sweep above floor contact while still testing the standing capsule width.
-	pose.origin.y += 0.06
+	pose.origin.y += sweep_lift
 	var query := _shape_query(player_collision.shape, pose, _vehicle_collision.y,
 		[player.get_rid(), vehicle.get_rid()])
 	var space := player.get_world_3d().direct_space_state
 	if not space.intersect_shape(query, 1).is_empty():
 		return false
 	query.motion = exit_position - player.global_position
-	query.motion.y -= 0.06
+	query.motion.y -= sweep_lift
 	if space.cast_motion(query)[0] < 1.0:
 		return false
 	_move_player_to(exit_position)
@@ -195,6 +199,18 @@ func try_leave_vehicle(exit_position: Vector3) -> bool:
 	player.collision_mask = _vehicle_collision.y
 	vehicle = null
 	return true
+
+
+func _sloped_vehicle_exit(wanted: Vector3) -> Vector3:
+	var ray := PhysicsRayQueryParameters3D.create(wanted + Vector3.UP * 0.4,
+		wanted - Vector3.UP * 0.42, _vehicle_collision.y, [player.get_rid(), vehicle.get_rid()])
+	var ground := player.get_world_3d().direct_space_state.intersect_ray(ray)
+	if ground.is_empty():
+		return Vector3.INF
+	var upright: float = ground.normal.dot(Vector3.UP)
+	if upright >= 0.999 or upright < cos(player.floor_max_angle):
+		return Vector3.INF
+	return ground.position + Vector3.UP * 0.06
 
 
 func _update_carry_pose() -> bool:

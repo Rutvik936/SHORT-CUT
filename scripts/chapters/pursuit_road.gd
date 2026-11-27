@@ -6,6 +6,7 @@ const COVER := preload("res://scenes/props/hiding_spot.tscn")
 @export var safe_shoulder := Rect2()
 @export var shoulder_openings: Array[Vector2] = []
 @export var left_opening := Vector2.ZERO
+@export var open_terrain_connection := false
 
 @onready var terrain: Terrain = $"../JungleEntry/Terrain"
 @onready var trunk: StaticBody3D = $Tree
@@ -30,7 +31,8 @@ func _ready() -> void:
 		else:
 			terrain._bank(Vector2(side * 8.15, -430), Vector2(side * 8.15, -end_depth), bank)
 		terrain._bank(Vector2(side * 6.4, -430), Vector2(side * 8.15, -430), bank)
-	terrain._bank(Vector2(-8, -end_depth), Vector2(8, -end_depth), bank)
+	if not open_terrain_connection:
+		terrain._bank(Vector2(-8, -end_depth), Vector2(8, -end_depth), bank)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 805
 	var trunks: Array[Transform3D] = []

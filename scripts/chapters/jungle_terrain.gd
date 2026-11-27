@@ -12,6 +12,7 @@ const CHASE_CLEARING := Rect2(-75, -470, 17.2, 21)
 var _ground: Array[StaticBody3D] = []
 var _recovery_points: Array[Vector3] = []
 var _walkable: Array = WALKABLE.duplicate()
+var extra_walkable: Callable
 var _trail_south: StaticBody3D
 var road_end: StaticBody3D
 
@@ -84,7 +85,7 @@ func contains_ground(point: Vector3) -> bool:
 	for area: Rect2 in _walkable:
 		if area.has_point(Vector2(position.x, position.z)):
 			return true
-	return false
+	return extra_walkable.is_valid() and extra_walkable.call(Vector2(position.x, position.z))
 
 
 func recovery_position(canister: RigidBody3D, shape: Shape3D, near := Vector3.INF) -> Vector3:
