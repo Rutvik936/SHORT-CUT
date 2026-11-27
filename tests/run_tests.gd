@@ -11,7 +11,8 @@ const FIXTURE_SCENES := {"b05": MOTORCYCLE_TEST, "b06": OFFICE_TRAFFIC, "b07": O
 	"b08_1": MOTORCYCLE_TEST, "b08_2": OFFICE_TO_JUNGLE, "b08_3": OFFICE_TO_CONFRONTATION,
 	"b08_4": OFFICE_TO_ESCAPE, "b08_5": preload("res://scenes/chapters/office_to_pursuit.tscn"),
 	"b08_6": preload("res://scenes/chapters/office_to_safe_jungle.tscn"),
-	"b09_1": preload("res://scenes/chapters/office_to_safe_jungle_foundation.tscn")}
+	"b09_1": preload("res://scenes/chapters/office_to_safe_jungle_foundation.tscn"),
+	"b09_2": preload("res://scenes/chapters/office_to_jungle_loop.tscn")}
 const CASES := {
 	"b01": preload("res://tests/movement_room_check.gd"),
 	"b02": preload("res://tests/interaction_room_check.gd"),
@@ -26,6 +27,7 @@ const CASES := {
 	"b08_5": preload("res://tests/jungle_pursuit_check.gd"),
 	"b08_6": preload("res://tests/jungle_final_pursuit_check.gd"),
 	"b09_1": preload("res://tests/safe_jungle_check.gd"),
+	"b09_2": preload("res://tests/jungle_loop_check.gd"),
 }
 
 var _case_name: String

@@ -4,6 +4,8 @@ const Terrain := preload("res://scripts/chapters/jungle_terrain.gd")
 const COVER := preload("res://scenes/props/hiding_spot.tscn")
 @export var end_depth := 1380.0
 @export var safe_shoulder := Rect2()
+@export var shoulder_openings: Array[Vector2] = []
+@export var left_opening := Vector2.ZERO
 
 @onready var terrain: Terrain = $"../JungleEntry/Terrain"
 @onready var trunk: StaticBody3D = $Tree
@@ -22,6 +24,9 @@ func _ready() -> void:
 	for side: float in [-1, 1]:
 		if side > 0 and safe_shoulder.has_area():
 			_add_shoulder(soil, bank)
+		elif side < 0 and left_opening != Vector2.ZERO:
+			terrain._bank(Vector2(-8.15, -430), Vector2(-8.15, left_opening.y), bank)
+			terrain._bank(Vector2(-8.15, left_opening.x), Vector2(-8.15, -end_depth), bank)
 		else:
 			terrain._bank(Vector2(side * 8.15, -430), Vector2(side * 8.15, -end_depth), bank)
 		terrain._bank(Vector2(side * 6.4, -430), Vector2(side * 8.15, -430), bank)
@@ -36,6 +41,11 @@ func _ready() -> void:
 			var x := side * rng.randf_range(8.5, 13)
 			if safe_shoulder.has_point(Vector2(x, -depth)):
 				x += safe_shoulder.size.x + 0.5
+			if side > 0 and not shoulder_openings.is_empty() and safe_shoulder.has_point(Vector2(9, -depth)):
+				# The loop geometry owns the shoulder openings in its composed scene.
+				continue
+			if side < 0 and -depth > left_opening.x and -depth < left_opening.y:
+				continue
 			terrain._tree(Vector3(x, 0, -depth), rng, trunks, crowns)
 			if depth % 4 == 0:
 				stones.append(Transform3D(Basis.IDENTITY.scaled(Vector3(0.35, 0.23, 0.6)),
@@ -61,7 +71,11 @@ func _add_shoulder(soil: StandardMaterial3D, bank: StandardMaterial3D) -> void:
 	var edge := safe_shoulder.end.x + 0.15
 	terrain._bank(Vector2(8.15, -430), Vector2(8.15, near), bank)
 	terrain._bank(Vector2(8.15, near), Vector2(edge, near), bank)
-	terrain._bank(Vector2(edge, near), Vector2(edge, far), bank)
+	var previous := near
+	for opening in shoulder_openings:
+		terrain._bank(Vector2(edge, previous), Vector2(edge, opening.y), bank)
+		previous = opening.x
+	terrain._bank(Vector2(edge, previous), Vector2(edge, far), bank)
 	terrain._bank(Vector2(edge, far), Vector2(8.15, far), bank)
 	terrain._bank(Vector2(8.15, far), Vector2(8.15, -end_depth), bank)
 

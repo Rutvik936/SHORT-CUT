@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/chapters/office_to_safe_jungle_foundation.tscn" id="1"]
+[ext_resource type="Script" path="res://scripts/chapters/jungle_loop.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/chapters/jungle_loop_ending.gd" id="3"]
+
+[node name="OfficeToJungleLoop" instance=ExtResource("1")]
+
+[node name="PursuitRoad" parent="."]
+shoulder_openings = Array[Vector2]([Vector2(-1498, -1490), Vector2(-1578, -1570)])
+left_opening = Vector2(-1557, -1551)
+
+[node name="JungleLoop" type="Node3D" parent="."]
+script = ExtResource("2")
+
+[node name="Ending" type="Node3D" parent="JungleLoop"]
+script = ExtResource("3")
