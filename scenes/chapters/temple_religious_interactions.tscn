@@ -1,0 +1,207 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/chapters/temple_religious_interactions.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/chapters/temple_religious_target.gd" id="2"]
+
+[sub_resource type="BoxShape3D" id="Shape_HanumanPrayer"]
+size = Vector3(0.94, 1.1, 0.62)
+
+[sub_resource type="BoxShape3D" id="Shape_MainBell"]
+size = Vector3(0.51, 0.44, 0.51)
+
+[sub_resource type="BoxShape3D" id="Shape_WestBell"]
+size = Vector3(0.5, 0.43, 0.5)
+
+[sub_resource type="BoxShape3D" id="Shape_EastBell"]
+size = Vector3(0.5, 0.43, 0.5)
+
+[sub_resource type="BoxShape3D" id="Shape_Tulsi"]
+size = Vector3(1.34, 0.47, 1.34)
+
+[sub_resource type="BoxShape3D" id="Shape_DonationBox"]
+size = Vector3(0.42, 0.44, 0.38)
+
+[sub_resource type="BoxShape3D" id="Shape_PoojaThali"]
+size = Vector3(0.28, 0.09, 0.26)
+
+[sub_resource type="BoxShape3D" id="Shape_BrassLota"]
+size = Vector3(0.14, 0.17, 0.14)
+
+[sub_resource type="BoxShape3D" id="Shape_IncenseHolder"]
+size = Vector3(0.12, 0.082, 0.12)
+
+[sub_resource type="BoxShape3D" id="Shape_PoojaVibhuti"]
+size = Vector3(0.19, 0.12, 0.16)
+
+[sub_resource type="StandardMaterial3D" id="Material_Bowl"]
+albedo_color = Color(0.47, 0.25, 0.08, 1)
+metallic = 0.45
+roughness = 0.8
+
+[sub_resource type="StandardMaterial3D" id="Material_Ash"]
+albedo_color = Color(0.68, 0.67, 0.63, 1)
+roughness = 1.0
+
+[sub_resource type="CylinderMesh" id="Mesh_Bowl"]
+material = SubResource("Material_Bowl")
+top_radius = 0.065
+bottom_radius = 0.046
+height = 0.04
+radial_segments = 12
+
+[sub_resource type="CylinderMesh" id="Mesh_Ash"]
+material = SubResource("Material_Ash")
+top_radius = 0.054
+bottom_radius = 0.054
+height = 0.008
+radial_segments = 12
+
+[node name="TempleReligiousInteractions" type="Node3D"]
+script = ExtResource("1")
+
+[node name="LocalBell" type="AudioStreamPlayer3D" parent="."]
+unit_size = 4.0
+max_distance = 12.0
+volume_db = -10.0
+
+[node name="HanumanPrayer" type="Area3D" parent="."]
+position = Vector3(0, 1.83, -12.52)
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("2")
+action = 0
+prompt = "E — Pray"
+
+[node name="LookTarget" type="CollisionShape3D" parent="HanumanPrayer"]
+shape = SubResource("Shape_HanumanPrayer")
+
+[node name="MainBell" type="Area3D" parent="."]
+position = Vector3(0, 3.04, -2.1)
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("2")
+action = 1
+prompt = "E — Ring bell"
+
+[node name="LookTarget" type="CollisionShape3D" parent="MainBell"]
+shape = SubResource("Shape_MainBell")
+
+[node name="WestBell" type="Area3D" parent="."]
+position = Vector3(-1.18, 3.18, -2.1)
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("2")
+action = 1
+prompt = "E — Ring bell"
+
+[node name="LookTarget" type="CollisionShape3D" parent="WestBell"]
+shape = SubResource("Shape_WestBell")
+
+[node name="EastBell" type="Area3D" parent="."]
+position = Vector3(1.18, 3.18, -2.1)
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("2")
+action = 1
+prompt = "E — Ring bell"
+
+[node name="LookTarget" type="CollisionShape3D" parent="EastBell"]
+shape = SubResource("Shape_EastBell")
+
+[node name="Tulsi" type="Area3D" parent="."]
+position = Vector3(5.95, 1.03, 4.06)
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("2")
+action = 2
+prompt = "E — Offer water to Tulsi"
+
+[node name="LookTarget" type="CollisionShape3D" parent="Tulsi"]
+shape = SubResource("Shape_Tulsi")
+
+[node name="DonationBox" type="Area3D" parent="."]
+position = Vector3(4.8, 0.8, -0.68)
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("2")
+action = 3
+prompt = "E — Inspect donation box"
+identification = "Donation box"
+
+[node name="LookTarget" type="CollisionShape3D" parent="DonationBox"]
+shape = SubResource("Shape_DonationBox")
+
+[node name="PoojaThali" type="Area3D" parent="."]
+position = Vector3(0.668, 1.005, -12.53)
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("2")
+action = 3
+prompt = "E — Inspect pooja thali"
+identification = "Pooja thali"
+
+[node name="LookTarget" type="CollisionShape3D" parent="PoojaThali"]
+shape = SubResource("Shape_PoojaThali")
+
+[node name="BrassLota" type="Area3D" parent="."]
+position = Vector3(0.686, 1.045, -12.79)
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("2")
+action = 3
+prompt = "E — Inspect brass lota"
+identification = "Brass lota"
+
+[node name="LookTarget" type="CollisionShape3D" parent="BrassLota"]
+shape = SubResource("Shape_BrassLota")
+
+[node name="IncenseHolder" type="Area3D" parent="."]
+position = Vector3(-0.669, 1.001, -12.65)
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("2")
+action = 3
+prompt = "E — Inspect incense holder"
+identification = "Incense holder"
+
+[node name="LookTarget" type="CollisionShape3D" parent="IncenseHolder"]
+shape = SubResource("Shape_IncenseHolder")
+
+[node name="PoojaVibhuti" type="Area3D" parent="."]
+position = Vector3(-8.15, 1.585, -1.42)
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("2")
+action = 4
+prompt = "E — Collect vibhuti"
+
+[node name="LookTarget" type="CollisionShape3D" parent="PoojaVibhuti"]
+shape = SubResource("Shape_PoojaVibhuti")
+
+[node name="Bowl" type="MeshInstance3D" parent="PoojaVibhuti"]
+position = Vector3(0, -0.035, 0)
+mesh = SubResource("Mesh_Bowl")
+
+[node name="VibhutiAsh" type="MeshInstance3D" parent="PoojaVibhuti"]
+position = Vector3(0, -0.012, 0)
+mesh = SubResource("Mesh_Ash")

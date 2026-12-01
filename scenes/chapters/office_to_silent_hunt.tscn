@@ -1,9 +1,199 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://c5bafqpds8b1e"]
 
 [ext_resource type="PackedScene" path="res://scenes/chapters/office_to_temple_approach.tscn" id="1"]
-[ext_resource type="Script" path="res://scripts/chapters/silent_hunt.gd" id="2"]
+[ext_resource type="Script" uid="uid://ddcp1wxnkuuqi" path="res://scripts/chapters/silent_hunt.gd" id="2"]
 
-[node name="OfficeToSilentHunt" instance=ExtResource("1")]
+[node name="OfficeToSilentHunt" unique_id=1027702921 instance=ExtResource("1")]
 
-[node name="SilentHunt" type="Node3D" parent="."]
+[node name="NightLight" parent="." index="1"]
+transform = Transform3D(0.8660254, 0.38302222, -0.32139382, 0, 0.64278764, 0.76604444, 0.5, -0.66341394, 0.5566704, 0, 0, 0)
+
+[node name="Player" parent="." index="3"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, 8.5)
+
+[node name="Motorcycle" parent="." index="4"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.08, -5.3)
+
+[node name="ShortcutSign" parent="." index="5"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5, 2.8, -32.2)
+
+[node name="MainRoadSign" parent="." index="6"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 2.8, -29.8)
+
+[node name="ReturnSign" parent="." index="7"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 2.8, -18)
+
+[node name="Ground" parent="." index="8"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, -0.2, -13)
+
+[node name="Mesh" parent="Ground" index="0"]
+transform = Transform3D(20, 0, 0, 0, 0.4, 0, 0, 0, 52, 0, 0, 0)
+
+[node name="LeftWall" parent="." index="9"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 1.3, -13)
+
+[node name="Mesh" parent="LeftWall" index="0"]
+transform = Transform3D(0.3, 0, 0, 0, 2.6, 0, 0, 0, 48, 0, 0, 0)
+
+[node name="RightWallNear" parent="." index="10"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 1.3, -1.5)
+
+[node name="Mesh" parent="RightWallNear" index="0"]
+transform = Transform3D(0.3, 0, 0, 0, 2.6, 0, 0, 0, 25, 0, 0, 0)
+
+[node name="RightWallMiddle" parent="." index="11"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 1.3, -23)
+
+[node name="Mesh" parent="RightWallMiddle" index="0"]
+transform = Transform3D(0.3, 0, 0, 0, 2.6, 0, 0, 0, 8, 0, 0, 0)
+
+[node name="RightWallFar" parent="." index="12"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 1.3, -36.5)
+
+[node name="Mesh" parent="RightWallFar" index="0"]
+transform = Transform3D(0.3, 0, 0, 0, 2.6, 0, 0, 0, 9, 0, 0, 0)
+
+[node name="BackWall" parent="." index="13"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.3, 11)
+
+[node name="Mesh" parent="BackWall" index="0"]
+transform = Transform3D(8, 0, 0, 0, 2.6, 0, 0, 0, 0.3, 0, 0, 0)
+
+[node name="HandoffEnd" parent="." index="14"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.3, -38)
+
+[node name="Mesh" parent="HandoffEnd" index="0"]
+transform = Transform3D(8, 0, 0, 0, 2.6, 0, 0, 0, 0.3, 0, 0, 0)
+
+[node name="OfficeDesk" parent="." index="15"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.65, 0.4, 6)
+
+[node name="Mesh" parent="OfficeDesk" index="0"]
+transform = Transform3D(2, 0, 0, 0, 0.8, 0, 0, 0, 1.2, 0, 0, 0)
+
+[node name="OfficePartition" parent="." index="16"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 1.3, 0.5)
+
+[node name="Mesh" parent="OfficePartition" index="0"]
+transform = Transform3D(2, 0, 0, 0, 2.6, 0, 0, 0, 0.3, 0, 0, 0)
+
+[node name="OfficePartitionRight" parent="." index="17"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 1.3, 0.5)
+
+[node name="Mesh" parent="OfficePartitionRight" index="0"]
+transform = Transform3D(2, 0, 0, 0, 2.6, 0, 0, 0, 0.3, 0, 0, 0)
+
+[node name="ParkingGate" parent="." index="18"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.85, -10)
+
+[node name="Mesh" parent="ParkingGate" index="0"]
+transform = Transform3D(8, 0, 0, 0, 1.7, 0, 0, 0, 0.25, 0, 0, 0)
+
+[node name="TrafficGate" parent="." index="19"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.85, -24)
+
+[node name="Mesh" parent="TrafficGate" index="0"]
+transform = Transform3D(8, 0, 0, 0, 1.7, 0, 0, 0, 0.25, 0, 0, 0)
+
+[node name="ShortcutGate" parent="." index="20"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.85, -34)
+
+[node name="Mesh" parent="ShortcutGate" index="0"]
+transform = Transform3D(8, 0, 0, 0, 1.7, 0, 0, 0, 0.25, 0, 0, 0)
+
+[node name="LoopGate" parent="." index="21"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0.85, -29.5)
+
+[node name="Mesh" parent="LoopGate" index="0"]
+transform = Transform3D(0.3, 0, 0, 0, 1.7, 0, 0, 0, 5, 0, 0, 0)
+
+[node name="OuterLoopWall" parent="." index="22"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 1.3, -23)
+
+[node name="Mesh" parent="OuterLoopWall" index="0"]
+transform = Transform3D(0.35, 0, 0, 0, 2.6, 0, 0, 0, 20, 0, 0, 0)
+
+[node name="LoopNorth" parent="." index="23"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 1.3, -33)
+
+[node name="Mesh" parent="LoopNorth" index="0"]
+transform = Transform3D(8, 0, 0, 0, 2.6, 0, 0, 0, 0.35, 0, 0, 0)
+
+[node name="LoopSouth" parent="." index="24"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 1.3, -13.5)
+
+[node name="Mesh" parent="LoopSouth" index="0"]
+transform = Transform3D(8, 0, 0, 0, 2.6, 0, 0, 0, 0.35, 0, 0, 0)
+
+[node name="Driver" parent="." index="25"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.65, 0.825, -20.25)
+
+[node name="Mesh" parent="Driver" index="0"]
+transform = Transform3D(1.8, 0, 0, 0, 1.65, 0, 0, 0, 3, 0, 0, 0)
+
+[node name="BackgroundCarA" parent="." index="26"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.8, 0.7, -17)
+
+[node name="Mesh" parent="BackgroundCarA" index="0"]
+transform = Transform3D(1.7, 0, 0, 0, 1.4, 0, 0, 0, 2.6, 0, 0, 0)
+
+[node name="BackgroundCarB" parent="." index="27"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 0.7, -25.8)
+
+[node name="Mesh" parent="BackgroundCarB" index="0"]
+transform = Transform3D(1.7, 0, 0, 0, 1.4, 0, 0, 0, 2.6, 0, 0, 0)
+
+[node name="Parking" parent="Zones" index="0"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.3, -5)
+
+[node name="Departure" parent="Zones" index="1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -11.7)
+
+[node name="Traffic" parent="Zones" index="2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -20.1)
+
+[node name="DriverReach" parent="Zones" index="3"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.7, 1.5, -20.25)
+
+[node name="LoopEntry" parent="Zones" index="4"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 1.5, -29.5)
+
+[node name="LoopReturn" parent="Zones" index="5"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 1.5, -16.4)
+
+[node name="Junction" parent="Zones" index="6"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -27)
+
+[node name="Handoff" parent="Zones" index="7"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -36.5)
+
+[node name="OptionalSubtitle" parent="HUD" index="5"]
+anchors_preset = 12
+offset_left = 0.0
+offset_top = -23.0
+offset_right = 0.0
+offset_bottom = 0.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="ShortcutTapri" parent="." index="30"]
+crush_fear = null
+mirror_seconds = null
+
+[node name="JungleEntry" parent="." index="31"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -103)
+
+[node name="BhakshiEncounter" parent="." index="32"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -103)
+
+[node name="Trunk" parent="PursuitRoad/Tree" index="0"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.3, 0)
+
+[node name="Collision" parent="PursuitRoad/Tree" index="1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.3, 0)
+
+[node name="Lightning" parent="PursuitRoad" index="2"]
+transform = Transform3D(0.921061, 0.25087017, -0.29784358, 0, 0.7648422, 0.64421767, 0.38941833, -0.59336376, 0.70446634, 0, 0, 0)
+
+[node name="SilentHunt" type="Node3D" parent="." index="40" unique_id=607795382]
 script = ExtResource("2")

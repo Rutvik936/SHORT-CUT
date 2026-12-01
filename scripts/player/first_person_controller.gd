@@ -15,6 +15,8 @@ const CROUCH_SPEED := 1.8
 
 var encounter_motion_locked := false
 var encounter_sprint_blocked := false
+var haveli_pull_velocity := Vector3.ZERO
+var encounter_look: Callable
 var sprint_drain_policy: Callable
 var crouch_allowed: Callable
 var crouched := false
@@ -55,6 +57,9 @@ func _handle_gameplay_input(event: InputEvent, mouse_captured: bool) -> bool:
 
 
 func apply_mouse_look(motion: Vector2) -> void:
+	if encounter_look.is_valid():
+		encounter_look.call(motion)
+		return
 	if interaction.has_vehicle():
 		camera.rotate_y(-motion.x * mouse_sensitivity)
 	else:
@@ -121,8 +126,8 @@ func _physics_process(delta: float) -> void:
 		var drain: float = sprint_drain_policy.call() if sprint_drain_policy.is_valid() else -1.0
 		sprinting = run_state.update_sprint(sprinting, not movement.is_zero_approx(), delta, drain)
 	var speed := CROUCH_SPEED if crouched else (sprint_speed if sprinting else walk_speed)
-	velocity.x = direction.x * speed
-	velocity.z = direction.z * speed
+	velocity.x = direction.x * speed + haveli_pull_velocity.x
+	velocity.z = direction.z * speed + haveli_pull_velocity.z
 
 	if is_on_floor() and Input.is_action_just_pressed("jump") and not encounter_motion_locked:
 		velocity.y = sqrt(2.0 * absf(get_gravity().y) * jump_height)

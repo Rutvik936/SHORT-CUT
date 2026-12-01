@@ -35,6 +35,7 @@ var _flags: Dictionary = {}
 var _recovery_cooldown := 0.0
 var combat_item_input: Callable
 var supports_placed_canister: Callable
+var daylight_active := false
 
 
 func _ready() -> void:
@@ -75,10 +76,13 @@ func _physics_process(delta: float) -> void:
 	if stage == Stage.WAITING:
 		return
 	if opening.run_state.meter_value(&"health") <= opening.run_state.meter_bounds(&"health").x:
+		if boss_defeat.is_valid() and boss_defeat.call():
+			return
 		if retry_jungle():
 			_subtitle("Returned to the last safe point.")
 		return
-	_update_lighting()
+	if not daylight_active:
+		_update_lighting()
 	_recovery_cooldown -= delta
 	if _recovery_cooldown <= 0.0:
 		_recover_canister()
@@ -134,9 +138,25 @@ func _update_exploration() -> void:
 		confrontation_reached.emit(payload)
 
 
+var boss_defeat: Callable
+var final_debug_blocked := false
+
+
 func retry_jungle() -> bool:
 	if checkpoint == null:
 		return false
+	if checkpoint.has_checkpoint(Checkpoints.CP12):
+		return checkpoint.retry(Checkpoints.CP12)
+	if checkpoint.has_checkpoint(Checkpoints.CP11):
+		return checkpoint.retry(Checkpoints.CP11)
+	if checkpoint.has_checkpoint(Checkpoints.CP10):
+		return checkpoint.retry(Checkpoints.CP10)
+	if checkpoint.has_checkpoint(Checkpoints.CP9):
+		return checkpoint.retry(Checkpoints.CP9)
+	if checkpoint.has_checkpoint(Checkpoints.CP8):
+		return checkpoint.retry(Checkpoints.CP8)
+	if checkpoint.has_checkpoint(Checkpoints.CP7):
+		return checkpoint.retry(Checkpoints.CP7)
 	if checkpoint.has_checkpoint(Checkpoints.CP6):
 		return checkpoint.retry(Checkpoints.CP6)
 	if checkpoint.has_checkpoint(Checkpoints.CP5):
@@ -224,7 +244,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if event.physical_keycode == KEY_U and opening.run_state.drink_water():
 		_subtitle("Drank water.")
 	elif event.physical_keycode == KEY_K and "--jungle-test-controls" in OS.get_cmdline_user_args():
-		opening.run_state.apply_damage(opening.run_state.meter_bounds(&"health").y)
+		if not final_debug_blocked:
+			opening.run_state.apply_damage(opening.run_state.meter_bounds(&"health").y)
 	else:
 		return
 	get_viewport().set_input_as_handled()

@@ -8,13 +8,20 @@ const CP3 := &"jungle_successful_ignition"
 const CP4 := &"jungle_beyond_fallen_tree"
 const CP5 := &"safe_jungle_entry"
 const CP6 := &"temple_approach"
-const IDS := [CP1, CP2, CP3, CP4, CP5, CP6]
+const CP7 := &"haveli_arrival"
+const CP8 := &"haveli_investigation_complete"
+const CP9 := &"haveli_confrontation_complete"
+const CP10 := &"haveli_chalisa_phase_2"
+const CP11 := &"haveli_chalisa_phase_3"
+const CP12 := &"haveli_final_confrontation"
+const IDS := [CP1, CP2, CP3, CP4, CP5, CP6, CP7, CP8, CP9, CP10, CP11, CP12]
 
 var _run: RunState
 var _participants: Dictionary[StringName, Array] = {}
 var _checkpoints: Dictionary[StringName, Dictionary] = {}
 var _entry: Dictionary = {}
 var _busy := false
+var _cp12_retry_locked := false
 
 
 func _init(run: RunState) -> void:
@@ -25,6 +32,7 @@ func _init(run: RunState) -> void:
 func _clear() -> void:
 	_checkpoints.clear()
 	_entry.clear()
+	_cp12_retry_locked = false
 
 
 ## Register paired callbacks before activation. Capture returns a dictionary of values,
@@ -45,7 +53,7 @@ func activate(id: StringName) -> bool:
 		return false
 	_busy = true
 	var world := _capture_world()
-	if id != CP5 and id != CP6:
+	if id not in [CP5, CP6, CP7, CP8, CP9, CP10, CP11, CP12]:
 		_run.recover_at_checkpoint()
 	_checkpoints[id] = {"run": _run.snapshot(), "world": world}
 	_busy = false
@@ -53,14 +61,34 @@ func activate(id: StringName) -> bool:
 
 
 func retry(id: StringName) -> bool:
+	if id == CP12 and _cp12_retry_locked:
+		return false
 	var restored := _restore(_checkpoints.get(id, {}))
+	if restored and id != CP12:
+		_checkpoints.erase(CP12)
+		_cp12_retry_locked = false
 	if restored and id == CP5:
 		_checkpoints.erase(CP6)
+	if restored and id in [CP5, CP6]:
+		_checkpoints.erase(CP7)
+	if restored and id not in [CP8, CP9, CP10, CP11, CP12]:
+		_checkpoints.erase(CP8)
+	if restored and id not in [CP9, CP10, CP11, CP12]:
+		_checkpoints.erase(CP9)
+	if restored and id not in [CP11, CP12]:
+		_checkpoints.erase(CP11)
+		if id != CP10:
+			_checkpoints.erase(CP10)
 	return restored
 
 
 func has_checkpoint(id: StringName) -> bool:
 	return _checkpoints.has(id)
+
+
+func lock_final_retry() -> void:
+	if has_checkpoint(CP12):
+		_cp12_retry_locked = true
 
 
 func capture_entry() -> bool:
@@ -73,7 +101,11 @@ func capture_entry() -> bool:
 
 
 func retry_entry() -> bool:
-	return _restore(_entry)
+	var restored := _restore(_entry)
+	if restored:
+		_checkpoints.erase(CP12)
+		_cp12_retry_locked = false
+	return restored
 
 
 func _capture_world() -> Dictionary:

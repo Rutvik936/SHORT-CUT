@@ -1,0 +1,100 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="FontFile" path="res://assets/fonts/kalam/Kalam-Regular.ttf" id="1"]
+
+[node name="HaveliBossHUD" type="CanvasLayer"]
+layer = 9
+
+[node name="Prayer" type="PanelContainer" parent="."]
+visible = false
+anchor_left = 0.24
+anchor_top = 1.0
+anchor_right = 0.76
+anchor_bottom = 1.0
+offset_top = -202.0
+offset_bottom = -30.0
+mouse_filter = 2
+
+[node name="Rows" type="VBoxContainer" parent="Prayer"]
+mouse_filter = 2
+
+[node name="Text" type="Label" parent="Prayer/Rows"]
+theme_override_fonts/font = ExtResource("1")
+theme_override_font_sizes/font_size = 32
+horizontal_alignment = 1
+
+[node name="Status" type="Label" parent="Prayer/Rows"]
+horizontal_alignment = 1
+
+[node name="Verse" type="ProgressBar" parent="Prayer/Rows"]
+custom_minimum_size = Vector2(0, 12)
+mouse_filter = 2
+max_value = 7.0
+show_percentage = false
+
+[node name="Overall" type="ProgressBar" parent="Prayer/Rows"]
+custom_minimum_size = Vector2(0, 14)
+mouse_filter = 2
+max_value = 40.0
+show_percentage = false
+
+[node name="Cue" type="Label" parent="."]
+visible = false
+anchor_right = 1.0
+offset_top = 78.0
+offset_bottom = 110.0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 26
+theme_override_colors/font_outline_color = Color(0.08, 0.03, 0.02, 1)
+theme_override_constants/outline_size = 6
+horizontal_alignment = 1
+
+[node name="Microphone" type="PanelContainer" parent="."]
+visible = false
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -384.0
+offset_top = 132.0
+offset_right = -18.0
+offset_bottom = 286.0
+
+[node name="Rows" type="VBoxContainer" parent="Microphone"]
+
+[node name="Enable" type="CheckButton" parent="Microphone/Rows"]
+text = "Use microphone for recitation"
+
+[node name="Sensitivity" type="HSlider" parent="Microphone/Rows"]
+min_value = -50.0
+max_value = -26.0
+value = -42.0
+step = 1.0
+
+[node name="Status" type="Label" parent="Microphone/Rows"]
+text = "Use headphones. Stay quiet during calibration."
+autowrap_mode = 3
+
+[node name="Defeat" type="ColorRect" parent="."]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.04, 0.03, 0.06, 0.89)
+
+[node name="Center" type="CenterContainer" parent="Defeat"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Rows" type="VBoxContainer" parent="Defeat/Center"]
+alignment = 1
+
+[node name="Message" type="Label" parent="Defeat/Center/Rows"]
+theme_override_font_sizes/font_size = 28
+text = "Rutvik can no longer fight."
+horizontal_alignment = 1
+
+[node name="Retry" type="Button" parent="Defeat/Center/Rows"]
+text = "Retry"
+
+[node name="GiveUp" type="Button" parent="Defeat/Center/Rows"]
+text = "Give Up"

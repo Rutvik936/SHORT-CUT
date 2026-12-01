@@ -1,0 +1,248 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="Material_Flame"]
+shading_mode = 0
+albedo_color = Color(1, 0.54, 0.15, 1)
+emission_enabled = true
+emission = Color(1, 0.50, 0.12, 1)
+emission_energy_multiplier = 1.15
+
+[sub_resource type="SphereMesh" id="Mesh_Flame"]
+material = SubResource("Material_Flame")
+radius = 0.015
+height = 0.067
+radial_segments = 8
+rings = 4
+
+[node name="TempleLighting" type="Node3D"]
+
+[node name="WarmLights" type="Node3D" parent="."]
+
+[node name="ShrineKey" type="OmniLight3D" parent="WarmLights"]
+position = Vector3(0, 2.1, -11.5)
+light_color = Color(1, 0.72, 0.44, 1)
+light_energy = 0.96
+light_specular = 0.35
+shadow_enabled = true
+omni_range = 4.5
+omni_attenuation = 1.6
+
+[node name="MandapFront" type="OmniLight3D" parent="WarmLights"]
+position = Vector3(0, 2.78, -2.39)
+light_color = Color(1, 0.72, 0.44, 1)
+light_energy = 0.95
+light_specular = 0.35
+shadow_enabled = true
+omni_range = 5.6
+omni_attenuation = 1.35
+
+[node name="MandapRear" type="OmniLight3D" parent="WarmLights"]
+position = Vector3(0, 2.77, -6.7)
+light_color = Color(1, 0.72, 0.44, 1)
+light_energy = 0.85
+light_specular = 0.35
+omni_range = 5.4
+omni_attenuation = 1.4
+
+[node name="EntranceWarmPool" type="OmniLight3D" parent="WarmLights"]
+position = Vector3(0, 2.24, 1.1)
+light_color = Color(1, 0.72, 0.44, 1)
+light_energy = 0.62
+light_specular = 0.35
+omni_range = 4
+omni_attenuation = 1.65
+
+[node name="PanditRoom" type="OmniLight3D" parent="WarmLights"]
+position = Vector3(-6.87, 2.2, -2.28)
+light_color = Color(1, 0.72, 0.44, 1)
+light_energy = 0.49
+light_specular = 0.35
+omni_range = 2.75
+omni_attenuation = 1.6
+
+[node name="RutvikRoom" type="OmniLight3D" parent="WarmLights"]
+position = Vector3(6.88, 2.23, -1.9)
+light_color = Color(1, 0.72, 0.44, 1)
+light_energy = 0.58
+light_specular = 0.35
+omni_range = 3
+omni_attenuation = 1.6
+
+[node name="PoojaStorage" type="OmniLight3D" parent="WarmLights"]
+position = Vector3(-7.63, 1.86, -1.08)
+light_color = Color(1, 0.72, 0.44, 1)
+light_energy = 0.38
+light_specular = 0.35
+omni_range = 2.02
+omni_attenuation = 1.7
+
+[node name="TulsiWarmPool" type="OmniLight3D" parent="WarmLights"]
+position = Vector3(5.68, 1.57, 4.57)
+light_color = Color(1, 0.72, 0.44, 1)
+light_energy = 0.28
+light_specular = 0.35
+omni_range = 2.32
+omni_attenuation = 1.8
+
+[node name="DeepstambhWarmPool" type="OmniLight3D" parent="WarmLights"]
+position = Vector3(-5.45, 1.82, 4.58)
+light_color = Color(1, 0.72, 0.44, 1)
+light_energy = 0.3
+light_specular = 0.35
+omni_range = 2.66
+omni_attenuation = 1.8
+
+[node name="DiyaFlames" type="Node3D" parent="."]
+
+[node name="ShrineSouthwest" type="MeshInstance3D" parent="DiyaFlames"]
+position = Vector3(-0.75303, 1.022, -12.29547)
+scale = Vector3(1, 1, 1)
+cast_shadow = 0
+mesh = SubResource("Mesh_Flame")
+metadata/lamp_name = "Garbhagriha diya | southwest"
+
+[node name="ShrineSoutheast" type="MeshInstance3D" parent="DiyaFlames"]
+position = Vector3(0.71189, 1.022, -12.25081)
+scale = Vector3(1, 1, 1)
+cast_shadow = 0
+mesh = SubResource("Mesh_Flame")
+metadata/lamp_name = "Garbhagriha diya | southeast"
+
+[node name="ShrineWestSamai" type="MeshInstance3D" parent="DiyaFlames"]
+position = Vector3(-1.021, 1.431, -12.6)
+scale = Vector3(1.25, 1.25, 1.25)
+cast_shadow = 0
+mesh = SubResource("Mesh_Flame")
+metadata/lamp_name = "Garbhagriha | west standing samai"
+
+[node name="ShrineEastSamai" type="MeshInstance3D" parent="DiyaFlames"]
+position = Vector3(1.18403, 1.431, -12.62845)
+scale = Vector3(1.25, 1.25, 1.25)
+cast_shadow = 0
+mesh = SubResource("Mesh_Flame")
+metadata/lamp_name = "Garbhagriha | east standing samai"
+
+[node name="MandapWestFront" type="MeshInstance3D" parent="DiyaFlames"]
+position = Vector3(-4.802, 0.662, -2.16)
+scale = Vector3(1, 1, 1)
+cast_shadow = 0
+mesh = SubResource("Mesh_Flame")
+metadata/lamp_name = "Sabha Mandap diya | West 1"
+
+[node name="MandapEastFront" type="MeshInstance3D" parent="DiyaFlames"]
+position = Vector3(4.802, 0.662, -2.16)
+scale = Vector3(1, 1, 1)
+cast_shadow = 0
+mesh = SubResource("Mesh_Flame")
+metadata/lamp_name = "Sabha Mandap diya | East 1"
+
+[node name="MandapWestRear" type="MeshInstance3D" parent="DiyaFlames"]
+visible = false
+position = Vector3(-4.802, 0.662, -6.9)
+scale = Vector3(1, 1, 1)
+cast_shadow = 0
+mesh = SubResource("Mesh_Flame")
+metadata/lamp_name = "Sabha Mandap diya | West 3"
+
+[node name="MandapEastRear" type="MeshInstance3D" parent="DiyaFlames"]
+visible = false
+position = Vector3(4.802, 0.662, -6.9)
+scale = Vector3(1, 1, 1)
+cast_shadow = 0
+mesh = SubResource("Mesh_Flame")
+metadata/lamp_name = "Sabha Mandap diya | East 3"
+
+[node name="EntranceDiya" type="MeshInstance3D" parent="DiyaFlames"]
+position = Vector3(1.383, 0.662, 0.14)
+scale = Vector3(1, 1, 1)
+cast_shadow = 0
+mesh = SubResource("Mesh_Flame")
+metadata/lamp_name = "Pooja storage | spare diya 1"
+
+[node name="TulsiDiya" type="MeshInstance3D" parent="DiyaFlames"]
+visible = false
+position = Vector3(6.013, 0.872, 4.664)
+scale = Vector3(1, 1, 1)
+cast_shadow = 0
+mesh = SubResource("Mesh_Flame")
+metadata/lamp_name = "Pooja storage | spare diya 2"
+
+[node name="DeepstambhMiddle1" type="MeshInstance3D" parent="DiyaFlames"]
+position = Vector3(-5.43216, 1.60016, 4.05)
+scale = Vector3(0.68, 0.68, 0.68)
+cast_shadow = 0
+mesh = SubResource("Mesh_Flame")
+metadata/lamp_name = "Deepstambh | brass diya holder tier 2 cup 1"
+
+[node name="DeepstambhMiddle5" type="MeshInstance3D" parent="DiyaFlames"]
+position = Vector3(-5.83392, 1.60016, 4.282)
+scale = Vector3(0.68, 0.68, 0.68)
+cast_shadow = 0
+mesh = SubResource("Mesh_Flame")
+metadata/lamp_name = "Deepstambh | brass diya holder tier 2 cup 5"
+
+[node name="DeepstambhUpper3" type="MeshInstance3D" parent="DiyaFlames"]
+position = Vector3(-5.81842, 2.03016, 3.8449)
+scale = Vector3(0.68, 0.68, 0.68)
+cast_shadow = 0
+mesh = SubResource("Mesh_Flame")
+metadata/lamp_name = "Deepstambh | brass diya holder tier 3 cup 3"
+
+[node name="DeepstambhUpper6" type="MeshInstance3D" parent="DiyaFlames"]
+position = Vector3(-5.58158, 2.03016, 4.2551)
+scale = Vector3(0.68, 0.68, 0.68)
+cast_shadow = 0
+mesh = SubResource("Mesh_Flame")
+metadata/lamp_name = "Deepstambh | brass diya holder tier 3 cup 6"
+
+[node name="MandapEastMiddle" type="MeshInstance3D" parent="DiyaFlames"]
+visible = false
+position = Vector3(4.802, 0.662, -4.5)
+cast_shadow = 0
+mesh = SubResource("Mesh_Flame")
+metadata/lamp_name = "Sabha Mandap diya | East 2"
+
+[node name="MandapWestMiddle" type="MeshInstance3D" parent="DiyaFlames"]
+visible = false
+position = Vector3(-4.802, 0.662, -3.975)
+cast_shadow = 0
+mesh = SubResource("Mesh_Flame")
+metadata/lamp_name = "Sabha Mandap diya | West 2"
+
+[node name="ShrineNortheast" type="MeshInstance3D" parent="DiyaFlames"]
+visible = false
+position = Vector3(0.7287, 1.022, -12.9805)
+cast_shadow = 0
+mesh = SubResource("Mesh_Flame")
+metadata/lamp_name = "Garbhagriha diya | northeast"
+
+[node name="ShrineNorthwest" type="MeshInstance3D" parent="DiyaFlames"]
+visible = false
+position = Vector3(-0.747, 1.022, -12.91)
+cast_shadow = 0
+mesh = SubResource("Mesh_Flame")
+metadata/lamp_name = "Garbhagriha diya | northwest"
+
+[node name="DeepstambhMiddle2" type="MeshInstance3D" parent="DiyaFlames"]
+visible = false
+position = Vector3(-5.56608, 1.60016, 3.818)
+scale = Vector3(0.68, 0.68, 0.68)
+cast_shadow = 0
+mesh = SubResource("Mesh_Flame")
+metadata/lamp_name = "Deepstambh | brass diya holder tier 2 cup 2"
+
+[node name="DeepstambhMiddle4" type="MeshInstance3D" parent="DiyaFlames"]
+visible = false
+position = Vector3(-5.96784, 1.60016, 4.05)
+scale = Vector3(0.68, 0.68, 0.68)
+cast_shadow = 0
+mesh = SubResource("Mesh_Flame")
+metadata/lamp_name = "Deepstambh | brass diya holder tier 2 cup 4"
+
+[node name="DeepstambhMiddle6" type="MeshInstance3D" parent="DiyaFlames"]
+visible = false
+position = Vector3(-5.56608, 1.60016, 4.282)
+scale = Vector3(0.68, 0.68, 0.68)
+cast_shadow = 0
+mesh = SubResource("Mesh_Flame")
+metadata/lamp_name = "Deepstambh | brass diya holder tier 2 cup 6"

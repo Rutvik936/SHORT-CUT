@@ -11,6 +11,11 @@ const STAIR_GROUND := 15.0
 const LANDING_HEIGHT := 16.6
 const ENTRY := Rect2(-26.0, -1585.0, 18.5, 2.5)
 const RESERVE := Rect2(-29.0, -1600.0, 23.0, 22.5)
+const COURTYARD_FRONT := -1589.25
+const COURTYARD_LEVEL := 16.0
+const PREMISES_HALF_WIDTH := 9.0
+const FOUNDATION_LEVEL := 15.68
+const APPROACH_BLEND_START := -1586.0
 
 signal bell_rang
 
@@ -34,7 +39,23 @@ func terrain_height(point: Vector2, original: float) -> float:
 	var grade := lerpf(11.15, 15.0, clampf((depth - 1578.0) / 9.0, 0.0, 1.0))
 	var west := smoothstep(-29.0, -26.0, point.x)
 	var east := 1.0 - smoothstep(-8.5, -6.0, point.x)
-	return lerpf(original, grade, west * east * smoothstep(1577.5, 1580.5, depth))
+	var height := lerpf(original, grade, west * east * smoothstep(1577.5, 1580.5, depth))
+	if uses_integrated_temple():
+		var side := 1.0 - smoothstep(PREMISES_HALF_WIDTH, PREMISES_HALF_WIDTH + 1.0, absf(point.x - TEMPLE.x))
+		var approach := smoothstep(-APPROACH_BLEND_START, -COURTYARD_FRONT, depth)
+		height = lerpf(height, FOUNDATION_LEVEL, side * approach)
+	return height
+
+
+func uses_integrated_temple() -> bool:
+	return get_parent().has_node("IntegratedTemple")
+
+
+func _prop_grade(spot: Vector2) -> float:
+	if uses_integrated_temple() and spot.y <= COURTYARD_FRONT \
+			and absf(spot.x - TEMPLE.x) < PREMISES_HALF_WIDTH:
+		return COURTYARD_LEVEL
+	return ghat.grade(spot)
 
 
 func _ready() -> void:
@@ -82,11 +103,12 @@ func _physics_process(delta: float) -> void:
 		if bell.playing:
 			bell.stop()
 		return
-	bell_in -= delta
-	if bell_in <= 0.0:
-		_ring()
-	elif bell.playing:
-		_notice_bell()
+	if not sanctuary_bells or not uses_integrated_temple():
+		bell_in -= delta
+		if bell_in <= 0.0:
+			_ring()
+		elif bell.playing:
+			_notice_bell()
 	var store := safe.jungle.checkpoint
 	if store == null or not store.has_checkpoint(Loop.Checkpoints.CP5) or store.has_checkpoint(Loop.Checkpoints.CP6):
 		return
@@ -97,6 +119,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _ring() -> void:
+	if sanctuary_bells and uses_integrated_temple():
+		return
 	var tier := 0 if sanctuary_bells else clampi(loop.completed_loops, 0, 4)
 	bell.max_distance = RANGES[tier]
 	bell.volume_db = LEVELS[tier]
@@ -105,6 +129,11 @@ func _ring() -> void:
 	if not sanctuary_bells:
 		_notice_bell()
 		bell_rang.emit()
+
+
+func stop_navigation_bell() -> void:
+	sanctuary_bells = true
+	bell.stop()
 
 
 func _notice_bell() -> void:
@@ -126,14 +155,26 @@ func _build_approach() -> void:
 		var spot := Vector2(lerpf(-9.0, -11.0, index / 9.0), -1578.0 - index * 0.66)
 		_box(Vector3(spot.x, ghat.grade(spot) + 0.018, spot.y), Vector3(1.3, 0.036, 0.48), stone, false)
 	for spot: Vector2 in [Vector2(-20.5, -1587.0), Vector2(-20.5, -1590.5), Vector2(-14.8, -1588.5), Vector2(-14.8, -1592.5)]:
-		var ground := ghat.grade(spot)
+		var ground := _prop_grade(spot)
 		_box(Vector3(spot.x, ground + 0.95, spot.y), Vector3(2.0, 1.9, 2.2), rock)
 	for spot: Vector2 in [Vector2(-26, -1586), Vector2(-25, -1591), Vector2(-12, -1588), Vector2(-11, -1594), Vector2(-23, -1594)]:
-		var ground := ghat.grade(spot)
+		var ground := _prop_grade(spot)
 		_box(Vector3(spot.x, ground + 1.6, spot.y), Vector3(0.47, 3.2, 0.46), Color(0.25, 0.17, 0.11))
 		_box(Vector3(spot.x, ground + 3.1, spot.y), Vector3(2.1, 1.65, 2.0), Color(0.12, 0.25, 0.15), false)
 	for spot: Vector2 in [Vector2(-23, -1587.0), Vector2(-23, -1592.1), Vector2(-11.0, -1586.0), Vector2(-12.0, -1590.5)]:
 		_add_bush(spot)
+	if not uses_integrated_temple():
+		_build_placeholder()
+	bell = AudioStreamPlayer3D.new()
+	bell.position = Vector3(TEMPLE.x, LANDING_HEIGHT + 1.2, TEMPLE.y)
+	bell.unit_size = 25.0
+	bell.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
+	bell.stream = _bell_sample()
+	add_child(bell)
+
+
+func _build_placeholder() -> void:
+	var stone := Color(0.36, 0.33, 0.25)
 	var walkable_arrival := get_parent().has_node("TempleEscape")
 	for step in 8:
 		var rise := (step + 1) * 0.20
@@ -150,18 +191,12 @@ func _build_approach() -> void:
 	light.light_energy = 0.75
 	light.omni_range = 8.0
 	add_child(light)
-	bell = AudioStreamPlayer3D.new()
-	bell.position = light.position
-	bell.unit_size = 25.0
-	bell.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
-	bell.stream = _bell_sample()
-	add_child(bell)
 
 
 func _add_bush(spot: Vector2) -> void:
 	var bush := Bush.new()
 	bush.requires_stillness = true
-	bush.position = Vector3(spot.x, ghat.grade(spot), spot.y)
+	bush.position = Vector3(spot.x, _prop_grade(spot), spot.y)
 	add_child(bush)
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
@@ -186,7 +221,7 @@ func _add_bush(spot: Vector2) -> void:
 		var marker := Marker3D.new()
 		marker.name = item[0]
 		var offset: float = item[1]
-		marker.position = Vector3(0, ghat.grade(spot + Vector2(0, offset)) - bush.position.y + 0.13, offset)
+		marker.position = Vector3(0, _prop_grade(spot + Vector2(0, offset)) - bush.position.y + 0.13, offset)
 		bush.add_child(marker)
 	bushes.append(bush)
 

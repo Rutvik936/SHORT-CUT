@@ -1,0 +1,206 @@
+[gd_scene load_steps=17 format=3]
+
+[sub_resource type="StandardMaterial3D" id="Sari"]
+albedo_color = Color(0.46, 0.135, 0.12, 1)
+shading_mode = 0
+
+[sub_resource type="StandardMaterial3D" id="Skin"]
+albedo_color = Color(0.6, 0.365, 0.24, 1)
+shading_mode = 0
+
+[sub_resource type="StandardMaterial3D" id="Dark"]
+albedo_color = Color(0.07, 0.04, 0.05, 1)
+shading_mode = 0
+
+[sub_resource type="StandardMaterial3D" id="Eye"]
+albedo_color = Color(0.71, 0.45, 0.39, 1)
+shading_mode = 0
+
+[sub_resource type="StandardMaterial3D" id="Crack"]
+albedo_color = Color(1, 0.61, 0.19, 1)
+shading_mode = 0
+emission_enabled = true
+emission = Color(1, 0.35, 0.045, 1)
+
+[sub_resource type="StandardMaterial3D" id="Ash"]
+albedo_color = Color(0.1, 0.076, 0.085, 1)
+shading_mode = 0
+
+[sub_resource type="SphereMesh" id="SariMesh"]
+material = SubResource("Sari")
+radius = 0.25
+height = 1.46
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SkinMesh"]
+material = SubResource("Skin")
+radius = 0.15
+height = 0.36
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="HairMesh"]
+material = SubResource("Dark")
+radius = 0.173
+height = 0.40
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="EyeMesh"]
+material = SubResource("Eye")
+radius = 0.027
+height = 0.044
+radial_segments = 8
+rings = 4
+
+[sub_resource type="SphereMesh" id="MouthMesh"]
+material = SubResource("Dark")
+radius = 0.035
+height = 0.054
+radial_segments = 8
+rings = 4
+
+[sub_resource type="BoxMesh" id="ArmMesh"]
+material = SubResource("Skin")
+size = Vector3(0.11, 0.10, 1.0)
+
+[sub_resource type="BoxMesh" id="PalmMesh"]
+material = SubResource("Skin")
+size = Vector3(0.12, 0.08, 0.10)
+
+[sub_resource type="BoxMesh" id="CrackMesh"]
+material = SubResource("Crack")
+size = Vector3(0.019, 0.17, 0.019)
+
+[sub_resource type="BoxMesh" id="AshMesh"]
+material = SubResource("Ash")
+size = Vector3(0.058, 0.058, 0.058)
+
+[sub_resource type="MultiMesh" id="AshBatch"]
+resource_local_to_scene = true
+transform_format = 1
+mesh = SubResource("AshMesh")
+
+[node name="HaveliFinalPresentation" type="Node3D"]
+
+[node name="Mother" type="Node3D" parent="."]
+visible = false
+
+[node name="Sari" type="MeshInstance3D" parent="Mother"]
+position = Vector3(0, 0.74, 0)
+cast_shadow = 0
+mesh = SubResource("SariMesh")
+scale = Vector3(1.15, 1, 0.68)
+
+[node name="Shoulder" type="MeshInstance3D" parent="Mother"]
+position = Vector3(0.16, 1.06, 0)
+cast_shadow = 0
+mesh = SubResource("SariMesh")
+scale = Vector3(0.39, 0.35, 0.74)
+rotation = Vector3(0, 0, -0.24)
+
+[node name="Hair" type="MeshInstance3D" parent="Mother"]
+position = Vector3(0, 1.56, 0.023)
+cast_shadow = 0
+mesh = SubResource("HairMesh")
+
+[node name="Face" type="MeshInstance3D" parent="Mother"]
+position = Vector3(0, 1.54, -0.051)
+cast_shadow = 0
+mesh = SubResource("SkinMesh")
+
+[node name="Bindi" type="MeshInstance3D" parent="Mother"]
+position = Vector3(0, 1.6, -0.18)
+cast_shadow = 0
+mesh = SubResource("EyeMesh")
+scale = Vector3(0.48, 0.52, 0.3)
+
+[node name="FaceEffects" type="Node3D" parent="."]
+visible = false
+
+[node name="LeftEye" type="MeshInstance3D" parent="FaceEffects"]
+position = Vector3(-0.064, 1.55, -0.143)
+cast_shadow = 0
+mesh = SubResource("EyeMesh")
+
+[node name="RightEye" type="MeshInstance3D" parent="FaceEffects"]
+position = Vector3(0.064, 1.55, -0.143)
+cast_shadow = 0
+mesh = SubResource("EyeMesh")
+
+[node name="Mouth" type="MeshInstance3D" parent="FaceEffects"]
+position = Vector3(0, 1.47, -0.163)
+cast_shadow = 0
+mesh = SubResource("MouthMesh")
+scale = Vector3(1.3, 0.42, 0.33)
+
+[node name="Cracks" type="Node3D" parent="."]
+visible = false
+
+[node name="Fracture0" type="MeshInstance3D" parent="Cracks"]
+position = Vector3(-0.026, 1.43, -0.18)
+cast_shadow = 0
+mesh = SubResource("CrackMesh")
+rotation = Vector3(0, 0, 0.35)
+
+[node name="Fracture1" type="MeshInstance3D" parent="Cracks"]
+position = Vector3(0.015, 1.29, -0.18)
+cast_shadow = 0
+mesh = SubResource("CrackMesh")
+rotation = Vector3(0, 0, -0.64)
+
+[node name="Fracture2" type="MeshInstance3D" parent="Cracks"]
+position = Vector3(0.098, 1.17, -0.205)
+cast_shadow = 0
+mesh = SubResource("CrackMesh")
+rotation = Vector3(0, 0, 0.7)
+
+[node name="Fracture3" type="MeshInstance3D" parent="Cracks"]
+position = Vector3(0.14, 1.04, -0.2)
+cast_shadow = 0
+mesh = SubResource("CrackMesh")
+rotation = Vector3(0, 0, -0.24)
+
+[node name="Fracture4" type="MeshInstance3D" parent="Cracks"]
+position = Vector3(0.02, 1.12, -0.19)
+cast_shadow = 0
+mesh = SubResource("CrackMesh")
+rotation = Vector3(0, 0, -0.53)
+
+[node name="Fracture5" type="MeshInstance3D" parent="Cracks"]
+position = Vector3(-0.082, 0.989, -0.202)
+cast_shadow = 0
+mesh = SubResource("CrackMesh")
+rotation = Vector3(0, 0, -0.45)
+
+[node name="Fracture6" type="MeshInstance3D" parent="Cracks"]
+position = Vector3(0.047, 0.87, -0.2)
+cast_shadow = 0
+mesh = SubResource("CrackMesh")
+rotation = Vector3(0, 0, 0.55)
+
+[node name="Fracture7" type="MeshInstance3D" parent="Cracks"]
+position = Vector3(-0.125, 1.29, -0.19)
+cast_shadow = 0
+mesh = SubResource("CrackMesh")
+rotation = Vector3(0, 0, -0.7)
+
+[node name="Ash" type="MultiMeshInstance3D" parent="."]
+visible = false
+cast_shadow = 0
+multimesh = SubResource("AshBatch")
+
+[node name="RutvikGrip" type="Node3D" parent="."]
+top_level = true
+visible = false
+
+[node name="Forearm" type="MeshInstance3D" parent="RutvikGrip"]
+position = Vector3(0, 0, 0)
+cast_shadow = 0
+mesh = SubResource("ArmMesh")
+
+[node name="Palm" type="MeshInstance3D" parent="RutvikGrip"]
+position = Vector3(0, 0, 0)
+cast_shadow = 0
+mesh = SubResource("PalmMesh")

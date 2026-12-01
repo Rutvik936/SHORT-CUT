@@ -1,0 +1,265 @@
+[gd_scene load_steps=30 format=3]
+
+[ext_resource type="Script" path="res://scripts/props/carryable_prop.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/chapters/haveli_fixture.gd" id="2"]
+
+[sub_resource type="StandardMaterial3D" id="Wood"]
+albedo_color = Color(0.31, 0.18, 0.10, 1)
+roughness = 0.88
+
+[sub_resource type="StandardMaterial3D" id="Water"]
+albedo_color = Color(0.22, 0.62, 0.70, 1)
+roughness = 0.48
+
+[sub_resource type="StandardMaterial3D" id="Cap"]
+albedo_color = Color(0.77, 0.86, 0.84, 1)
+
+[sub_resource type="CylinderMesh" id="Bottle"]
+material = SubResource("Water")
+top_radius = 0.066
+bottom_radius = 0.071
+height = 0.33
+radial_segments = 12
+
+[sub_resource type="CylinderMesh" id="BottleCap"]
+material = SubResource("Cap")
+top_radius = 0.047
+bottom_radius = 0.047
+height = 0.061
+radial_segments = 12
+
+[sub_resource type="BoxShape3D" id="BottleShape"]
+size = Vector3(0.25, 0.40, 0.25)
+
+[sub_resource type="BoxShape3D" id="ChairShape"]
+size = Vector3(0.64, 1.1, 0.7)
+
+[sub_resource type="BoxMesh" id="ChairPart0"]
+material = SubResource("Wood")
+size = Vector3(0.64, 0.12, 0.68)
+
+[sub_resource type="BoxMesh" id="ChairPart1"]
+material = SubResource("Wood")
+size = Vector3(0.64, 0.55, 0.12)
+
+[sub_resource type="BoxMesh" id="ChairPart2"]
+material = SubResource("Wood")
+size = Vector3(0.11, 0.52, 0.11)
+
+[sub_resource type="BoxMesh" id="ChairPart3"]
+material = SubResource("Wood")
+size = Vector3(0.11, 0.52, 0.11)
+
+[sub_resource type="BoxMesh" id="ChairPart4"]
+material = SubResource("Wood")
+size = Vector3(0.11, 0.52, 0.11)
+
+[sub_resource type="BoxMesh" id="ChairPart5"]
+material = SubResource("Wood")
+size = Vector3(0.11, 0.52, 0.11)
+
+[sub_resource type="BoxShape3D" id="HeavyTableShape"]
+size = Vector3(2, 0.9, 1.12)
+
+[sub_resource type="BoxMesh" id="HeavyTablePart0"]
+material = SubResource("Wood")
+size = Vector3(2, 0.14, 1.12)
+
+[sub_resource type="BoxMesh" id="HeavyTablePart1"]
+material = SubResource("Wood")
+size = Vector3(0.19, 0.77, 0.19)
+
+[sub_resource type="BoxMesh" id="HeavyTablePart2"]
+material = SubResource("Wood")
+size = Vector3(0.19, 0.77, 0.19)
+
+[sub_resource type="BoxMesh" id="HeavyTablePart3"]
+material = SubResource("Wood")
+size = Vector3(0.19, 0.77, 0.19)
+
+[sub_resource type="BoxMesh" id="HeavyTablePart4"]
+material = SubResource("Wood")
+size = Vector3(0.19, 0.77, 0.19)
+
+[sub_resource type="BoxShape3D" id="BenchShape"]
+size = Vector3(1.8, 0.7, 0.7)
+
+[sub_resource type="BoxShape3D" id="BenchSeatCollision"]
+size = Vector3(1.8, 0.14, 0.7)
+
+[sub_resource type="BoxShape3D" id="BenchLegCollision"]
+size = Vector3(0.20, 0.56, 0.55)
+
+[sub_resource type="BoxShape3D" id="BenchBeamCollision"]
+size = Vector3(1.48, 0.12, 0.14)
+
+[sub_resource type="BoxMesh" id="BenchPart0"]
+material = SubResource("Wood")
+size = Vector3(1.8, 0.14, 0.7)
+
+[sub_resource type="BoxMesh" id="BenchPart1"]
+material = SubResource("Wood")
+size = Vector3(0.2, 0.56, 0.55)
+
+[sub_resource type="BoxMesh" id="BenchPart2"]
+material = SubResource("Wood")
+size = Vector3(0.2, 0.56, 0.55)
+
+[sub_resource type="BoxMesh" id="BenchPart3"]
+material = SubResource("Wood")
+size = Vector3(1.48, 0.12, 0.14)
+
+[node name="HaveliBossArena" type="Node3D"]
+
+[node name="Chair" type="RigidBody3D" parent="."]
+position = Vector3(-3.5, 0.575, 5.65)
+mass = 6.0
+continuous_cd = true
+max_contacts_reported = 4
+contact_monitor = true
+freeze = true
+script = ExtResource("1")
+metadata/carry_enabled = false
+
+[node name="Collision" type="CollisionShape3D" parent="Chair"]
+shape = SubResource("ChairShape")
+
+[node name="Wood0" type="MeshInstance3D" parent="Chair"]
+position = Vector3(0, -0.035, 0)
+mesh = SubResource("ChairPart0")
+
+[node name="Wood1" type="MeshInstance3D" parent="Chair"]
+position = Vector3(0, 0.275, 0.29)
+mesh = SubResource("ChairPart1")
+
+[node name="Wood2" type="MeshInstance3D" parent="Chair"]
+position = Vector3(-0.26, -0.29, -0.27)
+mesh = SubResource("ChairPart2")
+
+[node name="Wood3" type="MeshInstance3D" parent="Chair"]
+position = Vector3(0.26, -0.29, -0.27)
+mesh = SubResource("ChairPart3")
+
+[node name="Wood4" type="MeshInstance3D" parent="Chair"]
+position = Vector3(-0.26, -0.29, 0.27)
+mesh = SubResource("ChairPart4")
+
+[node name="Wood5" type="MeshInstance3D" parent="Chair"]
+position = Vector3(0.26, -0.29, 0.27)
+mesh = SubResource("ChairPart5")
+
+[node name="HeavyTable" type="RigidBody3D" parent="."]
+position = Vector3(0, 0.475, 13.1)
+mass = 34.0
+continuous_cd = true
+max_contacts_reported = 4
+contact_monitor = true
+freeze = true
+
+[node name="Collision" type="CollisionShape3D" parent="HeavyTable"]
+shape = SubResource("HeavyTableShape")
+
+[node name="Wood0" type="MeshInstance3D" parent="HeavyTable"]
+position = Vector3(0, 0.38, 0)
+mesh = SubResource("HeavyTablePart0")
+
+[node name="Wood1" type="MeshInstance3D" parent="HeavyTable"]
+position = Vector3(-0.82, -0.065, -0.42)
+mesh = SubResource("HeavyTablePart1")
+
+[node name="Wood2" type="MeshInstance3D" parent="HeavyTable"]
+position = Vector3(0.82, -0.065, -0.42)
+mesh = SubResource("HeavyTablePart2")
+
+[node name="Wood3" type="MeshInstance3D" parent="HeavyTable"]
+position = Vector3(-0.82, -0.065, 0.42)
+mesh = SubResource("HeavyTablePart3")
+
+[node name="Wood4" type="MeshInstance3D" parent="HeavyTable"]
+position = Vector3(0.82, -0.065, 0.42)
+mesh = SubResource("HeavyTablePart4")
+
+[node name="Bench" type="RigidBody3D" parent="."]
+position = Vector3(3.5, 0.375, 5.65)
+mass = 11.0
+continuous_cd = true
+max_contacts_reported = 4
+contact_monitor = true
+freeze = true
+script = ExtResource("1")
+metadata/carry_enabled = false
+
+[node name="Collision" type="CollisionShape3D" parent="Bench"]
+shape = SubResource("BenchShape")
+
+[node name="RestCollision" type="CollisionShape3D" parent="Bench"]
+position = Vector3(0, 0.28, 0)
+shape = SubResource("BenchSeatCollision")
+disabled = true
+
+[node name="RestCollision1" type="CollisionShape3D" parent="Bench"]
+position = Vector3(-0.65, -0.07, 0)
+shape = SubResource("BenchLegCollision")
+disabled = true
+
+[node name="RestCollision2" type="CollisionShape3D" parent="Bench"]
+position = Vector3(0.65, -0.07, 0)
+shape = SubResource("BenchLegCollision")
+disabled = true
+
+[node name="RestCollision3" type="CollisionShape3D" parent="Bench"]
+position = Vector3(0, -0.01, 0)
+shape = SubResource("BenchBeamCollision")
+disabled = true
+
+[node name="Wood0" type="MeshInstance3D" parent="Bench"]
+position = Vector3(0, 0.28, 0)
+mesh = SubResource("BenchPart0")
+
+[node name="Wood1" type="MeshInstance3D" parent="Bench"]
+position = Vector3(-0.65, -0.07, 0)
+mesh = SubResource("BenchPart1")
+
+[node name="Wood2" type="MeshInstance3D" parent="Bench"]
+position = Vector3(0.65, -0.07, 0)
+mesh = SubResource("BenchPart2")
+
+[node name="Wood3" type="MeshInstance3D" parent="Bench"]
+position = Vector3(0, -0.01, 0)
+mesh = SubResource("BenchPart3")
+
+[node name="Water0" type="Area3D" parent="."]
+position = Vector3(4.35, 0.22, 11.7)
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("2")
+
+[node name="Collision" type="CollisionShape3D" parent="Water0"]
+shape = SubResource("BottleShape")
+
+[node name="Bottle" type="MeshInstance3D" parent="Water0"]
+mesh = SubResource("Bottle")
+
+[node name="Cap" type="MeshInstance3D" parent="Water0"]
+position = Vector3(0, 0.181, 0)
+mesh = SubResource("BottleCap")
+
+[node name="Water1" type="Area3D" parent="."]
+position = Vector3(4.35, 0.22, 12.95)
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("2")
+
+[node name="Collision" type="CollisionShape3D" parent="Water1"]
+shape = SubResource("BottleShape")
+
+[node name="Bottle" type="MeshInstance3D" parent="Water1"]
+mesh = SubResource("Bottle")
+
+[node name="Cap" type="MeshInstance3D" parent="Water1"]
+position = Vector3(0, 0.181, 0)
+mesh = SubResource("BottleCap")

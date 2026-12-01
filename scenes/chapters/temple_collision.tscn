@@ -1,0 +1,352 @@
+[gd_scene format=3]
+
+[sub_resource type="BoxShape3D" id="Box_CourtyardAndTerrace"]
+size = Vector3(18, 0.12, 24)
+
+[sub_resource type="BoxShape3D" id="Box_EntranceLanding"]
+size = Vector3(3, 0.12, 0.3)
+
+[sub_resource type="BoxShape3D" id="Box_MandapAndSanctumPassage"]
+size = Vector3(10, 0.12, 9.5)
+
+[sub_resource type="BoxShape3D" id="Box_Garbhagriha"]
+size = Vector3(5, 0.12, 4)
+
+[sub_resource type="BoxShape3D" id="Box_WestRoomAndSill"]
+size = Vector3(4, 0.12, 2.5)
+
+[sub_resource type="BoxShape3D" id="Box_WestFacade"]
+size = Vector3(4.3, 3, 0.46)
+
+[sub_resource type="BoxShape3D" id="Box_WestOpenDoorLeaf"]
+size = Vector3(1.16, 2.46, 0.061)
+
+[sub_resource type="BoxShape3D" id="Box_WestHallEntranceReturn"]
+size = Vector3(0.5, 3.04, 0.54)
+
+[sub_resource type="BoxShape3D" id="Box_WestHallSideWall"]
+size = Vector3(0.5, 3.04, 6.26)
+
+[sub_resource type="BoxShape3D" id="Box_WestWingDoorLintel"]
+size = Vector3(0.5, 0.9, 1.2)
+
+[sub_resource type="BoxShape3D" id="Box_WestMandapRearPartition"]
+size = Vector3(4.7, 3, 0.5)
+
+[sub_resource type="BoxShape3D" id="Box_WestSanctumFrontWall"]
+size = Vector3(1.7, 3.45, 0.5)
+
+[sub_resource type="BoxShape3D" id="Box_WestSanctumSideWall"]
+size = Vector3(0.5, 3.45, 4)
+
+[sub_resource type="BoxShape3D" id="Box_WestWingFrontWall"]
+size = Vector3(3.5, 3.22, 0.5)
+
+[sub_resource type="BoxShape3D" id="Box_WestWingExteriorWall"]
+size = Vector3(0.5, 3.22, 2.5)
+
+[sub_resource type="BoxShape3D" id="Box_SanctumBackWall"]
+size = Vector3(6, 3.45, 0.5)
+
+[sub_resource type="BoxShape3D" id="Box_SanctumLintel"]
+size = Vector3(1.6, 1.35, 1)
+
+[sub_resource type="BoxShape3D" id="Box_EntranceLintel"]
+size = Vector3(3.16, 0.3, 0.456)
+
+[sub_resource type="BoxShape3D" id="Box_West1"]
+size = Vector3(0.92, 3, 0.92)
+
+[sub_resource type="BoxShape3D" id="Box_WestRestingPlatform"]
+size = Vector3(2.04, 0.19, 0.83)
+
+[sub_resource type="BoxShape3D" id="Box_ShrineAltar"]
+size = Vector3(1.68, 0.36, 0.86)
+
+[sub_resource type="BoxShape3D" id="Box_IdolPedestal"]
+size = Vector3(1, 0.12, 0.66)
+
+[sub_resource type="BoxShape3D" id="Box_PoojaWorkingLedge"]
+size = Vector3(1.13, 0.48, 0.35)
+
+[sub_resource type="BoxShape3D" id="Box_DonationBox"]
+size = Vector3(0.348, 0.394, 0.3115)
+
+[sub_resource type="BoxShape3D" id="Box_MandapPoojaShelf"]
+size = Vector3(0.3025, 0.86, 0.62)
+
+[sub_resource type="BoxShape3D" id="Box_PanditCabinet"]
+size = Vector3(0.3505, 0.765, 0.6)
+
+[sub_resource type="BoxShape3D" id="Box_PoojaStorageShelf"]
+size = Vector3(0.4285, 0.93, 0.995)
+
+[sub_resource type="BoxShape3D" id="Box_RutvikStool"]
+size = Vector3(0.35, 0.322, 0.318)
+
+[sub_resource type="BoxShape3D" id="Box_TulsiBase"]
+size = Vector3(1.44, 0.18, 1.44)
+
+[sub_resource type="BoxShape3D" id="Box_TulsiPlanter"]
+size = Vector3(1.36, 0.67, 1.36)
+
+[sub_resource type="BoxShape3D" id="Box_DeepstambhBase"]
+size = Vector3(1.06, 0.36, 1.06)
+
+[sub_resource type="BoxShape3D" id="Box_DeepstambhShaft"]
+size = Vector3(0.62, 2.46, 0.612)
+
+[sub_resource type="BoxShape3D" id="Box_WestSideParapet"]
+size = Vector3(0.24, 0.5, 8)
+
+[sub_resource type="BoxShape3D" id="Box_WestFrontReturn"]
+size = Vector3(7.21, 0.5, 0.28)
+
+[sub_resource type="BoxShape3D" id="Box_WestEntryPier"]
+size = Vector3(0.36, 0.16, 0.44)
+
+[sub_resource type="ConvexPolygonShape3D" id="Ramp_Stairs"]
+points = PackedVector3Array(-1.5, -0.08, 1.5, 1.5, -0.08, 1.5, -1.5, 0, 1.5, 1.5, 0, 1.5, -1.5, -0.08, 0.3, 1.5, -0.08, 0.3, -1.5, 0.6, 0.3, 1.5, 0.6, 0.3)
+
+[node name="TempleCollision" type="Node3D"]
+
+[node name="Floors" type="StaticBody3D" parent="."]
+
+[node name="CourtyardAndTerrace" type="CollisionShape3D" parent="Floors"]
+position = Vector3(0, -0.06, -4)
+shape = SubResource("Box_CourtyardAndTerrace")
+
+[node name="EntranceLanding" type="CollisionShape3D" parent="Floors"]
+position = Vector3(0, 0.54, 0.15)
+shape = SubResource("Box_EntranceLanding")
+
+[node name="MandapAndSanctumPassage" type="CollisionShape3D" parent="Floors"]
+position = Vector3(0, 0.54, -4.75)
+shape = SubResource("Box_MandapAndSanctumPassage")
+
+[node name="Garbhagriha" type="CollisionShape3D" parent="Floors"]
+position = Vector3(0, 0.54, -11.5)
+shape = SubResource("Box_Garbhagriha")
+
+[node name="WestRoomAndSill" type="CollisionShape3D" parent="Floors"]
+position = Vector3(-7, 0.54, -1.75)
+shape = SubResource("Box_WestRoomAndSill")
+
+[node name="EastRoomAndSill" type="CollisionShape3D" parent="Floors"]
+position = Vector3(7, 0.54, -1.75)
+shape = SubResource("Box_WestRoomAndSill")
+
+[node name="EntranceStairs" type="CollisionShape3D" parent="Floors"]
+shape = SubResource("Ramp_Stairs")
+
+[node name="Walls" type="StaticBody3D" parent="."]
+
+[node name="WestFacade" type="CollisionShape3D" parent="Walls"]
+position = Vector3(-3.35, 2.1, -0.27)
+shape = SubResource("Box_WestFacade")
+
+[node name="WestOpenDoorLeaf" type="CollisionShape3D" parent="Walls"]
+position = Vector3(-1.805, 1.86, -0.5365)
+shape = SubResource("Box_WestOpenDoorLeaf")
+
+[node name="WestHallEntranceReturn" type="CollisionShape3D" parent="Walls"]
+position = Vector3(-5.25, 2.08, -0.77)
+shape = SubResource("Box_WestHallEntranceReturn")
+
+[node name="WestHallSideWall" type="CollisionShape3D" parent="Walls"]
+position = Vector3(-5.25, 2.08, -5.37)
+shape = SubResource("Box_WestHallSideWall")
+
+[node name="WestWingDoorLintel" type="CollisionShape3D" parent="Walls"]
+position = Vector3(-5.25, 3.15, -1.64)
+shape = SubResource("Box_WestWingDoorLintel")
+
+[node name="WestMandapRearPartition" type="CollisionShape3D" parent="Walls"]
+position = Vector3(-3.15, 2.1, -8.75)
+shape = SubResource("Box_WestMandapRearPartition")
+
+[node name="WestSanctumFrontWall" type="CollisionShape3D" parent="Walls"]
+position = Vector3(-1.65, 2.325, -9.25)
+shape = SubResource("Box_WestSanctumFrontWall")
+
+[node name="WestSanctumSideWall" type="CollisionShape3D" parent="Walls"]
+position = Vector3(-2.75, 2.325, -11.5)
+shape = SubResource("Box_WestSanctumSideWall")
+
+[node name="WestWingFrontWall" type="CollisionShape3D" parent="Walls"]
+position = Vector3(-7.25, 1.61, -0.25)
+shape = SubResource("Box_WestWingFrontWall")
+
+[node name="WestWingRearWall" type="CollisionShape3D" parent="Walls"]
+position = Vector3(-7.25, 1.61, -3.25)
+shape = SubResource("Box_WestWingFrontWall")
+
+[node name="WestWingExteriorWall" type="CollisionShape3D" parent="Walls"]
+position = Vector3(-8.75, 1.61, -1.75)
+shape = SubResource("Box_WestWingExteriorWall")
+
+[node name="EastFacade" type="CollisionShape3D" parent="Walls"]
+position = Vector3(3.35, 2.1, -0.27)
+shape = SubResource("Box_WestFacade")
+
+[node name="EastOpenDoorLeaf" type="CollisionShape3D" parent="Walls"]
+position = Vector3(1.805, 1.86, -0.5365)
+shape = SubResource("Box_WestOpenDoorLeaf")
+
+[node name="EastHallEntranceReturn" type="CollisionShape3D" parent="Walls"]
+position = Vector3(5.25, 2.08, -0.77)
+shape = SubResource("Box_WestHallEntranceReturn")
+
+[node name="EastHallSideWall" type="CollisionShape3D" parent="Walls"]
+position = Vector3(5.25, 2.08, -5.37)
+shape = SubResource("Box_WestHallSideWall")
+
+[node name="EastWingDoorLintel" type="CollisionShape3D" parent="Walls"]
+position = Vector3(5.25, 3.15, -1.64)
+shape = SubResource("Box_WestWingDoorLintel")
+
+[node name="EastMandapRearPartition" type="CollisionShape3D" parent="Walls"]
+position = Vector3(3.15, 2.1, -8.75)
+shape = SubResource("Box_WestMandapRearPartition")
+
+[node name="EastSanctumFrontWall" type="CollisionShape3D" parent="Walls"]
+position = Vector3(1.65, 2.325, -9.25)
+shape = SubResource("Box_WestSanctumFrontWall")
+
+[node name="EastSanctumSideWall" type="CollisionShape3D" parent="Walls"]
+position = Vector3(2.75, 2.325, -11.5)
+shape = SubResource("Box_WestSanctumSideWall")
+
+[node name="EastWingFrontWall" type="CollisionShape3D" parent="Walls"]
+position = Vector3(7.25, 1.61, -0.25)
+shape = SubResource("Box_WestWingFrontWall")
+
+[node name="EastWingRearWall" type="CollisionShape3D" parent="Walls"]
+position = Vector3(7.25, 1.61, -3.25)
+shape = SubResource("Box_WestWingFrontWall")
+
+[node name="EastWingExteriorWall" type="CollisionShape3D" parent="Walls"]
+position = Vector3(8.75, 1.61, -1.75)
+shape = SubResource("Box_WestWingExteriorWall")
+
+[node name="SanctumBackWall" type="CollisionShape3D" parent="Walls"]
+position = Vector3(0, 2.325, -13.75)
+shape = SubResource("Box_SanctumBackWall")
+
+[node name="SanctumLintel" type="CollisionShape3D" parent="Walls"]
+position = Vector3(0, 3.375, -9)
+shape = SubResource("Box_SanctumLintel")
+
+[node name="EntranceLintel" type="CollisionShape3D" parent="Walls"]
+position = Vector3(0, 3.45, -0.272)
+shape = SubResource("Box_EntranceLintel")
+
+[node name="Pillars" type="StaticBody3D" parent="."]
+
+[node name="West1" type="CollisionShape3D" parent="Pillars"]
+position = Vector3(-2.6, 2.1, -2.1)
+shape = SubResource("Box_West1")
+
+[node name="West2" type="CollisionShape3D" parent="Pillars"]
+position = Vector3(-2.6, 2.1, -4.5)
+shape = SubResource("Box_West1")
+
+[node name="West3" type="CollisionShape3D" parent="Pillars"]
+position = Vector3(-2.6, 2.1, -6.9)
+shape = SubResource("Box_West1")
+
+[node name="East1" type="CollisionShape3D" parent="Pillars"]
+position = Vector3(2.6, 2.1, -2.1)
+shape = SubResource("Box_West1")
+
+[node name="East2" type="CollisionShape3D" parent="Pillars"]
+position = Vector3(2.6, 2.1, -4.5)
+shape = SubResource("Box_West1")
+
+[node name="East3" type="CollisionShape3D" parent="Pillars"]
+position = Vector3(2.6, 2.1, -6.9)
+shape = SubResource("Box_West1")
+
+[node name="SolidProps" type="StaticBody3D" parent="."]
+
+[node name="WestRestingPlatform" type="CollisionShape3D" parent="SolidProps"]
+position = Vector3(-7.02, 0.695, -2.475)
+shape = SubResource("Box_WestRestingPlatform")
+
+[node name="EastRestingPlatform" type="CollisionShape3D" parent="SolidProps"]
+position = Vector3(7.02, 0.695, -2.475)
+shape = SubResource("Box_WestRestingPlatform")
+
+[node name="ShrineAltar" type="CollisionShape3D" parent="SolidProps"]
+position = Vector3(0, 0.78, -12.61)
+shape = SubResource("Box_ShrineAltar")
+
+[node name="IdolPedestal" type="CollisionShape3D" parent="SolidProps"]
+position = Vector3(0, 1.02, -12.61)
+shape = SubResource("Box_IdolPedestal")
+
+[node name="PoojaWorkingLedge" type="CollisionShape3D" parent="SolidProps"]
+position = Vector3(1.535, 0.84, -12.355)
+shape = SubResource("Box_PoojaWorkingLedge")
+
+[node name="DonationBox" type="CollisionShape3D" parent="SolidProps"]
+position = Vector3(4.8, 0.797, -0.67075)
+shape = SubResource("Box_DonationBox")
+
+[node name="MandapPoojaShelf" type="CollisionShape3D" parent="SolidProps"]
+position = Vector3(-4.82375, 1.03, -4.5)
+shape = SubResource("Box_MandapPoojaShelf")
+
+[node name="PanditCabinet" type="CollisionShape3D" parent="SolidProps"]
+position = Vector3(-8.26875, 0.9825, -2.48)
+shape = SubResource("Box_PanditCabinet")
+
+[node name="PoojaStorageShelf" type="CollisionShape3D" parent="SolidProps"]
+position = Vector3(-8.20375, 1.065, -1.07)
+shape = SubResource("Box_PoojaStorageShelf")
+
+[node name="RutvikStool" type="CollisionShape3D" parent="SolidProps"]
+position = Vector3(8.28, 0.761, -2.442)
+shape = SubResource("Box_RutvikStool")
+
+[node name="TulsiBase" type="CollisionShape3D" parent="SolidProps"]
+position = Vector3(5.95, 0.09, 4.06)
+shape = SubResource("Box_TulsiBase")
+
+[node name="TulsiPlanter" type="CollisionShape3D" parent="SolidProps"]
+position = Vector3(5.95, 0.515, 4.06)
+shape = SubResource("Box_TulsiPlanter")
+
+[node name="DeepstambhBase" type="CollisionShape3D" parent="SolidProps"]
+position = Vector3(-5.7, 0.18, 4.05)
+shape = SubResource("Box_DeepstambhBase")
+
+[node name="DeepstambhShaft" type="CollisionShape3D" parent="SolidProps"]
+position = Vector3(-5.7, 1.59, 4.05)
+shape = SubResource("Box_DeepstambhShaft")
+
+[node name="CourtyardWalls" type="StaticBody3D" parent="."]
+
+[node name="WestSideParapet" type="CollisionShape3D" parent="CourtyardWalls"]
+position = Vector3(-8.88, 0.25, 4)
+shape = SubResource("Box_WestSideParapet")
+
+[node name="WestFrontReturn" type="CollisionShape3D" parent="CourtyardWalls"]
+position = Vector3(-5.155, 0.25, 7.86)
+shape = SubResource("Box_WestFrontReturn")
+
+[node name="WestEntryPier" type="CollisionShape3D" parent="CourtyardWalls"]
+position = Vector3(-1.73, 0.58, 7.78)
+shape = SubResource("Box_WestEntryPier")
+
+[node name="EastSideParapet" type="CollisionShape3D" parent="CourtyardWalls"]
+position = Vector3(8.88, 0.25, 4)
+shape = SubResource("Box_WestSideParapet")
+
+[node name="EastFrontReturn" type="CollisionShape3D" parent="CourtyardWalls"]
+position = Vector3(5.155, 0.25, 7.86)
+shape = SubResource("Box_WestFrontReturn")
+
+[node name="EastEntryPier" type="CollisionShape3D" parent="CourtyardWalls"]
+position = Vector3(1.73, 0.58, 7.78)
+shape = SubResource("Box_WestEntryPier")

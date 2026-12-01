@@ -4,8 +4,10 @@ const CarryableProp = preload("res://scripts/props/carryable_prop.gd")
 const HidingSpot = preload("res://scripts/props/hiding_spot.gd")
 const Motorcycle = preload("res://scripts/vehicles/motorcycle.gd")
 const INTERACTION_ACTIONS := [&"interact", &"drop_prop", &"throw_prop", &"bike_engine"]
+const INTERACTION_AREA_LAYER := 1 << 19
 
 signal hiding_entered(spot: HidingSpot)
+signal prop_released(prop: CarryableProp, release_velocity: Vector3)
 
 @export_range(0.5, 8.0, 0.1) var interaction_distance: float = 2.5
 @export_range(0.5, 3.0, 0.1) var punch_distance: float = 1.4
@@ -23,6 +25,7 @@ var vehicle: Motorcycle
 var encounter_primary: Callable
 var encounter_action: Callable
 var ambient_prompt: Callable
+var interaction_area_mask := 0
 var encounter_vehicle_blocked := false
 var _vehicle_collision: Vector2i
 var _pending_actions: Array[StringName] = []
@@ -37,6 +40,8 @@ func has_vehicle() -> bool:
 
 
 func queue_input(event: InputEvent) -> bool:
+	if not is_physics_processing():
+		return false
 	for action: StringName in INTERACTION_ACTIONS:
 		if event.is_action_pressed(action):
 			if action == &"throw_prop":
@@ -50,6 +55,8 @@ func queue_input(event: InputEvent) -> bool:
 
 func _physics_process(_delta: float) -> void:
 	for action in _pending_actions:
+		if not is_physics_processing():
+			break
 		if encounter_action.is_valid() and encounter_action.call(action):
 			continue
 		if has_vehicle():
@@ -66,16 +73,27 @@ func _physics_process(_delta: float) -> void:
 			&"punch": _punch()
 	_pending_actions.clear()
 
+	if not is_physics_processing():
+		return
 	var can_release := is_instance_valid(carried_prop) and _update_carry_pose()
 	prompt.text = _current_prompt(can_release)
 
 
-func _target(distance: float = -1.0) -> Object:
+func _target(distance: float = -1.0, include_interaction_areas := false) -> Object:
 	var origin := camera.global_position
 	var reach := interaction_distance if distance < 0.0 else distance
 	var end := origin - camera.global_basis.z * reach
 	var ray := PhysicsRayQueryParameters3D.create(origin, end, player.collision_mask, [player.get_rid()])
-	var hit := player.get_world_3d().direct_space_state.intersect_ray(ray)
+	var space := player.get_world_3d().direct_space_state
+	var hit := space.intersect_ray(ray)
+	if include_interaction_areas and interaction_area_mask != 0:
+		ray.to = hit.get("position", end)
+		ray.collision_mask = interaction_area_mask
+		ray.collide_with_bodies = false
+		ray.collide_with_areas = true
+		var area_hit := space.intersect_ray(ray)
+		if not area_hit.is_empty():
+			return area_hit.get("collider")
 	return hit.get("collider")
 
 
@@ -93,7 +111,7 @@ func _current_prompt(can_release: bool) -> String:
 	var carrying := is_instance_valid(carried_prop)
 	if is_hiding():
 		return "E  Leave hiding spot  ·  Prop held" if carrying else "E  Leave hiding spot"
-	var target := _target()
+	var target := _target(-1.0, not carrying)
 	if carrying:
 		if target is HidingSpot:
 			return "E  Hide with prop"
@@ -101,6 +119,8 @@ func _current_prompt(can_release: bool) -> String:
 			return "G  Drop   ·   Left click  Throw" if carried_prop.allows_throwing() else "G  Drop"
 		return "Prop held  ·  Move or aim into open space"
 	if target != null and target.has_method("interaction_prompt"):
+		if target is CarryableProp and not _can_pick_up(target):
+			return ""
 		return target.interaction_prompt()
 	return ambient_prompt.call() if ambient_prompt.is_valid() else ""
 
@@ -109,7 +129,7 @@ func _interact() -> void:
 	if is_hiding():
 		_leave_hiding_spot()
 		return
-	var target := _target()
+	var target := _target(-1.0, not is_instance_valid(carried_prop))
 	if is_instance_valid(carried_prop) and not target is HidingSpot:
 		return
 	if target != null and target.has_method("interact"):
@@ -119,8 +139,17 @@ func _interact() -> void:
 func pick_up(prop: CarryableProp) -> void:
 	if is_instance_valid(carried_prop) or is_hiding() or has_vehicle() or prop.is_carried:
 		return
+	if not _can_pick_up(prop):
+		return
 	carried_prop = prop
 	prop.begin_carry()
+
+
+func _can_pick_up(prop: CarryableProp) -> bool:
+	if not prop.has_meta(&"carry_enabled"):
+		return true
+	return prop.get_meta(&"carry_enabled") and (prop.sleeping or (
+		prop.linear_velocity.length_squared() < 0.0016 and prop.angular_velocity.length_squared() < 0.0016))
 
 
 func _drop_or_push() -> void:
@@ -247,8 +276,10 @@ func _update_carry_pose() -> bool:
 
 func _release_prop(release_velocity: Vector3) -> void:
 	if not is_hiding() and is_instance_valid(carried_prop) and _update_carry_pose():
-		carried_prop.end_carry(release_velocity)
+		var prop := carried_prop
+		prop.end_carry(release_velocity)
 		carried_prop = null
+		prop_released.emit(prop, release_velocity)
 
 
 func enter_hiding_spot(spot: HidingSpot) -> void:
