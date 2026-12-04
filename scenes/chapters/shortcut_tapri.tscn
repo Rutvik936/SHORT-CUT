@@ -414,7 +414,7 @@ shadow_enabled = false
 
 [node name="Headlight" type="SpotLight3D" parent="."]
 visible = false
-position = Vector3(0, 1.04, -0.78)
+position = Vector3(0, 0.907, -0.78)
 rotation_degrees = Vector3(-9, 0, 0)
 spot_range = 18.0
 spot_angle = 32.0
