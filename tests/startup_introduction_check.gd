@@ -11,6 +11,7 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
+	_check(_manifest_matches_asset_folders(), "Playback manifest matches all comic assets in the approved folder and numeric order")
 	var replay := "--replay" in OS.get_cmdline_user_args()
 	var force_first_view := "--first-view" in OS.get_cmdline_user_args()
 	var config := ConfigFile.new()
@@ -41,16 +42,16 @@ func _run() -> void:
 			intro._next.pressed.emit()
 			_check(await Fixture.until(self, func(): return intro.page == Intro.Page.COMIC_FIRST + i and not intro._busy), "Manual Next reaches frame %d" % (i + 1))
 			_check(await _check_frame(intro, i, true), "Frame %d verified" % (i + 1))
-			if i == 4:
+			if Intro.COMIC_PATHS[i].get_base_dir() != Intro.COMIC_PATHS[i - 1].get_base_dir():
 				intro._previous.pressed.emit()
-				_check(await Fixture.until(self, func(): return intro.page == Intro.Page.COMIC_FIRST + 3 and not intro._busy), "Previous crosses back over the folder boundary")
+				_check(await Fixture.until(self, func(): return intro.page == Intro.Page.COMIC_FIRST + i - 1 and not intro._busy), "Previous crosses back over boundary before frame %d" % (i + 1))
 				intro._next.pressed.emit()
-				_check(await Fixture.until(self, func(): return intro.page == Intro.Page.COMIC_FIRST + 4 and not intro._busy), "Next crosses forward over the folder boundary")
-		# Exercise Previous/Next across the 4/5 folder boundary.
+				_check(await Fixture.until(self, func(): return intro.page == Intro.Page.COMIC_FIRST + i and not intro._busy), "Next crosses forward over boundary to frame %d" % (i + 1))
+		# Exercise navigation at the end of the comic as well.
 		intro._previous.pressed.emit()
-		_check(await Fixture.until(self, func(): return intro.page == Intro.Page.COMIC_FIRST + 20 and not intro._busy), "Previous returns to frame 21")
+		_check(await Fixture.until(self, func(): return intro.page == Intro.Page.COMIC_FIRST + Intro.COMIC_PATHS.size() - 2 and not intro._busy), "Previous returns from the final frame")
 		intro._next.pressed.emit()
-		_check(await Fixture.until(self, func(): return intro.page == Intro.Page.COMIC_LAST and not intro._busy), "Next returns to final frame")
+		_check(await Fixture.until(self, func(): return intro.page == Intro.Page.COMIC_FIRST + Intro.COMIC_PATHS.size() - 1 and not intro._busy), "Next returns to final frame")
 		intro._skip.pressed.emit()
 	else:
 		intro._skip.pressed.emit()
@@ -61,9 +62,9 @@ func _run() -> void:
 			intro._next.pressed.emit()
 			_check(await Fixture.until(self, func(): return intro.page == Intro.Page.COMIC_FIRST + i and not intro._busy), "Manual Next reaches frame %d" % (i + 1))
 			_check(await _check_frame(intro, i, false), "Frame %d verified" % (i + 1))
-		_check(intro._counter.text == "22 / 22" and intro._next.text == "Start Game", "Final counter and Chapter 1 action")
+		_check(intro._counter.text == "%d / %d" % [Intro.COMIC_PATHS.size(), Intro.COMIC_PATHS.size()] and intro._next.text == "Start Game", "Final counter and Chapter 1 action")
 		intro._skip.pressed.emit()
-		_check(not intro._busy and intro.page == Intro.Page.COMIC_LAST, "First viewing cannot skip at final frame")
+		_check(not intro._busy and intro.page == Intro.Page.COMIC_FIRST + Intro.COMIC_PATHS.size() - 1, "First viewing cannot skip at final frame")
 		intro._next.pressed.emit()
 	if not await Fixture.until(self, func(): return is_instance_valid(current_scene) and current_scene.get_instance_id() != menu_id):
 		_check(false, "Comic hands off to gameplay")
@@ -79,11 +80,37 @@ func _check_frame(intro: Intro, index: int, skip: bool) -> bool:
 		return false
 	var path: String = Intro.COMIC_PATHS[index]
 	var texture := load(path) as Texture2D
-	var expected := "%d / 22" % (index + 1)
+	var expected := "%d / %d" % [index + 1, Intro.COMIC_PATHS.size()]
 	var ok := texture != null and intro._art.texture.resource_path == texture.resource_path \
 		and intro._art.stretch_mode == TextureRect.STRETCH_KEEP_ASPECT_CENTERED \
 		and intro._counter.text == expected and intro._skip.disabled != skip
 	return _check(ok, "Frame %d path, aspect fit, counter and Skip state" % (index + 1))
+
+func _manifest_matches_asset_folders() -> bool:
+	var root_path := "res://assets/comic panels/Before chapter 1/"
+	var folders := ["Aaj_Ka_Kaam_Khatam_frames", "Database_Mayhem_at_the_Office_frames",
+		"Ladki se baat karna", "Rutvik_s_Office_Mission_frames", "Infotex_After-Work_Meltdown_frames"]
+	var expected: Array[String] = []
+	for folder in folders:
+		var base: String = root_path + folder
+		var files: Array[String] = []
+		for name in DirAccess.get_files_at(base):
+			if name.get_extension().to_lower() in ["png", "jpg", "jpeg", "webp"]:
+				files.append(name)
+		files.sort_custom(func(a: String, b: String): return _frame_number(a) < _frame_number(b))
+		for file in files:
+			expected.append(base + "/" + file)
+	return expected.size() > 0 and expected == Intro.COMIC_PATHS
+
+func _frame_number(file_name: String) -> int:
+	var stem := file_name.get_basename()
+	var digits := ""
+	for index in range(stem.length() - 1, -1, -1):
+		var character := stem.substr(index, 1)
+		if not character.is_valid_int():
+			break
+		digits = character + digits
+	return int(digits) if not digits.is_empty() else 0
 
 func _finish() -> void:
 	print("STARTUP_INTRO_COMPLETED passed=%d failed=%d" % [_passed, _failed])

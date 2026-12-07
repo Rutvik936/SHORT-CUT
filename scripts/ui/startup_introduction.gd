@@ -3,7 +3,7 @@ extends Control
 signal completed
 signal opened
 
-enum Page { WARNING, DISCLAIMER, COMIC_FIRST, COMIC_LAST = 23 }
+enum Page { WARNING, DISCLAIMER, COMIC_FIRST }
 
 const PREFERENCES := "user://startup_introduction.cfg"
 const WARNING_MSEC := 5000
@@ -18,6 +18,22 @@ const COMIC_PATHS := [
 	"res://assets/comic panels/Before chapter 1/Aaj_Ka_Kaam_Khatam_frames/Aaj_Ka_Kaam_Khatam_frame_002.png",
 	"res://assets/comic panels/Before chapter 1/Aaj_Ka_Kaam_Khatam_frames/Aaj_Ka_Kaam_Khatam_frame_003.png",
 	"res://assets/comic panels/Before chapter 1/Aaj_Ka_Kaam_Khatam_frames/Aaj_Ka_Kaam_Khatam_frame_004.png",
+	"res://assets/comic panels/Before chapter 1/Database_Mayhem_at_the_Office_frames/Database_Mayhem_at_the_Office_frame_001.png",
+	"res://assets/comic panels/Before chapter 1/Database_Mayhem_at_the_Office_frames/Database_Mayhem_at_the_Office_frame_002.png",
+	"res://assets/comic panels/Before chapter 1/Database_Mayhem_at_the_Office_frames/Database_Mayhem_at_the_Office_frame_003.png",
+	"res://assets/comic panels/Before chapter 1/Database_Mayhem_at_the_Office_frames/Database_Mayhem_at_the_Office_frame_004.png",
+	"res://assets/comic panels/Before chapter 1/Ladki se baat karna/ladki_001.png",
+	"res://assets/comic panels/Before chapter 1/Ladki se baat karna/ladki_002.png",
+	"res://assets/comic panels/Before chapter 1/Ladki se baat karna/ladki_003.png",
+	"res://assets/comic panels/Before chapter 1/Ladki se baat karna/ladki_004.png",
+	"res://assets/comic panels/Before chapter 1/Ladki se baat karna/ladki_005.png",
+	"res://assets/comic panels/Before chapter 1/Ladki se baat karna/ladki_006.png",
+	"res://assets/comic panels/Before chapter 1/Rutvik_s_Office_Mission_frames/Rutvik_s_Office_Mission_frame_001.png",
+	"res://assets/comic panels/Before chapter 1/Rutvik_s_Office_Mission_frames/Rutvik_s_Office_Mission_frame_002.png",
+	"res://assets/comic panels/Before chapter 1/Rutvik_s_Office_Mission_frames/Rutvik_s_Office_Mission_frame_003.png",
+	"res://assets/comic panels/Before chapter 1/Rutvik_s_Office_Mission_frames/Rutvik_s_Office_Mission_frame_004.png",
+	"res://assets/comic panels/Before chapter 1/Rutvik_s_Office_Mission_frames/Rutvik_s_Office_Mission_frame_005.png",
+	"res://assets/comic panels/Before chapter 1/Rutvik_s_Office_Mission_frames/Rutvik_s_Office_Mission_frame_006.png",
 	"res://assets/comic panels/Before chapter 1/Infotex_After-Work_Meltdown_frames/Infotex_After-Work_Meltdown_frame_001.png",
 	"res://assets/comic panels/Before chapter 1/Infotex_After-Work_Meltdown_frames/Infotex_After-Work_Meltdown_frame_002.png",
 	"res://assets/comic panels/Before chapter 1/Infotex_After-Work_Meltdown_frames/Infotex_After-Work_Meltdown_frame_003.png",
@@ -26,16 +42,6 @@ const COMIC_PATHS := [
 	"res://assets/comic panels/Before chapter 1/Infotex_After-Work_Meltdown_frames/Infotex_After-Work_Meltdown_frame_006.png",
 	"res://assets/comic panels/Before chapter 1/Infotex_After-Work_Meltdown_frames/Infotex_After-Work_Meltdown_frame_007.png",
 	"res://assets/comic panels/Before chapter 1/Infotex_After-Work_Meltdown_frames/Infotex_After-Work_Meltdown_frame_008.png",
-	"res://assets/comic panels/Before chapter 1/Database_Mayhem_at_the_Office_frames/Database_Mayhem_at_the_Office_frame_001.png",
-	"res://assets/comic panels/Before chapter 1/Database_Mayhem_at_the_Office_frames/Database_Mayhem_at_the_Office_frame_002.png",
-	"res://assets/comic panels/Before chapter 1/Database_Mayhem_at_the_Office_frames/Database_Mayhem_at_the_Office_frame_003.png",
-	"res://assets/comic panels/Before chapter 1/Database_Mayhem_at_the_Office_frames/Database_Mayhem_at_the_Office_frame_004.png",
-	"res://assets/comic panels/Before chapter 1/Rutvik_s_Office_Mission_frames/Rutvik_s_Office_Mission_frame_001.png",
-	"res://assets/comic panels/Before chapter 1/Rutvik_s_Office_Mission_frames/Rutvik_s_Office_Mission_frame_002.png",
-	"res://assets/comic panels/Before chapter 1/Rutvik_s_Office_Mission_frames/Rutvik_s_Office_Mission_frame_003.png",
-	"res://assets/comic panels/Before chapter 1/Rutvik_s_Office_Mission_frames/Rutvik_s_Office_Mission_frame_004.png",
-	"res://assets/comic panels/Before chapter 1/Rutvik_s_Office_Mission_frames/Rutvik_s_Office_Mission_frame_005.png",
-	"res://assets/comic panels/Before chapter 1/Rutvik_s_Office_Mission_frames/Rutvik_s_Office_Mission_frame_006.png",
 ]
 
 var page := Page.WARNING
@@ -147,6 +153,10 @@ func _fit_notice() -> void:
 	_notice_stack.custom_minimum_size.x = maxf(0.0, minf(TEXT_WIDTH, size.x - MARGIN * 2.0))
 
 
+func _comic_last_page() -> int:
+	return Page.COMIC_FIRST + COMIC_PATHS.size() - 1
+
+
 func _show_page() -> void:
 	_notice.visible = page < Page.COMIC_FIRST
 	_comic.visible = not _notice.visible
@@ -157,7 +167,7 @@ func _show_page() -> void:
 		_hint.modulate.a = 0.45
 	else:
 		_art.texture = ResourceLoader.load(COMIC_PATHS[page - Page.COMIC_FIRST], "", ResourceLoader.CACHE_MODE_IGNORE) as Texture2D
-		_next.text = "Start Game" if page == Page.COMIC_LAST else "Next"
+		_next.text = "Start Game" if page == _comic_last_page() else "Next"
 		_counter.text = "%d / %d" % [page - Page.COMIC_FIRST + 1, COMIC_PATHS.size()]
 		_skip.visible = _can_skip
 
@@ -224,7 +234,7 @@ func _go_previous() -> void:
 func _go_next() -> void:
 	if _busy:
 		return
-	if page < Page.COMIC_LAST:
+	if page < _comic_last_page():
 		_change_page((page + 1) as Page)
 	else:
 		_finish(true)
