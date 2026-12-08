@@ -5,10 +5,11 @@ enum Mode { PARKED, RIDING, PUSHING }
 signal obstacle_hit(body: Object)
 const DIRECT_SUPERNATURAL := &"direct_supernatural"
 const PULL_LINE := "Bhai, kaash gym kar liya hota... sirf membership lene se body nahi banti!"
+const ENGINE_WAV := "res://assets/audio/bullet_engine_loop.wav"
 
 @export var run_state: RunState
 @export var fuel_consumption_enabled := true
-@export_range(0.1, 30.0, 0.1) var max_speed := 8.0
+@export_range(0.1, 30.0, 0.1) var max_speed := 5.0
 @export_range(0.1, 30.0, 0.1) var acceleration := 4.0
 @export_range(0.1, 40.0, 0.1) var brake_rate := 12.0
 @export_range(0.1, 30.0, 0.1) var coast_rate := 3.0
@@ -45,10 +46,24 @@ var fallen := false
 var drive_power := 1.0
 var fuel_floor := 0.0
 var leave_engine_idling := false
+var _engine_audio: AudioStreamPlayer
 
 
 func _ready() -> void:
 	fuel = clampf(initial_fuel, 0.0, fuel_capacity)
+	if DisplayServer.get_name() != "headless":
+		var wav := load(ENGINE_WAV) as AudioStreamWAV if ResourceLoader.exists(ENGINE_WAV) else null
+		if wav == null:
+			var abs_path := ProjectSettings.globalize_path(ENGINE_WAV)
+			if FileAccess.file_exists(abs_path):
+				wav = AudioStreamWAV.load_from_file(abs_path)
+		if wav != null:
+			wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			_engine_audio = AudioStreamPlayer.new()
+			_engine_audio.name = "BulletEngineAudio"
+			_engine_audio.stream = wav
+			_engine_audio.volume_db = -24.0
+			add_child(_engine_audio)
 
 
 func interaction_prompt() -> String:
@@ -105,7 +120,8 @@ func capture_checkpoint() -> Dictionary:
 	return {"pose": global_transform, "fuel": fuel, "engine": engine_running,
 		"mode": mode, "speed": _speed, "velocity": velocity,
 		"fuel_consumption": fuel_consumption_enabled, "pull_humor": allow_pull_humor,
-		"reverse_exhausted": _reverse_exhausted, "manual_exhausted": _manual_exhausted}
+		"reverse_exhausted": _reverse_exhausted, "manual_exhausted": _manual_exhausted,
+		"fallen": fallen, "visual_tilt": $Visuals.rotation.z}
 
 
 func restore_checkpoint(saved: Dictionary, interactor: Node) -> void:
@@ -119,6 +135,8 @@ func restore_checkpoint(saved: Dictionary, interactor: Node) -> void:
 	velocity = saved.velocity
 	_reverse_exhausted = saved.reverse_exhausted
 	_manual_exhausted = saved.manual_exhausted
+	fallen = saved.get("fallen", false)
+	$Visuals.rotation.z = saved.get("visual_tilt", -1.08 if fallen else 0.0)
 	_blocked_exit = false
 	_operator = null
 	mode = Mode.PARKED
@@ -172,8 +190,22 @@ func _physics_process(delta: float) -> void:
 
 	var travel := get_position_delta()
 	_update_stamina(throttle > 0.0 or brake > 0.0, reversing, pulling, travel, delta)
+	_update_engine_audio(throttle)
 	if mode != Mode.PARKED:
 		_sync_player()
+
+
+func _update_engine_audio(throttle: float) -> void:
+	if _engine_audio == null:
+		return
+	if engine_running:
+		if not _engine_audio.playing:
+			_engine_audio.play()
+		var ratio := clampf(absf(_speed) / maxf(0.1, max_speed), 0.0, 1.0)
+		_engine_audio.pitch_scale = lerpf(0.85, 1.45, maxf(ratio, throttle * 0.45))
+		_engine_audio.volume_db = lerpf(-24.0, -18.0, maxf(ratio, throttle * 0.5))
+	elif _engine_audio.playing:
+		_engine_audio.stop()
 
 
 func _update_riding(throttle: float, brake: float, delta: float) -> void:
@@ -257,6 +289,9 @@ func _sync_player() -> void:
 
 
 func _try_leave() -> void:
+	if _operator == null:
+		mode = Mode.PARKED
+		return
 	for marker: Marker3D in exits.get_children():
 		if _operator.try_leave_vehicle(marker.global_position):
 			_speed = 0.0
