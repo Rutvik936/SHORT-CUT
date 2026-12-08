@@ -1,0 +1,39 @@
+[gd_resource type="Environment" format=3 uid="uid://da01lb30cdyt"]
+
+[ext_resource type="Shader" uid="uid://cckpp6ee2r6or" path="res://assets/shaders/urban_night_8pm_sky.gdshader" id="1_sky_shader"]
+[ext_resource type="Texture2D" path="res://assets/textures/sahyadri_night_backdrop.jpg" id="2_mountain_tex"]
+
+[sub_resource type="ShaderMaterial" id="Night8PMSkyMaterial"]
+shader = ExtResource("1_sky_shader")
+shader_parameter/zenith_color = Color(0.014, 0.025, 0.062, 1)
+shader_parameter/mid_sky_color = Color(0.024, 0.044, 0.098, 1)
+shader_parameter/horizon_haze_color = Color(0.082, 0.102, 0.154, 1)
+shader_parameter/ground_color = Color(0.02, 0.025, 0.038, 1)
+shader_parameter/star_intensity = 0.85
+shader_parameter/mountain_panorama = ExtResource("2_mountain_tex")
+shader_parameter/mountain_strength = 0.92
+
+[sub_resource type="Sky" id="Sky"]
+sky_material = SubResource("Night8PMSkyMaterial")
+radiance_size = 1
+
+[resource]
+background_mode = 2
+sky = SubResource("Sky")
+ambient_light_source = 2
+ambient_light_color = Color(0.52, 0.64, 0.88, 1)
+ambient_light_energy = 0.25
+reflected_light_source = 2
+tonemap_mode = 2
+tonemap_white = 1.5
+glow_enabled = true
+glow_bloom = 0.04
+glow_hdr_threshold = 1.15
+fog_enabled = true
+fog_light_color = Color(0.055, 0.08, 0.135, 1)
+fog_density = 0.0065
+fog_sky_affect = 0.28
+adjustment_enabled = true
+adjustment_brightness = 1.02
+adjustment_contrast = 1.06
+adjustment_saturation = 1.08

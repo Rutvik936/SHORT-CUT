@@ -18,7 +18,6 @@ const HORN_STREAMS := [
 	"res://assets/audio/traffic_horn_02.wav",
 ]
 const ENGINE_STREAM := "res://assets/audio/traffic_engine_loop.wav"
-const BACKDROP_TEX := "res://assets/textures/sahyadri_night_backdrop.jpg"
 
 var bike: Motorcycle
 var player: CharacterBody3D
@@ -30,7 +29,6 @@ var sign_node: Node3D
 var alternate_route_clear := true
 var shortcut_reached := false
 
-var _backdrop_ring: MeshInstance3D
 var _jam_container: Node3D
 var _jam_dialogue_shown := false
 var _alt_dialogue_shown := false
@@ -55,7 +53,7 @@ func setup(target_bike: Motorcycle, target_player: CharacterBody3D, subtitle_cal
 	_build_main_road_jam()
 	_build_distant_jam_illusion()
 	_build_alternate_route_scenery()
-	_build_mountain_backdrop()
+	_build_middle_distance_hills()
 	_build_audio()
 
 
@@ -78,13 +76,6 @@ func _physics_process(delta: float) -> void:
 		_step_jam_vehicles(delta)
 	_step_audio()
 	_check_player_progression()
-
-
-func _process(_delta: float) -> void:
-	if _backdrop_ring != null:
-		var cam := get_viewport().get_camera_3d()
-		if cam != null:
-			_backdrop_ring.global_position = Vector3(cam.global_position.x, 8.0, cam.global_position.z)
 
 
 func _active_position() -> Vector3:
@@ -143,23 +134,29 @@ func _build_road_network() -> void:
 		_static_box(self, "ApproachCurb", Vector3(-453.0, 0.08, 16.0 + z_sign * 3.61), Vector3(26.0, 0.20, 0.22), curb_mat)
 		add_child(_box(Vector3(26.0, 0.012, 0.14), Vector3(-453.0, 0.008, 16.0 + z_sign * 3.32), edge_mat))
 
-	# 2. Smooth curved Y-fork ribbons (continuous 8-segment Bezier sweeps -> zero sharp seams!).
+	# 2. Unified Y-junction asphalt surface (zero overlapping road decks!).
 	var dash_transforms: Array[Transform3D] = []
 	for x in range(-442, -465, -5):
 		dash_transforms.append(Transform3D(Basis.IDENTITY, Vector3(float(x), 0.010, 16.0)))
 
-	# Left Main Road Curve: (-466, 16.0) -> (-516, 40.0), width 7.0 m
-	_build_curved_ribbon("MainForkCurve",
-		Vector2(-466.0, 16.0), Vector2(-484.0, 16.0), Vector2(-498.0, 40.0), Vector2(-516.0, 40.0),
-		7.0, 10, asphalt, edge_mat, curb_mat, true, dash_transforms)
+	# Shared Y-throat (-466..-477) flaring smoothly from 7.0 m to 11.2 m wide.
+	_build_strip_between("YThroat",
+		[Vector2(-466.0, 19.5), Vector2(-471.5, 20.3), Vector2(-477.0, 21.6)],
+		[Vector2(-466.0, 12.5), Vector2(-471.5, 11.7), Vector2(-477.0, 10.4)],
+		asphalt, edge_mat, curb_mat, true, true, true, dash_transforms, false)
 
-	# Right Alternate Route Curve: (-466, 16.0) -> (-516, -8.0), width 6.4 m
-	_build_curved_ribbon("AltForkCurve",
-		Vector2(-466.0, 16.0), Vector2(-484.0, 16.0), Vector2(-498.0, -8.0), Vector2(-516.0, -8.0),
-		6.4, 10, alt_asphalt, edge_mat, curb_mat, false, dash_transforms)
+	# Left Main Road Fork (-477..-516) with non-overlapping Bezier outer & inner edges.
+	var main_outer := _sample_bezier(Vector2(-477.0, 21.6), Vector2(-490.0, 25.0), Vector2(-503.0, 43.5), Vector2(-516.0, 43.5), 10)
+	var main_inner := _sample_bezier(Vector2(-477.0, 16.0), Vector2(-488.0, 19.5), Vector2(-501.0, 36.5), Vector2(-516.0, 36.5), 10)
+	_build_strip_between("MainFork", main_outer, main_inner, asphalt, edge_mat, curb_mat, true, true, true, dash_transforms, true)
 
-	# 3. Tapered Triangular Divider Island cleanly inside the Y-split (-475..-489, Z = 16.0).
-	_build_triangular_island(curb_mat, fp_mat)
+	# Right Alternate Route Fork (-477..-516) with non-overlapping Bezier outer & inner edges.
+	var alt_inner := _sample_bezier(Vector2(-477.0, 16.0), Vector2(-488.0, 12.5), Vector2(-501.0, -4.8), Vector2(-516.0, -4.8), 10)
+	var alt_outer := _sample_bezier(Vector2(-477.0, 10.4), Vector2(-490.0, 7.0), Vector2(-503.0, -11.2), Vector2(-516.0, -11.2), 10)
+	_build_strip_between("AltFork", alt_inner, alt_outer, alt_asphalt, edge_mat, curb_mat, false, true, true, dash_transforms, true)
+
+	# 3. Exact-fitting Tapered Triangular Divider Island between MainFork inner and AltFork inner.
+	_build_triangular_island(main_inner, alt_inner, curb_mat, ground_mat)
 
 	# 4. Straight Main Road (-516, 40.0) -> (-710, 40.0).
 	_static_box(self, "MainStraightRoad", Vector3(-613.0, -0.10, 40.0), Vector3(194.0, 0.20, 7.0), asphalt)
@@ -199,33 +196,25 @@ func _build_road_network() -> void:
 	add_child(dash_mmi)
 
 
-func _build_curved_ribbon(prefix: String, p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2,
-		width: float, segments: int, road_mat: Material, edge_mat: Material, curb_mat: Material,
-		add_curbs: bool, dash_transforms: Array[Transform3D]) -> void:
+func _sample_bezier(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, segments: int) -> Array[Vector2]:
 	var pts: Array[Vector2] = []
 	for i in segments + 1:
-		var t := float(i) / float(segments)
-		pts.append(p0.bezier_interpolate(p1, p2, p3, t))
+		pts.append(p0.bezier_interpolate(p1, p2, p3, float(i) / float(segments)))
+	return pts
 
-	# Build continuous smooth asphalt ribbon mesh + collision.
+
+func _build_strip_between(prefix: String, left_2d: Array[Vector2], right_2d: Array[Vector2],
+		road_mat: Material, edge_mat: Material, curb_mat: Material,
+		add_outer_curb: bool, draw_left_edge: bool, draw_right_edge: bool,
+		dash_transforms: Array[Transform3D], emit_dashes: bool) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var half_w := width * 0.5
-	var left_pts: Array[Vector3] = []
-	var right_pts: Array[Vector3] = []
-	for i in pts.size():
-		var tangent := (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]).normalized()
-		var nrm := Vector2(-tangent.y, tangent.x)
-		var l_p := pts[i] + nrm * half_w
-		var r_p := pts[i] - nrm * half_w
-		left_pts.append(Vector3(l_p.x, 0.0, l_p.y))
-		right_pts.append(Vector3(r_p.x, 0.0, r_p.y))
-
-	for i in segments:
-		var l0 := left_pts[i]
-		var r0 := right_pts[i]
-		var l1 := left_pts[i + 1]
-		var r1 := right_pts[i + 1]
+	var count := mini(left_2d.size(), right_2d.size()) - 1
+	for i in count:
+		var l0 := Vector3(left_2d[i].x, 0.0, left_2d[i].y)
+		var r0 := Vector3(right_2d[i].x, 0.0, right_2d[i].y)
+		var l1 := Vector3(left_2d[i + 1].x, 0.0, left_2d[i + 1].y)
+		var r1 := Vector3(right_2d[i + 1].x, 0.0, right_2d[i + 1].y)
 		st.set_normal(Vector3.UP)
 		st.add_vertex(l0)
 		st.set_normal(Vector3.UP)
@@ -240,27 +229,38 @@ func _build_curved_ribbon(prefix: String, p0: Vector2, p1: Vector2, p2: Vector2,
 		st.set_normal(Vector3.UP)
 		st.add_vertex(l1)
 
-		# Edge lines & outer curbs following curve segments seamlessly.
-		var mid := (pts[i] + pts[i + 1]) * 0.5
-		var seg_vec := pts[i + 1] - pts[i]
-		var seg_len := seg_vec.length() + 0.12
-		var yaw := atan2(-seg_vec.y, seg_vec.x)
-		var nrm := Vector2(-seg_vec.y, seg_vec.x).normalized()
-		for z_s in [-1.0, 1.0]:
-			var is_inner_split := i < 3 and ((float(z_s) < 0.0 and p3.y > 16.0) or (float(z_s) > 0.0 and p3.y < 16.0))
-			if not is_inner_split:
-				var ep: Vector2 = mid + nrm * (float(z_s) * (half_w - 0.16))
-				var e_box := _box(Vector3(seg_len, 0.012, 0.13), Vector3(ep.x, 0.008, ep.y), edge_mat)
-				e_box.rotation.y = yaw
-				add_child(e_box)
-			if add_curbs and ((float(z_s) > 0.0 and p3.y > 16.0) or (float(z_s) < 0.0 and p3.y < 16.0) or i >= 4):
-				var cp: Vector2 = mid + nrm * (float(z_s) * (half_w + 0.11))
-				var cb := _box(Vector3(seg_len, 0.20, 0.22), Vector3(cp.x, 0.08, cp.y), curb_mat)
-				cb.rotation.y = yaw
+		# Smooth edge lines & curbs along exact left/right boundary pairs.
+		if draw_left_edge:
+			var l_vec := left_2d[i + 1] - left_2d[i]
+			var l_mid := (left_2d[i] + left_2d[i + 1]) * 0.5
+			var l_nrm := Vector2(-l_vec.y, l_vec.x).normalized()
+			var l_yaw := atan2(-l_vec.y, l_vec.x)
+			var ep := l_mid - l_nrm * 0.16
+			var e_box := _box(Vector3(l_vec.length() + 0.10, 0.012, 0.13), Vector3(ep.x, 0.008, ep.y), edge_mat)
+			e_box.rotation.y = l_yaw
+			add_child(e_box)
+			if add_outer_curb and l_mid.y > 18.0:
+				var cp := l_mid + l_nrm * 0.11
+				var cb := _box(Vector3(l_vec.length() + 0.12, 0.20, 0.22), Vector3(cp.x, 0.08, cp.y), curb_mat)
+				cb.rotation.y = l_yaw
 				add_child(cb)
 
-		if i % 2 == 1:
-			dash_transforms.append(Transform3D(Basis(Vector3.UP, yaw), Vector3(mid.x, 0.010, mid.y)))
+		if draw_right_edge:
+			var r_vec := right_2d[i + 1] - right_2d[i]
+			var r_mid := (right_2d[i] + right_2d[i + 1]) * 0.5
+			var r_nrm := Vector2(-r_vec.y, r_vec.x).normalized()
+			var r_yaw := atan2(-r_vec.y, r_vec.x)
+			var ep := r_mid + r_nrm * 0.16
+			var e_box := _box(Vector3(r_vec.length() + 0.10, 0.012, 0.13), Vector3(ep.x, 0.008, ep.y), edge_mat)
+			e_box.rotation.y = r_yaw
+			add_child(e_box)
+
+		if emit_dashes and i % 2 == 1:
+			var c0 := (left_2d[i] + right_2d[i]) * 0.5
+			var c1 := (left_2d[i + 1] + right_2d[i + 1]) * 0.5
+			var c_mid := (c0 + c1) * 0.5
+			var c_vec := c1 - c0
+			dash_transforms.append(Transform3D(Basis(Vector3.UP, atan2(-c_vec.y, c_vec.x)), Vector3(c_mid.x, 0.010, c_mid.y)))
 
 	var mesh := st.commit()
 	var mi := MeshInstance3D.new()
@@ -278,36 +278,47 @@ func _build_curved_ribbon(prefix: String, p0: Vector2, p1: Vector2, p2: Vector2,
 	body.add_child(col)
 
 
-func _build_triangular_island(curb_mat: Material, fill_mat: Material) -> void:
-	# Tapered triangular island between the diverging inner edges (X = -476..-492, Z = 16.0).
-	var apex := Vector3(-477.5, 0.18, 16.0)
-	var base_l := Vector3(-491.0, 0.18, 22.8)
-	var base_r := Vector3(-491.0, 0.18, 9.2)
+func _build_triangular_island(main_inner: Array[Vector2], alt_inner: Array[Vector2], curb_mat: Material, fill_mat: Material) -> void:
+	# Exact-fitting landscaped island between MainFork inner and AltFork inner (zero gaps, no yellow placeholder).
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for v in [apex, base_l, base_r]:
+	var count := mini(main_inner.size(), alt_inner.size()) - 1
+	for i in count:
+		var l0 := Vector3(main_inner[i].x, 0.16, main_inner[i].y)
+		var r0 := Vector3(alt_inner[i].x, 0.16, alt_inner[i].y)
+		var l1 := Vector3(main_inner[i + 1].x, 0.16, main_inner[i + 1].y)
+		var r1 := Vector3(alt_inner[i + 1].x, 0.16, alt_inner[i + 1].y)
 		st.set_normal(Vector3.UP)
-		st.add_vertex(v)
-	var tri_mesh := st.commit()
+		st.add_vertex(l0)
+		st.set_normal(Vector3.UP)
+		st.add_vertex(r0)
+		st.set_normal(Vector3.UP)
+		st.add_vertex(l1)
+		st.set_normal(Vector3.UP)
+		st.add_vertex(r0)
+		st.set_normal(Vector3.UP)
+		st.add_vertex(r1)
+		st.set_normal(Vector3.UP)
+		st.add_vertex(l1)
+
+	var island_mesh := st.commit()
 	var mi := MeshInstance3D.new()
 	mi.name = "ForkDividerIsland"
-	mi.mesh = tri_mesh
+	mi.mesh = island_mesh
 	mi.material_override = fill_mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 
-	# Island curb edges + reflective chevron post at the apex.
-	for edge_pair in [[apex, base_l], [apex, base_r], [base_l, base_r]]:
-		var a: Vector3 = edge_pair[0]
-		var b: Vector3 = edge_pair[1]
-		var mid := (a + b) * 0.5
-		var vec := b - a
-		var curb := _box(Vector3(vec.length(), 0.22, 0.28), Vector3(mid.x, 0.09, mid.z), curb_mat)
-		curb.rotation.y = atan2(-vec.z, vec.x)
-		add_child(curb)
-
-	add_child(_box(Vector3(0.08, 1.5, 0.08), Vector3(-478.2, 0.75, 16.0), _mat(Color(0.22, 0.23, 0.25), 0.7)))
-	add_child(_box(Vector3(0.08, 0.45, 0.90), Vector3(-478.2, 1.28, 16.0), _emissive(Color(0.95, 0.74, 0.16), 0.45)))
+	# Continuous curb framing both inner island edges.
+	for arr in [main_inner, alt_inner]:
+		for i in arr.size() - 1:
+			var a: Vector2 = arr[i]
+			var b: Vector2 = arr[i + 1]
+			var mid := (a + b) * 0.5
+			var vec := b - a
+			var curb := _box(Vector3(vec.length() + 0.08, 0.22, 0.24), Vector3(mid.x, 0.09, mid.y), curb_mat)
+			curb.rotation.y = atan2(-vec.y, vec.x)
+			add_child(curb)
 
 
 func _build_overhead_gantry_sign() -> void:
@@ -560,60 +571,89 @@ func _build_alternate_route_scenery() -> void:
 		add_child(mmi)
 
 
-func _build_mountain_backdrop() -> void:
-	# Curved 360-degree Sahyadri nighttime mountain & forest ring at 380 m horizon radius.
-	# No colliders, no shadow casting, feathered top/bottom edges blending into night sky & mist.
-	var tex: Texture2D = null
-	if ResourceLoader.exists(BACKDROP_TEX):
-		tex = load(BACKDROP_TEX) as Texture2D
-	if tex == null:
-		var abs_path := ProjectSettings.globalize_path(BACKDROP_TEX)
-		if FileAccess.file_exists(abs_path):
-			var img := Image.load_from_file(abs_path)
-			if img != null:
-				tex = ImageTexture.create_from_image(img)
-	if tex == null:
-		return
+	# Varied roadside bushes/shrubs filling empty spaces between buildings & behind footpaths (1 draw call).
+	var bush_transforms: Array[Transform3D] = []
+	for i in 34:
+		var bx := -435.0 - float(i) * 5.8 + _rng.randf_range(-1.8, 1.8)
+		var bz := -13.5 - _rng.randf_range(0.0, 9.0) if i % 2 == 0 else 22.0 + _rng.randf_range(0.0, 9.0)
+		if bx < -475.0 and bz > 10.0 and bz < 34.0:
+			bz = 16.0 + _rng.randf_range(-2.2, 2.2) # Inside the triangular divider island!
+		var sc := _rng.randf_range(0.65, 1.35)
+		bush_transforms.append(Transform3D(Basis(Vector3.UP, _rng.randf_range(0.0, TAU)).scaled(Vector3(sc * 1.2, sc * 0.75, sc)), Vector3(bx, 0.45 * sc, bz)))
 
-	var sh := Shader.new()
-	sh.code = """
-shader_type spatial;
-render_mode unshaded, cull_front, depth_draw_never, fog_disabled;
+	var bush_mm := MultiMesh.new()
+	bush_mm.transform_format = MultiMesh.TRANSFORM_3D
+	bush_mm.instance_count = bush_transforms.size()
+	var bush_mesh := SphereMesh.new()
+	bush_mesh.radius = 0.85
+	bush_mesh.height = 1.2
+	bush_mesh.radial_segments = 6
+	bush_mesh.rings = 3
+	bush_mm.mesh = bush_mesh
+	for i in bush_transforms.size():
+		bush_mm.set_instance_transform(i, bush_transforms[i])
+	var bush_mmi := MultiMeshInstance3D.new()
+	bush_mmi.name = "StageDBushes"
+	bush_mmi.multimesh = bush_mm
+	bush_mmi.material_override = leaf_mat
+	bush_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(bush_mmi)
 
-uniform sampler2D backdrop_tex : source_color, filter_linear_mipmap, repeat_enable;
 
-void fragment() {
-	// Crop out foreground corner branches (0.16..0.84) and mirror smoothly so 360-degree wrap has zero seam.
-	float t = abs(fract(UV.x * 2.0) * 2.0 - 1.0);
-	float u = mix(0.16, 0.84, t);
-	vec3 col = texture(backdrop_tex, vec2(u, UV.y)).rgb * vec3(1.18, 1.28, 1.48);
-	vec3 sky_navy = vec3(0.015, 0.024, 0.065);
-	float top_fade = smoothstep(0.04, 0.30, UV.y);
-	float bot_fade = 1.0 - smoothstep(0.84, 0.99, UV.y);
-	// Opaque blend into night sky navy (zero alpha-overdraw cost).
-	ALBEDO = mix(sky_navy, col, top_fade * bot_fade);
-}
-"""
-	var smat := ShaderMaterial.new()
-	smat.shader = sh
-	smat.set_shader_parameter("backdrop_tex", tex)
-
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 210.0
-	cyl.bottom_radius = 210.0
-	cyl.height = 78.0
-	cyl.radial_segments = 36
-	cyl.rings = 1
-	cyl.cap_top = false
-	cyl.cap_bottom = false
-
-	_backdrop_ring = MeshInstance3D.new()
-	_backdrop_ring.name = "SahyadriMountainBackdrop"
-	_backdrop_ring.mesh = cyl
-	_backdrop_ring.material_override = smat
-	_backdrop_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_backdrop_ring.position = Vector3(-320.0, 26.0, 16.0)
-	add_child(_backdrop_ring)
+func _build_middle_distance_hills() -> void:
+	# Layer 3: Lightweight rolling Sahyadri foothill ridges framing both sides & far end (zero physics, zero shadows).
+	var hill_mat := _mat(Color(0.045, 0.068, 0.052), 0.96)
+	var specs := [
+		{"name": "NorthHills", "x0": -380.0, "x1": -740.0, "z_base": 78.0, "z_peak": 135.0, "h": 18.0},
+		{"name": "SouthHills", "x0": -380.0, "x1": -740.0, "z_base": -44.0, "z_peak": -115.0, "h": 16.0},
+		{"name": "WestHills", "x0": -638.0, "x1": -750.0, "z_base": -55.0, "z_peak": 70.0, "h": 14.0},
+	]
+	for sp in specs:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var steps := 14
+		var is_west: bool = sp.name == "WestHills"
+		for i in steps:
+			var t0 := float(i) / float(steps)
+			var t1 := float(i + 1) / float(steps)
+			var h0 := float(sp.h) * (0.55 + 0.45 * sin(t0 * 11.0 + 0.8))
+			var h1 := float(sp.h) * (0.55 + 0.45 * sin(t1 * 11.0 + 0.8))
+			var b0: Vector3
+			var b1: Vector3
+			var p0: Vector3
+			var p1: Vector3
+			if is_west:
+				var z0 := lerpf(float(sp.z_base), float(sp.z_peak), t0)
+				var z1 := lerpf(float(sp.z_base), float(sp.z_peak), t1)
+				b0 = Vector3(float(sp.x0), -0.3, z0)
+				b1 = Vector3(float(sp.x0), -0.3, z1)
+				p0 = Vector3(float(sp.x1), h0, z0)
+				p1 = Vector3(float(sp.x1), h1, z1)
+			else:
+				var x0 := lerpf(float(sp.x0), float(sp.x1), t0)
+				var x1 := lerpf(float(sp.x0), float(sp.x1), t1)
+				b0 = Vector3(x0, -0.3, float(sp.z_base))
+				b1 = Vector3(x1, -0.3, float(sp.z_base))
+				p0 = Vector3(x0, h0, float(sp.z_peak))
+				p1 = Vector3(x1, h1, float(sp.z_peak))
+			st.set_normal(Vector3.UP)
+			st.add_vertex(b0)
+			st.set_normal(Vector3.UP)
+			st.add_vertex(p0)
+			st.set_normal(Vector3.UP)
+			st.add_vertex(b1)
+			st.set_normal(Vector3.UP)
+			st.add_vertex(b1)
+			st.set_normal(Vector3.UP)
+			st.add_vertex(p0)
+			st.set_normal(Vector3.UP)
+			st.add_vertex(p1)
+		var mi := MeshInstance3D.new()
+		mi.name = sp.name
+		mi.mesh = st.commit()
+		mi.material_override = hill_mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
 
 
 func _step_jam_vehicles(delta: float) -> void:
