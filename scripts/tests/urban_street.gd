@@ -344,15 +344,15 @@ func _close_building_alleys() -> void:
 	var fp_mat := ($Road/SouthFootpath as MeshInstance3D).get_active_material(0)
 
 	# Local UrbanStreet coordinates (note: UrbanStreet is rotated 180 deg around Y at (0, 0.02, 16.1)).
+	# Note: x = -3.8 already has the approved parking perimeter wall at z ~ 9.6; omit duplicate AlleyWall_00 there.
 	var gaps := [
-		# Gap next to parking wall / Vertex Tech Park (South side in local space, North in world space).
-		{"pos": Vector3(3.8, 0.0, 5.85), "width": 5.5, "height": 2.5},
-		{"pos": Vector3(13.0, 0.0, 5.85), "width": 6.5, "height": 2.5},
-		{"pos": Vector3(36.0, 0.0, 5.75), "width": 6.5, "height": 2.5},
-		{"pos": Vector3(60.0, 0.0, 5.75), "width": 6.5, "height": 2.5},
-		{"pos": Vector3(81.5, 0.0, 5.65), "width": 6.5, "height": 2.5},
+		# Gap west of parking wall / Vertex Tech Park (South side in local space, North in world space).
+		{"pos": Vector3(13.0, 0.0, 6.15), "width": 6.5, "height": 2.5},
+		{"pos": Vector3(36.0, 0.0, 5.85), "width": 6.5, "height": 2.5},
+		{"pos": Vector3(60.0, 0.0, 5.85), "width": 6.5, "height": 2.5},
+		{"pos": Vector3(81.5, 0.0, 5.85), "width": 6.5, "height": 2.5},
 		# Opposite side alley gaps.
-		{"pos": Vector3(1.0, 0.0, -5.65), "width": 6.5, "height": 2.5},
+		{"pos": Vector3(1.0, 0.0, -5.85), "width": 6.5, "height": 2.5},
 		{"pos": Vector3(25.0, 0.0, -5.85), "width": 6.5, "height": 2.5},
 		{"pos": Vector3(50.0, 0.0, -5.85), "width": 6.5, "height": 2.5},
 		{"pos": Vector3(75.0, 0.0, -5.85), "width": 6.5, "height": 2.5},
@@ -394,13 +394,13 @@ func _close_building_alleys() -> void:
 		col.position = Vector3(0.0, h * 0.5, 0.0)
 		wall_body.add_child(col)
 
-		# Paved apron in front of the alley wall so there is no black void between footpath and wall.
+		# Paved apron behind the footpath only (avoid overlapping the main sidewalk).
 		var apron_mesh := BoxMesh.new()
-		apron_mesh.size = Vector3(w, 0.34, 1.8)
+		apron_mesh.size = Vector3(w, 0.28, 1.2)
 		var apron := MeshInstance3D.new()
 		apron.mesh = apron_mesh
 		apron.material_override = fp_mat
-		apron.position = Vector3(pos.x, -0.03, pos.z - (0.7 if pos.z > 0.0 else -0.7))
+		apron.position = Vector3(pos.x, -0.06, pos.z - (0.55 if pos.z > 0.0 else -0.55))
 		apron.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		group.add_child(apron)
 

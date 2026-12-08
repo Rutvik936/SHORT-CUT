@@ -2,6 +2,7 @@ extends Node3D
 ## Playable Stage D Main Traffic Jam & Alternate Route review scene.
 
 const StageDJunctionScript := preload("res://scripts/traffic/stage_d_junction.gd")
+const DevSpectatorScript := preload("res://scripts/systems/dev_spectator_camera.gd")
 
 @onready var environment = $ApprovedParkingAndUrban
 @onready var player: CharacterBody3D = $ApprovedParkingAndUrban/Player
@@ -28,6 +29,11 @@ func _ready() -> void:
 	stage_d.name = "StageDJunction"
 	add_child(stage_d)
 	stage_d.setup(bike, player, _show_line)
+	if OS.is_debug_build() and not OS.has_feature("release"):
+		var spec := DevSpectatorScript.new()
+		spec.name = "DevSpectatorCamera"
+		add_child(spec)
+		spec.setup(player, bike)
 
 	# Place Bullet right after the Stage C accident location facing West (-X).
 	bike.global_position = Vector3(-432.0, 0.07, 17.90)

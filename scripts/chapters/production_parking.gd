@@ -6,6 +6,7 @@ const AccidentEventScript := preload("res://scripts/traffic/accident_event.gd")
 const StageDJunctionScript := preload("res://scripts/traffic/stage_d_junction.gd")
 const UnstuckRecoveryScript := preload("res://scripts/systems/unstuck_recovery.gd")
 const PauseMenuScript := preload("res://scripts/ui/pause_menu.gd")
+const DevSpectatorScript := preload("res://scripts/systems/dev_spectator_camera.gd")
 
 enum CallState { WAITING, RINGING, DECISION, MISSED, MESSAGES, CALLBACK, CONVERSATION, COMPLETE }
 
@@ -135,6 +136,11 @@ func _ready() -> void:
 	pause_menu.name = "PauseMenu"
 	add_child(pause_menu)
 	pause_menu.setup(recovery, func() -> bool: return true, restore_traffic_checkpoint)
+	if OS.is_debug_build() and not OS.has_feature("release"):
+		var spec := DevSpectatorScript.new()
+		spec.name = "DevSpectatorCamera"
+		add_child(spec)
+		spec.setup(player, bike)
 
 
 func _process(_delta: float) -> void:
