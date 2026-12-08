@@ -18,6 +18,7 @@ const HORN_STREAMS := [
 	"res://assets/audio/traffic_horn_02.wav",
 ]
 const ENGINE_STREAM := "res://assets/audio/traffic_engine_loop.wav"
+const FOREST_PNG := "res://assets/textures/sahyadri_dense_forest.png"
 
 var bike: Motorcycle
 var player: CharacterBody3D
@@ -53,6 +54,7 @@ func setup(target_bike: Motorcycle, target_player: CharacterBody3D, subtitle_cal
 	_build_main_road_jam()
 	_build_distant_jam_illusion()
 	_build_alternate_route_scenery()
+	_build_dense_forest_layers()
 	_build_middle_distance_hills()
 	_build_audio()
 
@@ -505,19 +507,21 @@ func _build_alternate_route_scenery() -> void:
 	var leaf_mat := _mat(Color(0.09, 0.19, 0.10), 0.92)
 
 	if lamp_scene != null:
+		# Approach lamps on left (+Z) roadside pointing onto carriageway (rotation.y = PI -> -Z).
 		for x in [-448.0, -462.0]:
 			var lamp := lamp_scene.instantiate() as Node3D
 			lamp.position = Vector3(x, 0.14, 20.58)
-			lamp.rotation.y = 0.0
+			lamp.rotation.y = PI
 			add_child(lamp)
-		for x in [-520.0, -544.0, -574.0]:
+		# Shortcut lamps on left (+Z) roadside pointing onto carriageway (z = -8.0), spacing out toward forest.
+		for x in [-516.0, -538.0, -566.0]:
 			var alt_lamp := lamp_scene.instantiate() as Node3D
-			alt_lamp.position = Vector3(x, 0.08, -11.8)
+			alt_lamp.position = Vector3(x, 0.02, -4.05)
 			alt_lamp.rotation.y = PI
 			add_child(alt_lamp)
 
 	if street_block_scene != null:
-		# One last urban block on the +Z approach (-452) and one suburban shop near Alternate Route entry (-510).
+		# One last urban block on the +Z approach (-452) and one suburban shop near Alternate Route entry (-512).
 		for spec in [
 			{"x": -452.0, "z": 24.5, "yaw": PI},
 			{"x": -512.0, "z": -16.5, "yaw": 0.0},
@@ -527,38 +531,74 @@ func _build_alternate_route_scenery() -> void:
 			b.rotation.y = spec.yaw
 			add_child(b)
 
-	# Middle-distance roadside & outskirt trees rendered with 2 MultiMeshInstance3Ds (2 draw calls total!).
+	# Realistic low-poly Sahyadri 3D trees (0-15m from road + outskirts): angled trunks/branches + multi-cluster canopies.
 	var tree_positions: Array[Vector3] = []
 	for i in 14:
-		var tx := -534.0 - float(i) * 7.2
-		tree_positions.append(Vector3(tx, 0.0, -13.6 if i % 2 == 0 else -2.6))
-	for i in 18:
-		var ox := -470.0 - float(i) * 11.5
-		tree_positions.append(Vector3(ox, 0.0, -24.0 - float(i % 3) * 8.0))
-		tree_positions.append(Vector3(ox, 0.0, 56.0 + float(i % 3) * 8.0))
+		var tx := -526.0 - float(i) * 7.8 + _rng.randf_range(-1.6, 1.6)
+		var tz := -13.2 - _rng.randf_range(0.0, 2.5) if i % 2 == 0 else -2.6 + _rng.randf_range(0.0, 2.5)
+		tree_positions.append(Vector3(tx, 0.0, tz))
+	# Additional framing trees along the AltFork curve & forest entrance (-618..-645).
+	for spec_t in [
+		Vector3(-495.0, 0.0, -14.5), Vector3(-506.0, 0.0, -18.5), Vector3(-500.0, 0.0, 4.5),
+		Vector3(-624.0, 0.0, -13.8), Vector3(-632.0, 0.0, -15.5), Vector3(-626.0, 0.0, -2.2),
+		Vector3(-635.0, 0.0, -1.5), Vector3(-642.0, 0.0, -14.5), Vector3(-644.0, 0.0, -2.0),
+	]:
+		tree_positions.append(spec_t)
+
+	var trunk_transforms: Array[Transform3D] = []
+	var canopy_transforms: Array[Transform3D] = []
+	for tp in tree_positions:
+		var sc := _rng.randf_range(0.85, 1.35)
+		var yaw := _rng.randf_range(0.0, TAU)
+		var lean_x := _rng.randf_range(-0.08, 0.08)
+		var lean_z := _rng.randf_range(-0.08, 0.08)
+		var base_b := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, lean_x) * Basis(Vector3.FORWARD, lean_z)
+		# Main trunk
+		trunk_transforms.append(Transform3D(base_b.scaled(Vector3(sc, sc * 1.15, sc)), Vector3(tp.x, 1.6 * sc, tp.z)))
+		# Two angled upper branches
+		for br_i in 2:
+			var br_b := base_b * Basis(Vector3.UP, float(br_i) * 2.2 + 0.5) * Basis(Vector3.FORWARD, 0.52)
+			trunk_transforms.append(Transform3D(br_b.scaled(Vector3(0.55 * sc, 0.72 * sc, 0.55 * sc)), Vector3(tp.x, 2.75 * sc, tp.z)))
+		# 4 irregular overlapping canopy clusters per tree (non-uniformly flattened/stretched)
+		var offsets := [
+			Vector3(0.0, 4.1, 0.0),
+			Vector3(0.95, 3.6, 0.55),
+			Vector3(-0.85, 3.7, -0.45),
+			Vector3(0.15, 4.7, -0.50),
+		]
+		for off_i in offsets.size():
+			var off: Vector3 = (offsets[off_i] * sc).rotated(Vector3.UP, yaw)
+			var c_yaw := _rng.randf_range(0.0, TAU)
+			var sx := _rng.randf_range(1.15, 1.65) * sc
+			var sy := _rng.randf_range(0.65, 0.95) * sc
+			var sz := _rng.randf_range(1.10, 1.55) * sc
+			canopy_transforms.append(Transform3D(Basis(Vector3.UP, c_yaw).scaled(Vector3(sx, sy, sz)), Vector3(tp.x + off.x, off.y, tp.z + off.z)))
 
 	var trunk_mm := MultiMesh.new()
 	trunk_mm.transform_format = MultiMesh.TRANSFORM_3D
-	trunk_mm.instance_count = tree_positions.size()
-	var trunk_mesh := BoxMesh.new()
-	trunk_mesh.size = Vector3(0.42, 3.0, 0.42)
+	trunk_mm.instance_count = trunk_transforms.size()
+	var trunk_mesh := CylinderMesh.new()
+	trunk_mesh.top_radius = 0.16
+	trunk_mesh.bottom_radius = 0.28
+	trunk_mesh.height = 3.2
+	trunk_mesh.radial_segments = 6
 	trunk_mm.mesh = trunk_mesh
+	for i in trunk_transforms.size():
+		trunk_mm.set_instance_transform(i, trunk_transforms[i])
 
 	var canopy_mm := MultiMesh.new()
 	canopy_mm.transform_format = MultiMesh.TRANSFORM_3D
-	canopy_mm.instance_count = tree_positions.size()
+	canopy_mm.instance_count = canopy_transforms.size()
 	var canopy_mesh := SphereMesh.new()
-	canopy_mesh.radius = 2.4
-	canopy_mesh.height = 3.6
-	canopy_mesh.radial_segments = 8
-	canopy_mesh.rings = 4
+	canopy_mesh.radius = 1.35
+	canopy_mesh.height = 2.0
+	canopy_mesh.radial_segments = 7
+	canopy_mesh.rings = 3
 	canopy_mm.mesh = canopy_mesh
+	for i in canopy_transforms.size():
+		canopy_mm.set_instance_transform(i, canopy_transforms[i])
 
-	for i in tree_positions.size():
-		var tp := tree_positions[i]
-		trunk_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(tp.x, 1.5, tp.z)))
-		canopy_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(tp.x, 3.8, tp.z)))
-
+	leaf_mat = _mat(Color(0.055, 0.125, 0.065), 0.94)
 	for spec in [
 		{"name": "StageDTreeTrunks", "mm": trunk_mm, "mat": trunk_mat},
 		{"name": "StageDTreeCanopies", "mm": canopy_mm, "mat": leaf_mat},
@@ -598,6 +638,85 @@ func _build_alternate_route_scenery() -> void:
 	bush_mmi.material_override = leaf_mat
 	bush_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(bush_mmi)
+
+
+func _build_dense_forest_layers() -> void:
+	# Multi-layered transparent dense forest PNG impostors (alpha-scissor, 1 MultiMeshInstance3D draw call, no colliders/shadows).
+	var tex: Texture2D = null
+	if ResourceLoader.exists(FOREST_PNG):
+		tex = load(FOREST_PNG) as Texture2D
+	if tex == null:
+		var abs_path := ProjectSettings.globalize_path(FOREST_PNG)
+		if FileAccess.file_exists(abs_path):
+			var img := Image.load_from_file(abs_path)
+			if img != null:
+				tex = ImageTexture.create_from_image(img)
+	if tex == null:
+		return
+
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = tex
+	mat.albedo_color = Color(0.26, 0.34, 0.28) # Match 8 PM night lighting so foliage isn't bright.
+	mat.roughness = 0.94
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	mat.alpha_scissor_threshold = 0.42
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+	var specs: Array[Dictionary] = []
+	# 1. Between Main Road (Z=40) and Shortcut (Z=-8): 3 staggered angled layers hiding traffic from shortcut.
+	for layer_i in 3:
+		var lz := 5.5 + float(layer_i) * 8.5
+		for seg_i in 7:
+			var lx := -496.0 - float(seg_i) * 21.0 - float(layer_i % 2) * 8.0
+			var yaw := (0.18 if (seg_i + layer_i) % 2 == 0 else -0.22)
+			specs.append({"pos": Vector3(lx, 4.9, lz), "yaw": yaw, "sx": _rng.randf_range(0.95, 1.25), "sy": _rng.randf_range(0.90, 1.18)})
+			# Crossed angled stabilizer plane to avoid flat-wall look when rotating camera.
+			if seg_i % 2 == 0:
+				specs.append({"pos": Vector3(lx + 4.0, 4.7, lz + 1.5), "yaw": yaw + 0.85, "sx": 0.85, "sy": 0.95})
+
+	# 2. Right side of Shortcut (-Z): 15-40m and 40-80m overlapping layers.
+	for layer_i in 2:
+		var lz := -20.5 - float(layer_i) * 18.0
+		for seg_i in 8:
+			var lx := -492.0 - float(seg_i) * 22.0 - float(layer_i) * 7.0
+			var yaw := (0.20 if seg_i % 2 == 0 else -0.18)
+			specs.append({"pos": Vector3(lx, 4.9, lz), "yaw": yaw, "sx": _rng.randf_range(1.0, 1.3), "sy": _rng.randf_range(0.95, 1.22)})
+
+	# 3. Behind roadside buildings (-452, -512).
+	for b_spec in [
+		{"pos": Vector3(-454.0, 4.8, 32.0), "yaw": 0.15, "sx": 1.1, "sy": 1.0},
+		{"pos": Vector3(-512.0, 4.8, -26.0), "yaw": -0.22, "sx": 1.1, "sy": 1.0},
+	]:
+		specs.append(b_spec)
+
+	# 4. Forest entrance illusion near Alternate Route endpoint (-625..-668):
+	#    Dense overlapping foliage on both sides & off-axis ahead, leaving Z=-8.0 road corridor open!
+	for end_spec in [
+		{"pos": Vector3(-634.0, 5.1, -21.0), "yaw": 0.65, "sx": 1.15, "sy": 1.10},
+		{"pos": Vector3(-634.0, 5.1, 5.0), "yaw": -0.65, "sx": 1.15, "sy": 1.10},
+		{"pos": Vector3(-652.0, 5.2, -24.0), "yaw": 1.15, "sx": 1.25, "sy": 1.15},
+		{"pos": Vector3(-652.0, 5.2, 8.0), "yaw": -1.15, "sx": 1.25, "sy": 1.15},
+		{"pos": Vector3(-666.0, 5.3, -22.0), "yaw": 1.45, "sx": 1.30, "sy": 1.20},
+		{"pos": Vector3(-666.0, 5.3, 6.0), "yaw": -1.45, "sx": 1.30, "sy": 1.20},
+	]:
+		specs.append(end_spec)
+
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.instance_count = specs.size()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(28.0, 11.5)
+	mm.mesh = quad
+	for i in specs.size():
+		var s: Dictionary = specs[i]
+		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, float(s.yaw)).scaled(Vector3(float(s.sx), float(s.sy), 1.0)), s.pos))
+
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "StageDDenseForestLayers"
+	mmi.multimesh = mm
+	mmi.material_override = mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
 
 
 func _build_middle_distance_hills() -> void:
