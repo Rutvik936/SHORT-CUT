@@ -1,0 +1,350 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/tests/urban_streetlight.tscn" id="2_light"]
+[ext_resource type="Script" path="res://scripts/tests/urban_street.gd" id="16_route"]
+[ext_resource type="PackedScene" path="res://assets/tests/urban_phase1/street_block_building.glb" id="3_street"]
+[ext_resource type="PackedScene" path="res://assets/tests/urban_phase1/tech_park_building.glb" id="4_tech"]
+[ext_resource type="Texture2D" path="res://assets/tests/urban_phase1/textures/asphalt_baseColor.png" id="6_asp_bc"]
+[ext_resource type="Texture2D" path="res://assets/tests/urban_phase1/textures/asphalt_normal.png" id="7_asp_n"]
+[ext_resource type="Texture2D" path="res://assets/tests/urban_phase1/textures/asphalt_roughness.png" id="8_asp_r"]
+[ext_resource type="Texture2D" path="res://assets/tests/urban_phase1/textures/paver_baseColor.png" id="9_pav_bc"]
+[ext_resource type="Texture2D" path="res://assets/tests/urban_phase1/textures/paver_normal.png" id="10_pav_n"]
+[ext_resource type="Texture2D" path="res://assets/tests/urban_phase1/textures/paver_roughness.png" id="11_pav_r"]
+[ext_resource type="Texture2D" path="res://assets/tests/urban_phase1/textures/curb_baseColor.png" id="12_curb_bc"]
+[ext_resource type="Texture2D" path="res://assets/tests/urban_phase1/textures/curb_normal.png" id="13_curb_n"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_asphalt"]
+albedo_texture = ExtResource("6_asp_bc")
+roughness = 0.94
+roughness_texture = ExtResource("8_asp_r")
+roughness_texture_channel = 0
+normal_enabled = true
+normal_scale = 0.32
+normal_texture = ExtResource("7_asp_n")
+uv1_scale = Vector3(22, 1.5, 1)
+texture_filter = 4
+
+[sub_resource type="BoxMesh" id="Mesh_asphalt"]
+material = SubResource("Mat_asphalt")
+size = Vector3(130, 0.2, 7)
+
+[sub_resource type="StandardMaterial3D" id="Mat_footpath"]
+albedo_texture = ExtResource("9_pav_bc")
+roughness_texture = ExtResource("11_pav_r")
+roughness_texture_channel = 0
+normal_enabled = true
+normal_texture = ExtResource("10_pav_n")
+uv1_scale = Vector3(44, 0.65, 1)
+texture_filter = 4
+
+[sub_resource type="BoxMesh" id="Mesh_footpath"]
+material = SubResource("Mat_footpath")
+size = Vector3(130, 0.34, 1.5)
+
+[sub_resource type="StandardMaterial3D" id="Mat_curb"]
+albedo_texture = ExtResource("12_curb_bc")
+roughness = 0.78
+normal_enabled = true
+normal_scale = 0.7
+normal_texture = ExtResource("13_curb_n")
+uv1_scale = Vector3(28, 1, 1)
+texture_filter = 4
+
+[sub_resource type="BoxMesh" id="Mesh_curb"]
+material = SubResource("Mat_curb")
+size = Vector3(130, 0.16, 0.22)
+
+[sub_resource type="StandardMaterial3D" id="Mat_line"]
+albedo_color = Color(0.67, 0.65, 0.59, 1)
+roughness = 0.55
+
+[sub_resource type="BoxMesh" id="Mesh_line"]
+material = SubResource("Mat_line")
+size = Vector3(130, 0.015, 0.12)
+
+[sub_resource type="BoxMesh" id="Mesh_dash"]
+material = SubResource("Mat_line")
+size = Vector3(2.4, 0.015, 0.12)
+
+[sub_resource type="BoxMesh" id="Mesh_frontage"]
+material = SubResource("Mat_footpath")
+size = Vector3(1, 0.34, 1)
+
+[node name="UrbanStreet" type="Node3D"]
+script = ExtResource("16_route")
+
+[node name="Road" type="Node3D" parent="."]
+
+[node name="Carriageway" type="MeshInstance3D" parent="Road"]
+position = Vector3(35, -0.1, 0)
+mesh = SubResource("Mesh_asphalt")
+
+[node name="SouthFootpath" type="MeshInstance3D" parent="Road"]
+position = Vector3(35, -0.03, -4.36)
+mesh = SubResource("Mesh_footpath")
+
+[node name="SouthCurb" type="MeshInstance3D" parent="Road"]
+position = Vector3(35, 0.08, -3.61)
+mesh = SubResource("Mesh_curb")
+
+[node name="SouthEdge" type="MeshInstance3D" parent="Road"]
+position = Vector3(35, 0.008, -3.32)
+mesh = SubResource("Mesh_line")
+
+[node name="NorthFootpathEast" type="MeshInstance3D" parent="Road"]
+position = Vector3(-16.625, -0.03, 4.36)
+scale = Vector3(0.205769, 1, 1)
+mesh = SubResource("Mesh_footpath")
+
+[node name="NorthCurbEast" type="MeshInstance3D" parent="Road"]
+position = Vector3(-16.625, 0.08, 3.61)
+scale = Vector3(0.205769, 1, 1)
+mesh = SubResource("Mesh_curb")
+
+[node name="NorthEdgeEast" type="MeshInstance3D" parent="Road"]
+position = Vector3(-16.625, 0.008, 3.32)
+scale = Vector3(0.205769, 1, 1)
+mesh = SubResource("Mesh_line")
+
+[node name="NorthFootpathWest" type="MeshInstance3D" parent="Road"]
+position = Vector3(51.625, -0.03, 4.36)
+scale = Vector3(0.744231, 1, 1)
+mesh = SubResource("Mesh_footpath")
+
+[node name="NorthCurbWest" type="MeshInstance3D" parent="Road"]
+position = Vector3(51.625, 0.08, 3.61)
+scale = Vector3(0.744231, 1, 1)
+mesh = SubResource("Mesh_curb")
+
+[node name="NorthEdgeWest" type="MeshInstance3D" parent="Road"]
+position = Vector3(51.625, 0.008, 3.32)
+scale = Vector3(0.744231, 1, 1)
+mesh = SubResource("Mesh_line")
+
+[node name="SouthEastFrontage" type="MeshInstance3D" parent="Road"]
+position = Vector3(-11, -0.03, -5.13)
+scale = Vector3(20.5, 1, 0.04)
+mesh = SubResource("Mesh_frontage")
+
+[node name="SouthGateFrontage" type="MeshInstance3D" parent="Road"]
+position = Vector3(13, -0.03, -5.83)
+scale = Vector3(20.5, 1, 1.44)
+mesh = SubResource("Mesh_frontage")
+
+[node name="SouthMidFrontage" type="MeshInstance3D" parent="Road"]
+position = Vector3(37, -0.03, -5.355)
+scale = Vector3(20.5, 1, 0.49)
+mesh = SubResource("Mesh_frontage")
+
+[node name="SouthWestFrontage" type="MeshInstance3D" parent="Road"]
+position = Vector3(63, -0.03, -5.905)
+scale = Vector3(20.5, 1, 1.59)
+mesh = SubResource("Mesh_frontage")
+
+[node name="SouthEndFrontage" type="MeshInstance3D" parent="Road"]
+position = Vector3(87, -0.03, -5.13)
+scale = Vector3(20.5, 1, 0.04)
+mesh = SubResource("Mesh_frontage")
+
+[node name="NorthGateFrontage" type="MeshInstance3D" parent="Road"]
+position = Vector3(24.6, -0.03, 5.905)
+scale = Vector3(20.5, 1, 1.59)
+mesh = SubResource("Mesh_frontage")
+
+[node name="NorthMidFrontage" type="MeshInstance3D" parent="Road"]
+position = Vector3(48, -0.03, 5.205)
+scale = Vector3(20.5, 1, 0.19)
+mesh = SubResource("Mesh_frontage")
+
+[node name="NorthWestFrontage" type="MeshInstance3D" parent="Road"]
+position = Vector3(71.25, -0.03, 5.805)
+scale = Vector3(19, 1, 1.39)
+mesh = SubResource("Mesh_frontage")
+
+[node name="NorthWestSeamFrontage" type="MeshInstance3D" parent="Road"]
+position = Vector3(81.5, -0.03, 5.925)
+scale = Vector3(1.5, 1, 1.15)
+mesh = SubResource("Mesh_frontage")
+
+[node name="NorthEndFrontage" type="MeshInstance3D" parent="Road"]
+position = Vector3(90.375, -0.03, 5.23)
+scale = Vector3(19.25, 1, 0.24)
+mesh = SubResource("Mesh_frontage")
+
+[node name="Dash0" type="MeshInstance3D" parent="Road"]
+position = Vector3(-28, 0.008, 0)
+mesh = SubResource("Mesh_dash")
+
+[node name="Dash5" type="MeshInstance3D" parent="Road"]
+position = Vector3(-23, 0.008, 0)
+mesh = SubResource("Mesh_dash")
+
+[node name="Dash10" type="MeshInstance3D" parent="Road"]
+position = Vector3(-18, 0.008, 0)
+mesh = SubResource("Mesh_dash")
+
+[node name="Dash15" type="MeshInstance3D" parent="Road"]
+position = Vector3(-13, 0.008, 0)
+mesh = SubResource("Mesh_dash")
+
+[node name="Dash20" type="MeshInstance3D" parent="Road"]
+position = Vector3(-8, 0.008, 0)
+mesh = SubResource("Mesh_dash")
+
+[node name="Dash25" type="MeshInstance3D" parent="Road"]
+position = Vector3(-3, 0.008, 0)
+mesh = SubResource("Mesh_dash")
+
+[node name="Dash30" type="MeshInstance3D" parent="Road"]
+position = Vector3(2, 0.008, 0)
+mesh = SubResource("Mesh_dash")
+
+[node name="Dash35" type="MeshInstance3D" parent="Road"]
+position = Vector3(7, 0.008, 0)
+mesh = SubResource("Mesh_dash")
+
+[node name="Dash40" type="MeshInstance3D" parent="Road"]
+position = Vector3(12, 0.008, 0)
+mesh = SubResource("Mesh_dash")
+
+[node name="Dash45" type="MeshInstance3D" parent="Road"]
+position = Vector3(17, 0.008, 0)
+mesh = SubResource("Mesh_dash")
+
+[node name="Dash50" type="MeshInstance3D" parent="Road"]
+position = Vector3(22, 0.008, 0)
+mesh = SubResource("Mesh_dash")
+
+[node name="Dash55" type="MeshInstance3D" parent="Road"]
+position = Vector3(27, 0.008, 0)
+mesh = SubResource("Mesh_dash")
+
+[node name="Dash60" type="MeshInstance3D" parent="Road"]
+position = Vector3(32, 0.008, 0)
+mesh = SubResource("Mesh_dash")
+
+[node name="Dash65" type="MeshInstance3D" parent="Road"]
+position = Vector3(37, 0.008, 0)
+mesh = SubResource("Mesh_dash")
+
+[node name="Dash70" type="MeshInstance3D" parent="Road"]
+position = Vector3(42, 0.008, 0)
+mesh = SubResource("Mesh_dash")
+
+[node name="Dash75" type="MeshInstance3D" parent="Road"]
+position = Vector3(47, 0.008, 0)
+mesh = SubResource("Mesh_dash")
+
+[node name="Dash80" type="MeshInstance3D" parent="Road"]
+position = Vector3(52, 0.008, 0)
+mesh = SubResource("Mesh_dash")
+
+[node name="Dash85" type="MeshInstance3D" parent="Road"]
+position = Vector3(57, 0.008, 0)
+mesh = SubResource("Mesh_dash")
+
+[node name="Dash90" type="MeshInstance3D" parent="Road"]
+position = Vector3(62, 0.008, 0)
+mesh = SubResource("Mesh_dash")
+
+[node name="Dash95" type="MeshInstance3D" parent="Road"]
+position = Vector3(67, 0.008, 0)
+mesh = SubResource("Mesh_dash")
+
+[node name="Dash100" type="MeshInstance3D" parent="Road"]
+position = Vector3(72, 0.008, 0)
+mesh = SubResource("Mesh_dash")
+
+[node name="Dash105" type="MeshInstance3D" parent="Road"]
+position = Vector3(77, 0.008, 0)
+mesh = SubResource("Mesh_dash")
+
+[node name="Dash110" type="MeshInstance3D" parent="Road"]
+position = Vector3(82, 0.008, 0)
+mesh = SubResource("Mesh_dash")
+
+[node name="Dash115" type="MeshInstance3D" parent="Road"]
+position = Vector3(87, 0.008, 0)
+mesh = SubResource("Mesh_dash")
+
+[node name="Dash120" type="MeshInstance3D" parent="Road"]
+position = Vector3(92, 0.008, 0)
+mesh = SubResource("Mesh_dash")
+
+[node name="Dash125" type="MeshInstance3D" parent="Road"]
+position = Vector3(97, 0.008, 0)
+mesh = SubResource("Mesh_dash")
+
+[node name="Buildings" type="Node3D" parent="."]
+
+[node name="StreetBlockSouthEast" parent="Buildings" instance=ExtResource("3_street")]
+position = Vector3(-11, 0, -5.15)
+
+[node name="TechParkSouthGate" parent="Buildings" instance=ExtResource("4_tech")]
+position = Vector3(13, 0, -6.55)
+
+[node name="StreetBlockSouthMid" parent="Buildings" instance=ExtResource("3_street")]
+position = Vector3(37, 0, -5.6)
+
+[node name="TechParkSouthWest" parent="Buildings" instance=ExtResource("4_tech")]
+position = Vector3(63, 0, -6.7)
+
+[node name="StreetBlockSouthEnd" parent="Buildings" instance=ExtResource("3_street")]
+position = Vector3(87, 0, -5.15)
+
+[node name="TechParkNorthGate" parent="Buildings" instance=ExtResource("4_tech")]
+position = Vector3(24.6, 0, 6.7)
+rotation = Vector3(0, 3.141593, 0)
+
+[node name="StreetBlockNorthMid" parent="Buildings" instance=ExtResource("3_street")]
+position = Vector3(48, 0, 5.3)
+rotation = Vector3(0, 3.141593, 0)
+
+[node name="TechParkNorthWest" parent="Buildings" instance=ExtResource("4_tech")]
+position = Vector3(72, 0, 6.5)
+rotation = Vector3(0, 3.141593, 0)
+
+[node name="StreetBlockNorthEnd" parent="Buildings" instance=ExtResource("3_street")]
+position = Vector3(91, 0, 5.35)
+rotation = Vector3(0, 3.141593, 0)
+
+[node name="TechParkNorthEastInfill" parent="Buildings" instance=ExtResource("4_tech")]
+position = Vector3(-24.45, 0, 5.11)
+rotation = Vector3(0, 3.141593, 0)
+
+[node name="Streetlights" type="Node3D" parent="."]
+
+[node name="Lamp0" parent="Streetlights" instance=ExtResource("2_light")]
+position = Vector3(-19, 0.14, -4.58)
+
+[node name="Lamp1" parent="Streetlights" instance=ExtResource("2_light")]
+position = Vector3(-5, 0.14, 4.58)
+rotation = Vector3(0, 3.141593, 0)
+
+[node name="Lamp2" parent="Streetlights" instance=ExtResource("2_light")]
+position = Vector3(9, 0.14, -4.58)
+
+[node name="Lamp3" parent="Streetlights" instance=ExtResource("2_light")]
+position = Vector3(23, 0.14, 4.58)
+rotation = Vector3(0, 3.141593, 0)
+
+[node name="Lamp4" parent="Streetlights" instance=ExtResource("2_light")]
+position = Vector3(37, 0.14, -4.58)
+
+[node name="Lamp5" parent="Streetlights" instance=ExtResource("2_light")]
+position = Vector3(51, 0.14, 4.58)
+rotation = Vector3(0, 3.141593, 0)
+
+[node name="Lamp6" parent="Streetlights" instance=ExtResource("2_light")]
+position = Vector3(65, 0.14, -4.58)
+
+[node name="Lamp7" parent="Streetlights" instance=ExtResource("2_light")]
+position = Vector3(79, 0.14, 4.58)
+rotation = Vector3(0, 3.141593, 0)
+
+[node name="Lamp8" parent="Streetlights" instance=ExtResource("2_light")]
+position = Vector3(93, 0.14, -4.58)
+
+[node name="FutureTrafficSeam" type="Marker3D" parent="."]
+position = Vector3(100, 0, -1.75)
+rotation = Vector3(0, -1.570796, 0)

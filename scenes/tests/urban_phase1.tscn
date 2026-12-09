@@ -1,0 +1,138 @@
+[gd_scene format=3 uid="uid://bl8vrh67lr3xm"]
+
+[ext_resource type="PackedScene" path="res://scenes/tests/parking_test.tscn" id="1"]
+[ext_resource type="Script" uid="uid://dl7yra1vvlx8" path="res://scripts/tests/urban_phase1.gd" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/tests/urban_street.tscn" id="3"]
+[ext_resource type="Environment" path="res://scenes/tests/urban_early_night.tres" id="4"]
+
+[sub_resource type="StandardMaterial3D" id="GroundMaterial"]
+albedo_color = Color(0.146, 0.154, 0.142, 1)
+
+[sub_resource type="PlaneMesh" id="Ground"]
+material = SubResource("GroundMaterial")
+size = Vector2(640, 110)
+
+[sub_resource type="StandardMaterial3D" id="Concrete"]
+albedo_color = Color(0.35, 0.35, 0.31, 1)
+roughness = 0.96
+
+[sub_resource type="BoxMesh" id="EndBarrier"]
+material = SubResource("Concrete")
+size = Vector3(0.4, 0.65, 10.1)
+
+[sub_resource type="BoxShape3D" id="EndCollision"]
+size = Vector3(0.4, 0.65, 10.1)
+
+[sub_resource type="BoxShape3D" id="EastBoundaryCollision"]
+size = Vector3(0.4, 2.5, 10.1)
+
+[sub_resource type="StandardMaterial3D" id="InfillMaterial"]
+albedo_color = Color(0, 0, 0, 1)
+
+[sub_resource type="PlaneMesh" id="InfillSurface"]
+material = SubResource("InfillMaterial")
+size = Vector2(136.19, 53.8)
+
+[sub_resource type="BoxShape3D" id="InfillCollision"]
+size = Vector3(136.19, 0.2, 53.8)
+
+[sub_resource type="BoxMesh" id="SouthBackdropMesh"]
+material = SubResource("InfillMaterial")
+size = Vector3(101.865, 10.775, 0.16)
+
+[sub_resource type="BoxShape3D" id="SouthBackdropCollision"]
+size = Vector3(101.865, 10.775, 0.16)
+
+[sub_resource type="BoxMesh" id="NorthBackdropMesh"]
+material = SubResource("InfillMaterial")
+size = Vector3(79.676, 10.783, 0.16)
+
+[sub_resource type="BoxShape3D" id="NorthBackdropCollision"]
+size = Vector3(79.676, 10.783, 0.16)
+
+[node name="UrbanPhase1" unique_id=2145211280 instance=ExtResource("1")]
+script = ExtResource("2")
+standalone_surroundings = false
+
+[node name="Evening" parent="." index="1"]
+environment = ExtResource("4")
+
+[node name="DuskKey" parent="." index="2"]
+transform = Transform3D(0.66913056, 0.06864473, -0.7399677, 0, 0.9957247, 0.09237059, 0.74314487, -0.061807986, 0.66626984, 0, 0, 0)
+
+[node name="EntranceLight" parent="." index="3"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.25, -2.05)
+
+[node name="CanopyLight" parent="." index="4"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.5, 2.37, 2.2)
+
+[node name="GateLight" parent="." index="5"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.2, 2.95, 10.4)
+
+[node name="Player" parent="." index="7"]
+transform = Transform3D(-1, 0, -3.2584137e-07, 0, 1, 0, 3.2584137e-07, 0, -1, 0, 0.06, -1.47)
+
+[node name="Motorcycle" parent="." index="8"]
+transform = Transform3D(3.1391647e-07, 0, -1, 0, 1, 0, 1, 0, 3.1391647e-07, -9.83, 0.07, 2.2)
+
+[node name="TemporaryExitRoad" parent="." index="9"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 23.08)
+
+[node name="OptionalSubtitle" parent="StatusHUD" index="1"]
+anchors_preset = 12
+
+[node name="UrbanStreet" parent="." index="11" unique_id=40194237 instance=ExtResource("3")]
+transform = Transform3D(-1, 0, -3.2584137e-07, 0, 1, 0, 3.2584137e-07, 0, -1, 0, 0.02, 16.1)
+
+[node name="DistantGround" type="MeshInstance3D" parent="." index="12" unique_id=1938842111]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -220, -0.25, 16)
+cast_shadow = 0
+mesh = SubResource("Ground")
+
+[node name="TemporaryEndStops" type="Node3D" parent="." index="13" unique_id=1827623286]
+
+[node name="FutureExtensionStop" type="StaticBody3D" parent="TemporaryEndStops" index="0" unique_id=2074004078]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -439.8, 0.345, 16.1)
+
+[node name="Body" type="MeshInstance3D" parent="TemporaryEndStops/FutureExtensionStop" index="0" unique_id=104703002]
+mesh = SubResource("EndBarrier")
+
+[node name="Collision" type="CollisionShape3D" parent="TemporaryEndStops/FutureExtensionStop" index="1" unique_id=365765044]
+shape = SubResource("EndCollision")
+
+[node name="EastStop" type="StaticBody3D" parent="TemporaryEndStops" index="1" unique_id=1393224857]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18.0, 1.25, 16.1)
+
+[node name="Collision" type="CollisionShape3D" parent="TemporaryEndStops/EastStop" index="0" unique_id=1378429583]
+shape = SubResource("EastBoundaryCollision")
+
+[node name="GroundInfill" type="StaticBody3D" parent="." index="14"]
+position = Vector3(-35.463, -0.145, 14.65)
+
+[node name="Surface" type="MeshInstance3D" parent="GroundInfill"]
+mesh = SubResource("InfillSurface")
+cast_shadow = 0
+
+[node name="Collision" type="CollisionShape3D" parent="GroundInfill"]
+position = Vector3(0, -0.1, 0)
+shape = SubResource("InfillCollision")
+
+[node name="SouthBackdrop" type="StaticBody3D" parent="." index="15"]
+position = Vector3(-45.63, 5.2425, 41.15)
+
+[node name="Body" type="MeshInstance3D" parent="SouthBackdrop"]
+mesh = SubResource("SouthBackdropMesh")
+cast_shadow = 0
+
+[node name="Collision" type="CollisionShape3D" parent="SouthBackdrop"]
+shape = SubResource("SouthBackdropCollision")
+
+[node name="NorthBackdrop" type="StaticBody3D" parent="." index="16"]
+position = Vector3(-59.834, 5.2465, -9.05)
+
+[node name="Body" type="MeshInstance3D" parent="NorthBackdrop"]
+mesh = SubResource("NorthBackdropMesh")
+cast_shadow = 0
+
+[node name="Collision" type="CollisionShape3D" parent="NorthBackdrop"]
+shape = SubResource("NorthBackdropCollision")

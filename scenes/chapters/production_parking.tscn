@@ -1,0 +1,9 @@
+[gd_scene format=3 uid="uid://c176gsdbyorai"]
+
+[ext_resource type="Script" uid="uid://gf3q33sivuhu" path="res://scripts/chapters/production_parking.gd" id="1_flow"]
+[ext_resource type="PackedScene" uid="uid://bl8vrh67lr3xm" path="res://scenes/tests/urban_phase1.tscn" id="2_environment"]
+
+[node name="ProductionParking" type="Node3D" unique_id=322959314]
+script = ExtResource("1_flow")
+
+[node name="ApprovedParkingAndUrban" parent="." unique_id=1797026145 instance=ExtResource("2_environment")]

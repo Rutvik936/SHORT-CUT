@@ -665,39 +665,37 @@ func _build_dense_forest_layers() -> void:
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 
 	var specs: Array[Dictionary] = []
-	# 1. Between Main Road (Z=40) and Shortcut (Z=-8): 3 staggered angled layers hiding traffic from shortcut.
+	# 1. Between Main Road (Z=40) and Shortcut (Z=-8): start at X <= -522 so MainFork & AltFork are 100% unobstructed.
 	for layer_i in 3:
-		var lz := 5.5 + float(layer_i) * 8.5
-		for seg_i in 7:
-			var lx := -496.0 - float(seg_i) * 21.0 - float(layer_i % 2) * 8.0
+		var lz := 6.0 + float(layer_i) * 8.5
+		for seg_i in 6:
+			var lx := -524.0 - float(seg_i) * 20.0 - float(layer_i % 2) * 7.0
 			var yaw := (0.18 if (seg_i + layer_i) % 2 == 0 else -0.22)
-			specs.append({"pos": Vector3(lx, 4.9, lz), "yaw": yaw, "sx": _rng.randf_range(0.95, 1.25), "sy": _rng.randf_range(0.90, 1.18)})
-			# Crossed angled stabilizer plane to avoid flat-wall look when rotating camera.
+			specs.append({"pos": Vector3(lx, 4.9, lz), "yaw": yaw, "sx": _rng.randf_range(0.90, 1.15), "sy": _rng.randf_range(0.90, 1.15)})
 			if seg_i % 2 == 0:
-				specs.append({"pos": Vector3(lx + 4.0, 4.7, lz + 1.5), "yaw": yaw + 0.85, "sx": 0.85, "sy": 0.95})
+				specs.append({"pos": Vector3(lx + 4.0, 4.7, lz + 1.5), "yaw": yaw + 0.85, "sx": 0.78, "sy": 0.95})
 
-	# 2. Right side of Shortcut (-Z): 15-40m and 40-80m overlapping layers.
+	# 2. Right side of Shortcut (-Z): start at X <= -522 (Z = -22..-40) so AltFork (-477..-516) stays 100% clear.
 	for layer_i in 2:
-		var lz := -20.5 - float(layer_i) * 18.0
-		for seg_i in 8:
-			var lx := -492.0 - float(seg_i) * 22.0 - float(layer_i) * 7.0
+		var lz := -22.0 - float(layer_i) * 18.0
+		for seg_i in 7:
+			var lx := -524.0 - float(seg_i) * 21.0 - float(layer_i) * 6.0
 			var yaw := (0.20 if seg_i % 2 == 0 else -0.18)
-			specs.append({"pos": Vector3(lx, 4.9, lz), "yaw": yaw, "sx": _rng.randf_range(1.0, 1.3), "sy": _rng.randf_range(0.95, 1.22)})
+			specs.append({"pos": Vector3(lx, 4.9, lz), "yaw": yaw, "sx": _rng.randf_range(0.95, 1.25), "sy": _rng.randf_range(0.95, 1.20)})
 
-	# 3. Fill building gaps & behind roadside buildings (-362..-480) without clipping into any building.
+	# 3. Fill building gaps & behind roadside buildings (-362..-460) strictly behind buildings (never inside).
 	for b_spec in [
-		# Behind Stage C shop (z=23.6) & between -387/-412/-452 buildings (+Z side):
-		{"pos": Vector3(-362.0, 4.8, 31.5), "yaw": 0.08, "sx": 0.80, "sy": 1.0},
-		{"pos": Vector3(-396.0, 4.8, 29.5), "yaw": -0.10, "sx": 0.72, "sy": 1.0},
-		{"pos": Vector3(-428.0, 4.8, 28.8), "yaw": 0.06, "sx": 0.55, "sy": 1.0},
-		{"pos": Vector3(-454.0, 4.8, 36.5), "yaw": 0.12, "sx": 0.90, "sy": 1.0},
-		# Right (-Z) side gaps past Stage C junction & before AltFork (-376..-482):
+		# Behind Stage C shop (z=23.6) & in gap between -387/-412/-452 buildings (+Z side):
+		{"pos": Vector3(-362.0, 4.8, 33.5), "yaw": 0.06, "sx": 0.75, "sy": 1.0},
+		{"pos": Vector3(-396.0, 4.8, 32.5), "yaw": -0.08, "sx": 0.65, "sy": 1.0},
+		{"pos": Vector3(-426.5, 4.8, 33.5), "yaw": 0.0, "sx": 0.46, "sy": 1.0},
+		{"pos": Vector3(-454.0, 4.8, 38.0), "yaw": 0.08, "sx": 0.85, "sy": 1.0},
+		# Right (-Z) side gaps east of the Y-fork (-376..-452, well clear of AltFork):
 		{"pos": Vector3(-376.0, 4.8, -12.0), "yaw": 0.12, "sx": 0.65, "sy": 1.0},
 		{"pos": Vector3(-402.0, 4.8, -8.5), "yaw": -0.14, "sx": 0.70, "sy": 1.0},
-		{"pos": Vector3(-432.0, 4.8, -4.0), "yaw": 0.16, "sx": 0.85, "sy": 1.0},
-		{"pos": Vector3(-458.0, 4.8, -4.5), "yaw": -0.18, "sx": 0.88, "sy": 1.0},
-		{"pos": Vector3(-478.0, 4.8, -9.5), "yaw": 0.25, "sx": 0.82, "sy": 1.0},
-		{"pos": Vector3(-512.0, 4.8, -26.5), "yaw": -0.22, "sx": 1.05, "sy": 1.0},
+		{"pos": Vector3(-432.0, 4.8, -4.0), "yaw": 0.16, "sx": 0.80, "sy": 1.0},
+		{"pos": Vector3(-452.0, 4.8, -5.5), "yaw": -0.10, "sx": 0.58, "sy": 1.0},
+		{"pos": Vector3(-512.0, 4.8, -28.0), "yaw": -0.18, "sx": 0.85, "sy": 1.0},
 	]:
 		specs.append(b_spec)
 
