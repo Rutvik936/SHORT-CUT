@@ -616,8 +616,10 @@ func _build_alternate_route_scenery() -> void:
 	for i in 34:
 		var bx := -435.0 - float(i) * 5.8 + _rng.randf_range(-1.8, 1.8)
 		var bz := -13.5 - _rng.randf_range(0.0, 9.0) if i % 2 == 0 else 22.0 + _rng.randf_range(0.0, 9.0)
-		if bx < -475.0 and bz > 10.0 and bz < 34.0:
-			bz = 16.0 + _rng.randf_range(-2.2, 2.2) # Inside the triangular divider island!
+		if bx <= -474.0 and bx >= -484.0 and bz > 10.0 and bz < 34.0:
+			bz = -14.5 # Keep the narrow nose of the Y-fork clear of bushes.
+		elif bx < -484.0 and bz > 10.0 and bz < 34.0:
+			bz = 16.0 + _rng.randf_range(-1.4, 1.4) # Inside the wider triangular divider island!
 		var sc := _rng.randf_range(0.65, 1.35)
 		bush_transforms.append(Transform3D(Basis(Vector3.UP, _rng.randf_range(0.0, TAU)).scaled(Vector3(sc * 1.2, sc * 0.75, sc)), Vector3(bx, 0.45 * sc, bz)))
 
@@ -682,12 +684,27 @@ func _build_dense_forest_layers() -> void:
 			var yaw := (0.20 if seg_i % 2 == 0 else -0.18)
 			specs.append({"pos": Vector3(lx, 4.9, lz), "yaw": yaw, "sx": _rng.randf_range(1.0, 1.3), "sy": _rng.randf_range(0.95, 1.22)})
 
-	# 3. Behind roadside buildings (-452, -512).
+	# 3. Fill building gaps & behind roadside buildings (-362..-480) without clipping into any building.
 	for b_spec in [
-		{"pos": Vector3(-454.0, 4.8, 32.0), "yaw": 0.15, "sx": 1.1, "sy": 1.0},
-		{"pos": Vector3(-512.0, 4.8, -26.0), "yaw": -0.22, "sx": 1.1, "sy": 1.0},
+		# Behind Stage C shop (z=23.6) & between -387/-412/-452 buildings (+Z side):
+		{"pos": Vector3(-362.0, 4.8, 31.5), "yaw": 0.08, "sx": 0.80, "sy": 1.0},
+		{"pos": Vector3(-396.0, 4.8, 29.5), "yaw": -0.10, "sx": 0.72, "sy": 1.0},
+		{"pos": Vector3(-428.0, 4.8, 28.8), "yaw": 0.06, "sx": 0.55, "sy": 1.0},
+		{"pos": Vector3(-454.0, 4.8, 36.5), "yaw": 0.12, "sx": 0.90, "sy": 1.0},
+		# Right (-Z) side gaps past Stage C junction & before AltFork (-376..-482):
+		{"pos": Vector3(-376.0, 4.8, -12.0), "yaw": 0.12, "sx": 0.65, "sy": 1.0},
+		{"pos": Vector3(-402.0, 4.8, -8.5), "yaw": -0.14, "sx": 0.70, "sy": 1.0},
+		{"pos": Vector3(-432.0, 4.8, -4.0), "yaw": 0.16, "sx": 0.85, "sy": 1.0},
+		{"pos": Vector3(-458.0, 4.8, -4.5), "yaw": -0.18, "sx": 0.88, "sy": 1.0},
+		{"pos": Vector3(-478.0, 4.8, -9.5), "yaw": 0.25, "sx": 0.82, "sy": 1.0},
+		{"pos": Vector3(-512.0, 4.8, -26.5), "yaw": -0.22, "sx": 1.05, "sy": 1.0},
 	]:
 		specs.append(b_spec)
+
+	# 3b. Outer left of Main Road (+Z side, behind U-turn leg at z=54) to fill outer-left void.
+	for seg_i in 5:
+		var ox := -492.0 - float(seg_i) * 23.0
+		specs.append({"pos": Vector3(ox, 4.9, 60.5), "yaw": (0.14 if seg_i % 2 == 0 else -0.16), "sx": 1.1, "sy": 1.05})
 
 	# 4. Forest entrance illusion near Alternate Route endpoint (-625..-668):
 	#    Dense overlapping foliage on both sides & off-axis ahead, leaving Z=-8.0 road corridor open!
