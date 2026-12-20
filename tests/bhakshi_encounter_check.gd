@@ -199,7 +199,7 @@ func _check_knockdown_and_items() -> void:
 	_place_target()
 	await _face(encounter.ghost.global_position + Vector3.UP * 1.2)
 	_primary_click()
-	await fixture.advance(4)
+	await fixture.advance(12)
 	check.call(encounter.feedback.text.contains("Finish"), "Punching is blocked while drinking")
 	await fixture.advance(57)
 	check.call(state.meter_value(&"health") == 80 and state.quantity(RunState.WATER) == 0
@@ -210,8 +210,11 @@ func _check_knockdown_and_items() -> void:
 	await fixture.advance(3)
 	check.call(state.meter_value(&"fear") == fear - 25 and state.quantity(RunState.VIBHUTI) == 2,
 		"Forehead vibhuti reduces fear by 25 and spends one")
+	await fixture.advance(57) # Let the vibhuti hand animation finish.
+	_place_target()
+	await _face(encounter.ghost.global_position + Vector3.UP * 1.2)
 	_primary_click()
-	await fixture.advance(3)
+	await fixture.advance(38)
 	check.call(encounter.stagger_left == 0 and encounter.feedback.text.contains("passes through"),
 		"Punches pass harmlessly through spiritual Bhakshi")
 	await _face(opening.player.global_position + Vector3.BACK * 3)
@@ -230,8 +233,9 @@ func _check_knockdown_and_items() -> void:
 	encounter._arm(Encounter.Attack.DIRECT, 1.5)
 	check.call(encounter.vulnerable_left == vulnerability and encounter.ghost.global_transform == saved_pose,
 		"Repeat vibhuti cannot extend vulnerability and a vulnerable Bhakshi cannot teleport")
+	await fixture.advance(57) # Throwing vibhuti also occupies the hand.
 	_primary_click()
-	await fixture.advance(4)
+	await fixture.advance(12)
 	check.call(encounter.stagger_used and encounter.stagger_left > 1.88 and encounter.attack == Encounter.Attack.NONE,
 		"The first targeted punch staggers for two seconds and interrupts the warned attack")
 	var stagger := encounter.stagger_left

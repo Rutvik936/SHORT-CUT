@@ -12,6 +12,12 @@
 [ext_resource type="PackedScene" path="res://scenes/chapters/temple_sleep.tscn" id="10"]
 [ext_resource type="Script" path="res://scripts/chapters/temple_dawn.gd" id="11"]
 [ext_resource type="Script" path="res://scripts/chapters/temple_haveli.gd" id="12"]
+[ext_resource type="Script" path="res://scripts/chapters/temple_perfect_ending.gd" id="13"]
+
+[ext_resource type="Script" path="res://scripts/chapters/temple_lost_ending.gd" id="14"]
+[ext_resource type="Script" path="res://scripts/ui/chapter_interface.gd" id="15"]
+
+[ext_resource type="Script" path="res://scripts/chapters/temple_environment.gd" id="16"]
 
 [node name="OfficeToTempleEscape" instance=ExtResource("1")]
 
@@ -31,6 +37,7 @@ position = Vector3(5.95, 0.81, 4.664)
 position = Vector3(-19, 16, -1700.25)
 
 [node name="TempleLighting" parent="." instance=ExtResource("5")]
+script = ExtResource("16")
 position = Vector3(-19, 16, -1700.25)
 
 [node name="SacredSanctuary" parent="." instance=ExtResource("6")]
@@ -57,5 +64,14 @@ position = Vector3(-1.65, 0.86, -10.2)
 
 [node name="TempleHaveli" type="Node3D" parent="."]
 script = ExtResource("12")
+
+[node name="TemplePerfectEnding" type="Node3D" parent="."]
+script = ExtResource("13")
+
+[node name="TempleLostEnding" type="Node" parent="."]
+script = ExtResource("14")
+
+[node name="ChapterInterface" type="CanvasLayer" parent="."]
+script = ExtResource("15")
 
 [editable path="IntegratedTemple"]

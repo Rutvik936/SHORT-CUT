@@ -51,9 +51,13 @@ func uses_integrated_temple() -> bool:
 	return get_parent().has_node("IntegratedTemple")
 
 
+func _on_courtyard(spot: Vector2) -> bool:
+	return uses_integrated_temple() and spot.y <= COURTYARD_FRONT \
+			and absf(spot.x - TEMPLE.x) < PREMISES_HALF_WIDTH
+
+
 func _prop_grade(spot: Vector2) -> float:
-	if uses_integrated_temple() and spot.y <= COURTYARD_FRONT \
-			and absf(spot.x - TEMPLE.x) < PREMISES_HALF_WIDTH:
+	if _on_courtyard(spot):
 		return COURTYARD_LEVEL
 	return ghat.grade(spot)
 
@@ -155,14 +159,22 @@ func _build_approach() -> void:
 		var spot := Vector2(lerpf(-9.0, -11.0, index / 9.0), -1578.0 - index * 0.66)
 		_box(Vector3(spot.x, ghat.grade(spot) + 0.018, spot.y), Vector3(1.3, 0.036, 0.48), stone, false)
 	for spot: Vector2 in [Vector2(-20.5, -1587.0), Vector2(-20.5, -1590.5), Vector2(-14.8, -1588.5), Vector2(-14.8, -1592.5)]:
+		if _on_courtyard(spot):
+			continue
+		# Keep the full rock and its fern skirt behind the courtyard parapet.
+		if uses_integrated_temple():
+			spot.y = maxf(spot.y, COURTYARD_FRONT + 1.65)
 		var ground := _prop_grade(spot)
 		_box(Vector3(spot.x, ground + 0.95, spot.y), Vector3(2.0, 1.9, 2.2), rock)
 	for spot: Vector2 in [Vector2(-26, -1586), Vector2(-25, -1591), Vector2(-12, -1588), Vector2(-11, -1594), Vector2(-23, -1594)]:
+		if _on_courtyard(spot):
+			continue
 		var ground := _prop_grade(spot)
 		_box(Vector3(spot.x, ground + 1.6, spot.y), Vector3(0.47, 3.2, 0.46), Color(0.25, 0.17, 0.11))
 		_box(Vector3(spot.x, ground + 3.1, spot.y), Vector3(2.1, 1.65, 2.0), Color(0.12, 0.25, 0.15), false)
 	for spot: Vector2 in [Vector2(-23, -1587.0), Vector2(-23, -1592.1), Vector2(-11.0, -1586.0), Vector2(-12.0, -1590.5)]:
-		_add_bush(spot)
+		if not _on_courtyard(spot):
+			_add_bush(spot)
 	if not uses_integrated_temple():
 		_build_placeholder()
 	bell = AudioStreamPlayer3D.new()

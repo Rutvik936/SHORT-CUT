@@ -25,9 +25,7 @@ func _ready() -> void:
 	status_hud.set_process_unhandled_key_input(false)
 	_subtitle_node = status_hud.get_node_or_null("OptionalSubtitle")
 
-	stage_d = StageDJunctionScript.new()
-	stage_d.name = "StageDJunction"
-	add_child(stage_d)
+	stage_d = $StageDJunction
 	stage_d.setup(bike, player, _show_line)
 	if OS.is_debug_build() and not OS.has_feature("release"):
 		var spec := DevSpectatorScript.new()
@@ -36,7 +34,7 @@ func _ready() -> void:
 		spec.setup(player, bike)
 
 	# Place Bullet right after the Stage C accident location facing West (-X).
-	bike.global_position = Vector3(-432.0, 0.07, 17.90)
+	bike.global_position = stage_d.to_global(Vector3(-432.0, 0.05, 17.90))
 	bike.rotation.y = PI * 0.5
 	bike.fuel_consumption_enabled = false
 	if player.interaction.attach_vehicle(bike, true):

@@ -402,17 +402,21 @@ func _checkpoint_checks() -> void:
 		"CP11 saves chaupai 24 in phase three")
 	var saved_run: Dictionary = store._checkpoints.get(Milestones.CP11, {}).get("run", {})
 	var saved_arena := boss.capture()
+	var lost = fixture.room.get_node("TempleLostEnding")
+	boss.fatal_defeat.connect(func(): lost_count += 1)
 	_set_health(1.0)
 	boss._damage(10.0)
 	await fixture.advance(3)
-	_check(boss.stage == Boss.Stage.DEFEAT and boss.hud.get_node("Defeat").visible
-		and escape.player.haveli_pull_velocity.is_zero_approx(), "Boss-only defeat panel intercepts automatic Retry")
-	boss.lost_ending_pending.connect(func(): lost_count += 1)
-	boss.give_up()
-	boss.give_up()
-	_check(boss.stage == Boss.Stage.LOST_PENDING and lost_count == 1
-		and boss.hud.get_node("Defeat/Center/Rows/Retry").visible, "Give Up sends one pending LOST handoff and keeps Retry")
-	boss.retry()
+	_check(boss.stage == Boss.Stage.DEFEAT and lost.phase == lost.Phase.PLAYING
+		and not boss.hud.has_node("Defeat")
+		and escape.player.haveli_pull_velocity.is_zero_approx(), "Boss fatal defeat automatically owns the LOST cinematic")
+	boss.handle_defeat()
+	boss.handle_defeat()
+	_check(lost_count == 1 and lost.phase == lost.Phase.PLAYING,
+		"Duplicate fatal callbacks cannot reopen the cinematic or auto-Retry")
+	await fixture.advance(2292)
+	var retry: Button = lost.layers.get_node("Card/Rows/Retry")
+	retry.pressed.emit()
 	_check(not saved_run.is_empty() and safe.state.snapshot() == saved_run
 		and safe.interaction.carried_prop == boss.furniture[2]
 		and boss.furniture[0].global_transform.is_equal_approx(saved_arena.poses[0]),
@@ -561,4 +565,5 @@ func _finish() -> void:
 		sequence.cancel()
 	await fixture.cleanup()
 	print("B11.5: %d passed, %d failed" % [passes, failures])
+	print("PROMPT65_BOSS_COMPLETED")
 	quit(1 if failures else 0)

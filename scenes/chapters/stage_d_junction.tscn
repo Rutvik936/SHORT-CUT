@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/city/Verge.tscn" id="street_end"]
+[ext_resource type="Script" path="res://scripts/traffic/stage_d_junction.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/chapters/stage_d_static_layout.tscn" id="2"]
+
+[node name="StageDJunction" type="Node3D"]
+position = Vector3(216.36, 0.02, 0.1)
+script = ExtResource("1")
+
+[node name="StaticLayout" parent="." instance=ExtResource("2")]
+
+[node name="OuterRoad" parent="." instance=ExtResource("street_end")]

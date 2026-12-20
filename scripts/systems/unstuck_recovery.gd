@@ -19,7 +19,7 @@ var checkpoint_fallback_cb: Callable
 var notify_cb: Callable
 
 var _player_history: Array[Vector3] = []
-var _bike_history: Array[Dictionary] = []
+var _bike_history: Array[Vector3] = []
 var _sample_timer := 0.0
 var _last_recovery_usec := -100000000
 var _fade_layer: CanvasLayer
@@ -55,13 +55,13 @@ func record_safe_positions() -> void:
 		return
 	if player != null and player.is_on_floor() and player.collision_layer != 0:
 		var p_pos := player.global_position
-		if _is_character_pos_valid(space, p_pos):
+		if not _road_hit(space, p_pos, player.get_rid()).is_empty() and _is_character_pos_valid(space, p_pos):
 			_push_player_history(p_pos)
 	if bike != null and bike.is_on_floor():
 		var b_pos := bike.global_position
-		var b_yaw := bike.rotation.y
-		if _is_bike_pos_valid(space, b_pos, b_yaw):
-			_push_bike_history(b_pos, b_yaw)
+		var hit := _road_hit(space, b_pos, bike.get_rid())
+		if not hit.is_empty() and _is_bike_pos_valid(space, hit.position, _road_yaw(hit)):
+			_push_bike_history(b_pos)
 
 
 func is_recovery_allowed() -> bool:
@@ -87,16 +87,17 @@ func recover_character() -> Dictionary:
 		return recover_motorcycle()
 
 	var space := world_node.get_world_3d().direct_space_state
-	var candidates := _build_radial_candidates(player.global_position, [1.1, 1.9, 2.8, 4.0])
+	var candidates := _build_radial_candidates(player.global_position, [1.1, 1.9, 2.8, 4.0, 5.5, 7.0])
 	for i in range(_player_history.size() - 1, -1, -1):
 		candidates.append(_player_history[i])
 
 	for cand in candidates:
 		if streaming_ensure_cb.is_valid() and not bool(streaming_ensure_cb.call(cand)):
 			continue
-		var ground_pos := _find_ground(space, cand)
-		if not ground_pos.is_finite():
+		var hit := _road_hit(space, cand, player.get_rid())
+		if hit.is_empty():
 			continue
+		var ground_pos: Vector3 = hit.position
 		if boundary_valid_cb.is_valid() and not bool(boundary_valid_cb.call(ground_pos, &"character")):
 			continue
 		if _is_character_pos_valid(space, ground_pos):
@@ -124,23 +125,20 @@ func recover_motorcycle() -> Dictionary:
 		return {"ok": false, "reason": "missing_bike", "message": "Motorcycle unavailable."}
 
 	var space := world_node.get_world_3d().direct_space_state
-	var base_yaw := bike.rotation.y
-	var candidates: Array[Dictionary] = []
-	for pos in _build_radial_candidates(bike.global_position, [1.2, 2.2, 3.4, 4.8]):
-		candidates.append({"pos": pos, "yaw": base_yaw})
+	var candidates := _build_radial_candidates(bike.global_position, [1.2, 2.2, 3.4, 4.8, 6.0, 8.0])
 	for i in range(_bike_history.size() - 1, -1, -1):
 		candidates.append(_bike_history[i])
 
 	for cand in candidates:
-		var raw_pos: Vector3 = cand.pos
-		var yaw: float = cand.yaw
-		if streaming_ensure_cb.is_valid() and not bool(streaming_ensure_cb.call(raw_pos)):
+		if streaming_ensure_cb.is_valid() and not bool(streaming_ensure_cb.call(cand)):
 			continue
-		var ground_pos := _find_ground(space, raw_pos)
-		if not ground_pos.is_finite():
+		var hit := _road_hit(space, cand, bike.get_rid())
+		if hit.is_empty():
 			continue
+		var ground_pos: Vector3 = hit.position
 		if boundary_valid_cb.is_valid() and not bool(boundary_valid_cb.call(ground_pos, &"motorcycle")):
 			continue
+		var yaw := _road_yaw(hit)
 		if _is_bike_pos_valid(space, ground_pos, yaw):
 			_last_recovery_usec = Time.get_ticks_usec()
 			var dist := bike.global_position.distance_to(ground_pos)
@@ -151,7 +149,7 @@ func recover_motorcycle() -> Dictionary:
 			if visuals != null:
 				visuals.rotation.z = 0.0
 			bike.global_position = ground_pos + Vector3(0.0, 0.05, 0.0)
-			bike.rotation = Vector3(0.0, yaw, 0.0)
+			bike.global_rotation = Vector3(0.0, yaw, 0.0)
 			bike.reset_physics_interpolation()
 			if bike.mode != bike.Mode.PARKED:
 				bike._sync_player()
@@ -173,15 +171,32 @@ func _build_radial_candidates(origin: Vector3, radii: Array[float]) -> Array[Vec
 	return list
 
 
-func _find_ground(space: PhysicsDirectSpaceState3D, pos: Vector3) -> Vector3:
+func _road_hit(space: PhysicsDirectSpaceState3D, pos: Vector3, mover: RID) -> Dictionary:
 	var query := PhysicsRayQueryParameters3D.create(pos + Vector3.UP * 1.8, pos + Vector3.DOWN * 3.0)
-	query.exclude = _excluded_rids()
+	query.exclude = [mover]
 	var hit := space.intersect_ray(query)
-	if hit.is_empty():
-		return Vector3(INF, INF, INF)
-	if (hit.normal as Vector3).dot(Vector3.UP) < 0.7:
-		return Vector3(INF, INF, INF)
-	return hit.position
+	if hit.is_empty() or (hit.normal as Vector3).dot(Vector3.UP) < 0.7:
+		return {}
+	var surface := hit.collider as StaticBody3D
+	if surface == null or not surface.is_in_group(&"recovery_road"):
+		return {}
+	return hit
+
+
+func _road_yaw(hit: Dictionary) -> float:
+	var road := hit.collider as StaticBody3D
+	var axis: Vector3 = road.global_basis * road.get_meta(&"recovery_axis", Vector3.LEFT)
+	var path := road.get_node_or_null("RecoveryCenterline") as Path3D
+	if path != null:
+		var curve := path.curve
+		var offset := curve.get_closest_offset(path.to_local(hit.position))
+		var before := curve.sample_baked(maxf(0.0, offset - 0.9))
+		var after := curve.sample_baked(minf(curve.get_baked_length(), offset + 0.9))
+		axis = path.global_basis * (after - before)
+	var forward := -Basis(Vector3.UP, bike.global_rotation.y).z
+	if forward.dot(axis) < 0.0:
+		axis = -axis
+	return atan2(-axis.x, -axis.z)
 
 
 func _is_character_pos_valid(space: PhysicsDirectSpaceState3D, ground_pos: Vector3) -> bool:
@@ -191,8 +206,14 @@ func _is_character_pos_valid(space: PhysicsDirectSpaceState3D, ground_pos: Vecto
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = shape
 	query.transform = Transform3D(Basis.IDENTITY, ground_pos + Vector3(0.0, 0.94, 0.0))
-	query.exclude = _excluded_rids()
-	return space.intersect_shape(query, 1).is_empty()
+	query.collision_mask = player.collision_mask
+	query.exclude = [player.get_rid()]
+	if not space.intersect_shape(query, 1).is_empty():
+		return false
+	for direction in [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+		if _road_hit(space, ground_pos + direction * 0.34, player.get_rid()).is_empty():
+			return false
+	return true
 
 
 func _is_bike_pos_valid(space: PhysicsDirectSpaceState3D, ground_pos: Vector3, yaw: float) -> bool:
@@ -200,18 +221,17 @@ func _is_bike_pos_valid(space: PhysicsDirectSpaceState3D, ground_pos: Vector3, y
 	shape.size = Vector3(0.76, 1.70, 1.98)
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = shape
-	query.transform = Transform3D(Basis(Vector3.UP, yaw), ground_pos + Vector3(0.0, 0.96, 0.0))
-	query.exclude = _excluded_rids()
-	return space.intersect_shape(query, 1).is_empty()
-
-
-func _excluded_rids() -> Array[RID]:
-	var rids: Array[RID] = []
-	if player != null:
-		rids.append(player.get_rid())
-	if bike != null:
-		rids.append(bike.get_rid())
-	return rids
+	var heading := Basis(Vector3.UP, yaw)
+	query.transform = Transform3D(heading, ground_pos + Vector3(0.0, 0.96, 0.0))
+	query.collision_mask = bike.collision_mask
+	query.exclude = [bike.get_rid()]
+	if not space.intersect_shape(query, 1).is_empty():
+		return false
+	for corner in [Vector3(-0.38, 0, -0.99), Vector3(0.38, 0, -0.99),
+			Vector3(-0.38, 0, 0.99), Vector3(0.38, 0, 0.99)]:
+		if _road_hit(space, ground_pos + heading * corner, bike.get_rid()).is_empty():
+			return false
+	return true
 
 
 func _push_player_history(pos: Vector3) -> void:
@@ -221,9 +241,9 @@ func _push_player_history(pos: Vector3) -> void:
 			_player_history.remove_at(0)
 
 
-func _push_bike_history(pos: Vector3, yaw: float) -> void:
-	if _bike_history.is_empty() or (_bike_history[-1].pos as Vector3).distance_to(pos) >= 1.5:
-		_bike_history.append({"pos": pos, "yaw": yaw})
+func _push_bike_history(pos: Vector3) -> void:
+	if _bike_history.is_empty() or _bike_history[-1].distance_to(pos) >= 1.5:
+		_bike_history.append(pos)
 		if _bike_history.size() > HISTORY_LIMIT:
 			_bike_history.remove_at(0)
 

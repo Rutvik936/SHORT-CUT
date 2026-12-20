@@ -631,8 +631,11 @@ func _primary(action: StringName) -> bool:
 		return true
 	if action == &"throw_prop":
 		return false
-	if _aim_hits_ghost(1.65):
+	if _aim_hits_ghost(jungle.opening.interaction.punch_distance + .25):
+		var already_used := stagger_used
 		_try_stagger()
+		if stagger_used and not already_used:
+			jungle.opening.interaction.play_punch_contact(_aim_contact, ghost, true)
 	return true
 
 
@@ -651,6 +654,8 @@ func _try_stagger() -> void:
 		_notice("Bhakshi staggers")
 
 
+var _aim_contact: Dictionary
+
 func _aim_hits_ghost(distance: float) -> bool:
 	if not ghost.visible or (stage not in [Stage.CHASE, Stage.CONFRONTATION] and not escape_combat and not silent_hunt_active):
 		return false
@@ -659,7 +664,8 @@ func _aim_hits_ghost(distance: float) -> bool:
 		camera.global_position - camera.global_basis.z * distance, 17, [_player().get_rid()])
 	ray.collide_with_areas = true
 	ray.hit_from_inside = true
-	return get_world_3d().direct_space_state.intersect_ray(ray).get("collider") == hit_area
+	_aim_contact = get_world_3d().direct_space_state.intersect_ray(ray)
+	return _aim_contact.get("collider") == hit_area
 
 
 func _capture() -> Dictionary:

@@ -1,0 +1,29 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://glb  files/hemadpanthi_temple_optimized_v1.glb" id="1_temple"]
+
+[sub_resource type="Environment" id="Environment_inspection"]
+background_mode = 1
+background_color = Color(0.22, 0.23, 0.24, 1)
+ambient_light_source = 3
+ambient_light_color = Color(1, 1, 1, 1)
+ambient_light_energy = 0.42
+
+[node name="TempleFullAssetTest" type="Node3D"]
+
+[node name="Temple" parent="." instance=ExtResource("1_temple")]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_inspection")
+
+[node name="NeutralLight" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-52, -27, 0)
+light_energy = 0.82
+shadow_enabled = true
+
+[node name="InspectionCamera" type="Camera3D" parent="."]
+position = Vector3(22, 17, 25)
+rotation_degrees = Vector3(-22.5, 37, 0)
+current = true
+fov = 46.0
+far = 110.0

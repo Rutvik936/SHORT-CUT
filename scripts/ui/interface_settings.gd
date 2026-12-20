@@ -4,6 +4,8 @@ signal changed
 
 enum Hud { CINEMATIC, ALWAYS_VISIBLE, COMPLETELY_HIDDEN }
 
+const ForestBreath := preload("res://scripts/forest5/breath_test.gd")
+const ForestRoom := preload("res://scripts/forest5/final/room.gd")
 const FILE := "user://interface_settings.cfg"
 const HUD_LABELS := ["Cinematic — Default", "Always visible", "Completely hidden"]
 const BUSES := [&"Master", &"Music", &"Sound Effects", &"Dialogue", &"Ambient"]
@@ -19,10 +21,12 @@ const ACTIONS := {
 	&"bike_engine": "Motorcycle ignition",
 }
 const FIXED_KEYS := [KEY_ESCAPE, KEY_TAB, KEY_ENTER, KEY_KP_ENTER, KEY_CTRL, KEY_L, KEY_T,
-	KEY_U, KEY_V, KEY_B, KEY_R, KEY_K, KEY_F3, KEY_F8]
+	KEY_P, KEY_C, KEY_U, KEY_V, KEY_B, KEY_R, KEY_K, KEY_F3, KEY_F8]
 const DEFAULTS := {
 	"hud": Hud.CINEMATIC, "fps": 0, "resolution": Vector2i.ZERO, "fullscreen": false,
 	"mouse": 0.0025, "distance": 0.0, "shadows": 0, "fog": true,
+	"quality": 0, "vsync": true, "brightness": 100, "camera_shake": true,
+	"forest_mic": false, "breath_mic": false, "mic_device": "Default", "mic_threshold": -42.,
 	"subtitles": true, "subtitle_scale": 1.0, "menu_flicker": true,
 }
 
@@ -34,9 +38,12 @@ var _volumes: Dictionary = {}
 var _window_mode: Window.Mode
 var _window_size: Vector2i
 var _shadow_atlas_size: int
+var _default_lod: float
+var _brightness: ColorRect
 
 
 func _ready() -> void:
+	_default_lod = get_viewport().mesh_lod_threshold
 	_window_mode = get_window().mode
 	_window_size = get_window().size
 	_shadow_atlas_size = get_viewport().positional_shadow_atlas_size
@@ -56,6 +63,8 @@ func _ready() -> void:
 	for bus in BUSES:
 		_apply_volume(bus, int(config.get_value("audio", bus, 100)))
 	_load_bindings(config)
+	_apply_display()
+	_apply_microphone()
 	_apply_shadows()
 	if "--max-fps" not in OS.get_cmdline_args():
 		Engine.max_fps = int(values.fps)
@@ -71,6 +80,10 @@ func _ready() -> void:
 func set_value(key: String, value: Variant) -> void:
 	values[key] = value
 	match key:
+		"quality", "vsync", "brightness":
+			_apply_display()
+		"forest_mic", "breath_mic", "mic_device", "mic_threshold":
+			_apply_microphone()
 		"fps":
 			Engine.max_fps = value
 		"fullscreen":
@@ -84,6 +97,35 @@ func set_value(key: String, value: Variant) -> void:
 			_apply_shadows()
 	_save()
 	changed.emit()
+
+
+func _apply_display() -> void:
+	get_viewport().mesh_lod_threshold = [_default_lod, 3.0, 1.5, .75][int(values.quality)]
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if values.vsync else DisplayServer.VSYNC_DISABLED)
+	if not _brightness and values.brightness == 100:
+		return
+	if not _brightness:
+		# A single blend pass. Leave the default output and all scene lighting alone.
+		var layer := CanvasLayer.new()
+		layer.layer = 90
+		add_child(layer)
+		_brightness = ColorRect.new()
+		_brightness.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		layer.add_child(_brightness)
+		_brightness.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var change := (float(values.brightness) - 100.) / 100.
+	_brightness.visible = not is_zero_approx(change)
+	_brightness.color = Color(1,1,1,change*.32) if change > 0 else Color(0,0,0,-change)
+
+
+func _apply_microphone() -> void:
+	ForestBreath.use_mic = values.breath_mic
+	ForestRoom.opted_in = values.forest_mic
+	if ForestRoom.device != values.mic_device:
+		ForestRoom.calibrated = false
+	ForestRoom.device = values.mic_device
+	ForestRoom.sensitivity = values.mic_threshold
 
 
 func volume(bus: StringName) -> int:
@@ -121,7 +163,7 @@ func _assign_audio_bus(node: Node) -> void:
 
 func key_label(action: StringName) -> String:
 	var events := InputMap.action_get_events(action)
-	return events[0].as_text().trim_suffix(" (Physical)") if not events.is_empty() else ""
+	return events[0].as_text().trim_suffix(" (Physical)").trim_suffix(" - Physical") if not events.is_empty() else ""
 
 
 func binding_error(action: StringName, code: int) -> String:
@@ -181,6 +223,8 @@ func restore_defaults() -> void:
 			InputMap.action_add_event(action, event)
 	for bus in BUSES:
 		_apply_volume(bus, 100)
+	_apply_display()
+	_apply_microphone()
 	Engine.max_fps = DEFAULTS.fps
 	_apply_shadows()
 	get_window().mode = _window_mode

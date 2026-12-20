@@ -44,8 +44,11 @@ var _reverse_exhausted := false
 var _manual_exhausted := false
 var fallen := false
 var drive_power := 1.0
+var cinematic_drive := false
+var cinematic_input := Vector2.ZERO # steer, throttle
 var fuel_floor := 0.0
 var leave_engine_idling := false
+var petrol_check := false
 var _engine_audio: AudioStreamPlayer
 
 
@@ -83,13 +86,17 @@ func begin_use(interactor: Node, pushing: bool) -> bool:
 		return false
 	_operator = interactor
 	mode = Mode.PUSHING if pushing else Mode.RIDING
+	$Visuals.rotation.z = 0.0
 	_sync_player()
 	return true
 
 
 func handle_action(action: StringName) -> void:
+	if petrol_check:
+		return
 	if mode == Mode.RIDING:
 		if action == &"bike_engine":
+			$Rider.press_starter()
 			engine_running = not engine_running and fuel > 0.0
 		elif action == &"interact" and _speed == 0.0:
 			_try_leave()
@@ -167,6 +174,14 @@ func _physics_process(delta: float) -> void:
 	var throttle := Input.get_action_strength("move_forward")
 	var brake := Input.get_action_strength("move_back")
 	var steer := Input.get_axis("move_left", "move_right")
+	if cinematic_drive:
+		throttle = cinematic_input.y
+		brake = 0.
+		steer = cinematic_input.x
+	if petrol_check:
+		throttle = 0.0
+		brake = 0.0
+		steer = 0.0
 	if mode == Mode.RIDING:
 		_update_riding(throttle, brake, delta)
 		_steer(steer, steering_rate, delta)
@@ -286,6 +301,8 @@ func _steer(amount: float, rate: float, delta: float) -> void:
 func _sync_player() -> void:
 	var marker := push_pose if mode == Mode.PUSHING else ride_pose
 	_operator.sync_vehicle_pose(marker.global_transform)
+	if mode == Mode.RIDING and not petrol_check and _operator.has_method("seat_rider"):
+		_operator.seat_rider()
 
 
 func _try_leave() -> void:

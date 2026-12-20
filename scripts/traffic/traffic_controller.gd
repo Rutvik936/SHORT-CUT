@@ -23,6 +23,7 @@ const NPC_REACTIONS := [
 
 const MIN_VISIBLE_RECYCLE_DIST := 105.0
 const MIN_HEADWAY := 1.9
+const URBAN_ROAD_SHIFT := 150.36
 
 @export var seed_value := 20261208
 
@@ -36,6 +37,8 @@ var _damage_cooldown_until_usec := 0
 var _reaction_cooldown_until_usec := 0
 var _last_reaction_idx := -1
 var _horn_cooldown_until_usec := 0
+signal vehicle_bumped(actor: Node3D)
+var directed_audio := false
 var _horn_player: AudioStreamPlayer3D
 var _bump_player: AudioStreamPlayer3D
 var _ambience_player: AudioStreamPlayer
@@ -43,11 +46,47 @@ var _horn_clips: Array[AudioStream] = []
 var _enabled := true
 var westbound_stop_x := -330.0
 var _accident_slowdown := false
+var _shortened_route := false
+var _reserve_accident_approach := false
+var _east_stop: StaticBody3D
+var _pending_event_bus := Vector3.INF
 
 
-func setup(target_bike: Motorcycle, target_run_state: RunState, custom_seed := -1) -> void:
+func queue_event_bus(spawn: Vector3) -> void:
+	_pending_event_bus = spawn
+
+
+func _dispatch_event_bus() -> void:
+	if not _pending_event_bus.is_finite():
+		return
+	# The marker is on the inside tire line. Keep the bus body and mirrors clear of the curb.
+	var lane_pose := _pending_event_bus + Vector3.BACK * 0.25
+	var clearance := BoxShape3D.new()
+	clearance.size = Vector3(9.25, 2.85, 2.40)
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = clearance
+	query.transform.origin = lane_pose + Vector3.UP * 1.46
+	query.collision_mask = 1
+	if not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty():
+		return
+	_add_vehicle("bus", to_local(lane_pose), 1.0, Color(0.18, 0.34, 0.60), 200)
+	var event := vehicles[-1]
+	event.node.name = "EventBus"
+	event["event_bus"] = true
+	event.max_speed = 5.8
+	_pending_event_bus = Vector3.INF
+
+
+func setup(target_bike: Motorcycle, target_run_state: RunState, custom_seed := -1,
+		shortened_route := false, reserve_accident_approach := false) -> void:
 	bike = target_bike
 	run_state = target_run_state
+	_shortened_route = shortened_route
+	_reserve_accident_approach = reserve_accident_approach
+	if _reserve_accident_approach:
+		_east_stop = get_parent().get_node_or_null("ApprovedParkingAndUrban/TemporaryEndStops/EastStop")
+	if _shortened_route:
+		position = Vector3(URBAN_ROAD_SHIFT, 0.02, 0.0)
 	_rng.seed = custom_seed if custom_seed >= 0 else seed_value
 	_setup_audio()
 	_spawn_rush_hour_traffic()
@@ -129,10 +168,17 @@ func _spawn_rush_hour_traffic() -> void:
 		{"kind": "scooter", "x": -306.0, "z": 18.15, "color": Color(0.66, 0.22, 0.20)},
 		{"kind": "hatchback", "x": -320.0, "z": 16.95, "color": Color(0.84, 0.84, 0.86)},
 	]
+	var compact_west := {0: -257.0, 1: -266.0, 2: -273.0, 3: -280.0, 4: -287.0,
+		5: -294.0, 6: -301.0, 8: -307.0, 12: -313.0, 15: -320.0}
 	for i in west_specs.size():
+		if _reserve_accident_approach:
+			break
+		if _shortened_route and not compact_west.has(i):
+			continue
 		var s: Dictionary = west_specs[i]
 		var jitter := _rng.randf_range(-1.4, 1.4)
-		_add_vehicle(s.kind, Vector3(s.x + jitter, 0.0, s.z), -1.0, s.color, i)
+		var spawn_x: float = compact_west[i] if _shortened_route else s.x
+		_add_vehicle(s.kind, Vector3(spawn_x + jitter, 0.0, s.z), -1.0, s.color, i)
 
 	# Oncoming Eastbound (+X) traffic in z = 13.7..15.1.
 	var east_specs := [
@@ -142,9 +188,11 @@ func _spawn_rush_hour_traffic() -> void:
 		{"kind": "bus", "x": -288.0, "z": 14.20, "color": Color(0.18, 0.34, 0.60)},
 		{"kind": "motorcycle", "x": -325.0, "z": 14.55, "color": Color(0.16, 0.16, 0.18)},
 	]
+	var compact_east := [-260.0, -275.0, -290.0, -305.0, -322.0]
 	for i in east_specs.size():
 		var s: Dictionary = east_specs[i]
-		_add_vehicle(s.kind, Vector3(s.x, 0.0, s.z), 1.0, s.color, i + 100)
+		var spawn_x: float = compact_east[i] if _shortened_route else s.x
+		_add_vehicle(s.kind, Vector3(spawn_x, 0.0, s.z), 1.0, s.color, i + 100)
 
 
 func _add_vehicle(kind: String, pos: Vector3, dir: float, color: Color, idx: int) -> void:
@@ -154,8 +202,12 @@ func _add_vehicle(kind: String, pos: Vector3, dir: float, color: Color, idx: int
 	node.position = pos
 	node.rotation.y = 0.0 if dir > 0.0 else PI
 	add_child(node)
+	if dir > 0.0 and _east_stop != null:
+		node.add_collision_exception_with(_east_stop)
 
 	var max_spd := _rng.randf_range(1.4, 2.2) if dir < 0.0 else _rng.randf_range(2.6, 4.4)
+	if _reserve_accident_approach:
+		max_spd = _rng.randf_range(6.0, 6.5)
 	vehicles.append({
 		"node": node,
 		"kind": kind,
@@ -191,14 +243,16 @@ func set_accident_slowdown(active: bool) -> void:
 func _physics_process(delta: float) -> void:
 	if not _enabled:
 		return
+	_dispatch_event_bus()
 	_sim_time += delta
-	var player_x := bike.global_position.x if bike != null else -100.0
+	var world_x := bike.global_position.x if bike != null else -100.0
+	var player_x := to_local(bike.global_position).x if bike != null else world_x
 	if bike != null:
 		_last_bike_speed = absf(bike.speed())
-		if _ambience_player != null and _ambience_player.stream != null:
-			if player_x < -80.0 and not _ambience_player.playing:
+		if not directed_audio and _ambience_player != null and _ambience_player.stream != null:
+			if world_x < -80.0 and not _ambience_player.playing:
 				_ambience_player.play()
-			elif player_x >= -80.0 and _ambience_player.playing:
+			elif world_x >= -80.0 and _ambience_player.playing:
 				_ambience_player.stop()
 
 	var to_remove: Array[Dictionary] = []
@@ -214,7 +268,7 @@ func _physics_process(delta: float) -> void:
 			node.set_physics_process(false)
 			node.queue_free()
 
-	if bike != null and _rng.randf() < delta * 0.28 and player_x < -105.0:
+	if not directed_audio and bike != null and _rng.randf() < delta * 0.28 and world_x < -105.0:
 		_maybe_play_ambient_horn(player_x)
 
 
@@ -228,6 +282,9 @@ func _step_vehicle(v: Dictionary, delta: float, player_x: float) -> bool:
 	# Independent stop-and-go cycle.
 	var phase := fmod(_sim_time + float(v.cycle_phase), float(v.cycle_period)) / float(v.cycle_period)
 	var target_speed: float = float(v.max_speed) if phase < float(v.go_ratio) else 0.0
+	var event_bus: bool = v.get("event_bus", false)
+	if event_bus or _reserve_accident_approach:
+		target_speed = float(v.max_speed)
 	if passed and dir < 0.0:
 		# Overtaken westbound vehicles gradually ease down and continue moving naturally.
 		target_speed *= 0.65
@@ -245,15 +302,20 @@ func _step_vehicle(v: Dictionary, delta: float, player_x: float) -> bool:
 			blocked = true
 			break
 
+	v.blocked_by_bike = false
 	if not blocked and bike != null:
-		var bike_pos := bike.global_position
+		var bike_pos := to_local(bike.global_position)
 		if absf(bike_pos.z - pos.z) <= (float(v.width) * 0.5 + 0.42):
 			var ahead_bike := (bike_pos.x - pos.x) * dir - (half_len + 1.05)
 			if ahead_bike > -0.2 and ahead_bike < MIN_HEADWAY:
+				v.blocked_by_bike = target_speed > 0.
 				blocked = true
 
 	if not blocked and dir < 0.0 and pos.x <= westbound_stop_x:
 		blocked = true
+	if event_bus and not blocked:
+		var raised := node.global_transform.translated(Vector3.UP * 0.045)
+		blocked = node.test_move(raised, Vector3.RIGHT * maxf(0.45, float(v.speed) * 0.6))
 
 	if blocked:
 		target_speed = 0.0
@@ -274,6 +336,22 @@ func _step_vehicle(v: Dictionary, delta: float, player_x: float) -> bool:
 
 	for wheel: Node3D in v.wheels:
 		wheel.rotate_z(-new_speed * delta * 2.6)
+
+	if _reserve_accident_approach:
+		# The eastbound vehicles continue past the playable boundary on the existing road.
+		# Retire them only after the road extension and beyond the current camera's view.
+		if node.global_position.x < 76.0:
+			return false
+		var camera := get_viewport().get_camera_3d()
+		if camera == null:
+			return true
+		var center := node.global_position + Vector3.UP * 1.3
+		var extent := Vector3.RIGHT * half_len
+		return not (
+			camera.is_position_in_frustum(center - extent)
+			or camera.is_position_in_frustum(center)
+			or camera.is_position_in_frustum(center + extent)
+		)
 
 	if bool(v.fading):
 		var alpha := move_toward(float(v.fade_alpha), 0.0, delta / 1.2)
@@ -297,6 +375,8 @@ func _step_vehicle(v: Dictionary, delta: float, player_x: float) -> bool:
 	else:
 		v.passed_time = 0.0
 
+	if event_bus:
+		return node.global_position.x > 15.0
 	_try_recycle_offscreen(v, player_x)
 	return false
 
@@ -347,9 +427,10 @@ func _try_recycle_offscreen(v: Dictionary, player_x: float) -> void:
 	if absf(pos.x - player_x) <= MIN_VISIBLE_RECYCLE_DIST or _is_player_looking_at(pos.x, player_x):
 		return
 	var target_x := 0.0
+	var east_limit_x := to_local(Vector3(16.0, 0.0, 0.0)).x if _shortened_route else 25.0
 	if dir < 0.0 and pos.x < -365.0:
-		target_x = -112.0
-	elif dir > 0.0 and pos.x > 25.0:
+		target_x = -254.0 if _shortened_route else -112.0
+	elif dir > 0.0 and pos.x > east_limit_x:
 		target_x = -352.0
 	else:
 		return
@@ -380,6 +461,9 @@ func _on_bike_obstacle_hit(body: Object) -> void:
 	if _bump_player != null and _bump_player.stream != null:
 		_bump_player.global_position = bike.global_position
 		_bump_player.play()
+	if directed_audio:
+		vehicle_bumped.emit(body)
+		return
 	_play_horn_at((body as Node3D).global_position)
 	_emit_npc_reaction(now_usec)
 
@@ -409,9 +493,9 @@ func _play_horn_at(world_pos: Vector3) -> void:
 func _maybe_play_ambient_horn(player_x: float) -> void:
 	var candidates: Array[Vector3] = []
 	for v in vehicles:
-		var pos := (v.node as Node3D).position
-		if absf(pos.x - player_x) < 28.0:
-			candidates.append(pos)
+		var vehicle := v.node as Node3D
+		if absf(vehicle.position.x - player_x) < 28.0:
+			candidates.append(vehicle.global_position)
 	if not candidates.is_empty():
 		_play_horn_at(candidates[_rng.randi_range(0, candidates.size() - 1)])
 

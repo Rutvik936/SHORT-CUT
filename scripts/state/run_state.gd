@@ -6,6 +6,7 @@ const ItemDefinition := preload("res://scripts/state/run_item_definition.gd")
 signal run_started
 signal meter_changed(meter: StringName, value: float)
 signal inventory_changed(item: StringName, quantity: int)
+signal item_used(item: StringName)
 signal karma_notice(improved: bool)
 signal taaviz_triggered
 signal stun_requested(duration_seconds: float)
@@ -170,6 +171,7 @@ func consume_item(item: StringName, count: int = 1) -> bool:
 		return false
 	_inventory[item] -= count
 	inventory_changed.emit(item, _inventory[item])
+	item_used.emit(item)
 	return true
 
 

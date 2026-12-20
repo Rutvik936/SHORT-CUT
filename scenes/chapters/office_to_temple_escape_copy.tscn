@@ -1,0 +1,9 @@
+[gd_scene format=3 uid="uid://bcfooqnau84in"]
+
+[ext_resource type="PackedScene" uid="uid://c5bafqpds8b1e" path="res://scenes/chapters/office_to_silent_hunt.tscn" id="1"]
+[ext_resource type="Script" uid="uid://bty7mxcf4w8rw" path="res://scripts/chapters/temple_escape.gd" id="2"]
+
+[node name="OfficeToTempleEscape" unique_id=1760266378 instance=ExtResource("1")]
+
+[node name="TempleEscape" type="Node3D" parent="." index="41" unique_id=258081003]
+script = ExtResource("2")

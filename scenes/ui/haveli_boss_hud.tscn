@@ -1,6 +1,20 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="FontFile" path="res://assets/fonts/kalam/Kalam-Regular.ttf" id="1"]
+
+[sub_resource type="StyleBoxFlat" id="PrayerTrack"]
+bg_color = Color(0.20, 0.17, 0.12, 0.55)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_left = 3
+corner_radius_bottom_right = 3
+
+[sub_resource type="StyleBoxFlat" id="PrayerFill"]
+bg_color = Color(0.87, 0.66, 0.34, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_left = 3
+corner_radius_bottom_right = 3
 
 [node name="HaveliBossHUD" type="CanvasLayer"]
 layer = 9
@@ -26,14 +40,25 @@ horizontal_alignment = 1
 [node name="Status" type="Label" parent="Prayer/Rows"]
 horizontal_alignment = 1
 
+[node name="Symbol" type="Label" parent="Prayer/Rows"]
+theme_override_fonts/font = ExtResource("1")
+theme_override_colors/font_color = Color(0.87, 0.66, 0.34, 1)
+theme_override_font_sizes/font_size = 21
+horizontal_alignment = 1
+text = "ॐ"
+
 [node name="Verse" type="ProgressBar" parent="Prayer/Rows"]
-custom_minimum_size = Vector2(0, 12)
+custom_minimum_size = Vector2(0, 6)
+theme_override_styles/background = SubResource("PrayerTrack")
+theme_override_styles/fill = SubResource("PrayerFill")
 mouse_filter = 2
 max_value = 7.0
 show_percentage = false
 
 [node name="Overall" type="ProgressBar" parent="Prayer/Rows"]
-custom_minimum_size = Vector2(0, 14)
+custom_minimum_size = Vector2(0, 7)
+theme_override_styles/background = SubResource("PrayerTrack")
+theme_override_styles/fill = SubResource("PrayerFill")
 mouse_filter = 2
 max_value = 40.0
 show_percentage = false
@@ -72,29 +97,3 @@ step = 1.0
 [node name="Status" type="Label" parent="Microphone/Rows"]
 text = "Use headphones. Stay quiet during calibration."
 autowrap_mode = 3
-
-[node name="Defeat" type="ColorRect" parent="."]
-visible = false
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-color = Color(0.04, 0.03, 0.06, 0.89)
-
-[node name="Center" type="CenterContainer" parent="Defeat"]
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-
-[node name="Rows" type="VBoxContainer" parent="Defeat/Center"]
-alignment = 1
-
-[node name="Message" type="Label" parent="Defeat/Center/Rows"]
-theme_override_font_sizes/font_size = 28
-text = "Rutvik can no longer fight."
-horizontal_alignment = 1
-
-[node name="Retry" type="Button" parent="Defeat/Center/Rows"]
-text = "Retry"
-
-[node name="GiveUp" type="Button" parent="Defeat/Center/Rows"]
-text = "Give Up"

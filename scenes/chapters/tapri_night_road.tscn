@@ -1,0 +1,187 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/chapters/tapri_night_road.gd" id="script"]
+[ext_resource type="PackedScene" path="res://scenes/props/tapri_forest_streetlight.tscn" id="lamp"]
+[ext_resource type="PackedScene" path="res://assets/tests/urban_phase1/street_block_building.glb" id="building"]
+[ext_resource type="Texture2D" path="res://assets/ui/loading/tapri_urban_backdrop.jpg" id="road_photo"]
+
+[ext_resource type="PackedScene" path="res://scenes/chapters/tapri_refined.scn" id="forest"]
+[ext_resource type="Texture2D" path="res://assets/environments/tapri/grass_ground.jpg" id="forest_floor"]
+
+[sub_resource type="StandardMaterial3D" id="Road"]
+albedo_color = Color(0.16, 0.18, 0.19, 1)
+
+[sub_resource type="StandardMaterial3D" id="Earth"]
+albedo_texture = ExtResource("forest_floor")
+albedo_color = Color(0.45, 0.50, 0.34, 1)
+uv1_scale = Vector3(24, 48, 1)
+roughness = 0.95
+
+[sub_resource type="StandardMaterial3D" id="Paint"]
+albedo_color = Color(0.64, 0.58, 0.35, 1)
+roughness = 1.0
+
+[sub_resource type="BoxMesh" id="Cube"]
+
+[sub_resource type="StandardMaterial3D" id="Backdrop"]
+shading_mode = 0
+cull_mode = 2
+albedo_texture = ExtResource("road_photo")
+
+[sub_resource type="QuadMesh" id="Photo"]
+size = Vector2(23.3, 18)
+material = SubResource("Backdrop")
+
+[sub_resource type="BoxShape3D" id="BackStop"]
+size = Vector3(13.5, 4, 0.24)
+
+[node name="NightRoad" type="Node3D"]
+script = ExtResource("script")
+
+[node name="Arrival" type="Marker3D" parent="."]
+position = Vector3(0, 0.08, -47.1)
+
+[node name="BackwardBlocker" type="StaticBody3D" parent="."]
+position = Vector3(0, 2, -45.89)
+
+[node name="Collision" type="CollisionShape3D" parent="BackwardBlocker"]
+shape = SubResource("BackStop")
+
+[node name="DecorativeRoad" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.05, -36)
+scale = Vector3(7.5, 0.02, 21)
+mesh = SubResource("Cube")
+material_override = SubResource("Road")
+
+[node name="UrbanBackdrop" type="MeshInstance3D" parent="."]
+position = Vector3(0, 3.65, -25.45)
+rotation = Vector3(0, 3.141593, 0)
+mesh = SubResource("Photo")
+cast_shadow = 0
+
+[node name="Buildings" type="Node3D" parent="."]
+
+[node name="Forest" type="Node3D" parent="."]
+
+[node name="ForestFloor" type="MeshInstance3D" parent="Forest"]
+position = Vector3(0, -0.24, -101)
+scale = Vector3(58, 0.4, 118)
+mesh = SubResource("Cube")
+material_override = SubResource("Earth")
+
+[node name="Streetlights" type="Node3D" parent="."]
+
+[node name="Lamp1" parent="Streetlights" instance=ExtResource("lamp")]
+position = Vector3(-5.0, 0, -51.30)
+rotation = Vector3(0, 1.570796, 0)
+scale = Vector3(0.78, 0.78, 0.78)
+
+[node name="Lamp2" parent="Streetlights" instance=ExtResource("lamp")]
+position = Vector3(5.0, 0, -58.55)
+rotation = Vector3(0, -1.570796, 0)
+scale = Vector3(0.78, 0.78, 0.78)
+
+[node name="Lamp3" parent="Streetlights" instance=ExtResource("lamp")]
+position = Vector3(-5.0, 0, -65.80)
+rotation = Vector3(0, 1.570796, 0)
+scale = Vector3(0.78, 0.78, 0.78)
+
+[node name="Lamp4" parent="Streetlights" instance=ExtResource("lamp")]
+position = Vector3(5.0, 0, -73.05)
+rotation = Vector3(0, -1.570796, 0)
+scale = Vector3(0.78, 0.78, 0.78)
+
+[node name="Lamp5" parent="Streetlights" instance=ExtResource("lamp")]
+position = Vector3(-5.0, 0, -80.30)
+rotation = Vector3(0, 1.570796, 0)
+scale = Vector3(0.78, 0.78, 0.78)
+
+[node name="Lamp6" parent="Streetlights" instance=ExtResource("lamp")]
+position = Vector3(5.0, 0, -87.55)
+rotation = Vector3(0, -1.570796, 0)
+scale = Vector3(0.78, 0.78, 0.78)
+
+[node name="Lamp7" parent="Streetlights" instance=ExtResource("lamp")]
+position = Vector3(-5.0, 0, -94.80)
+rotation = Vector3(0, 1.570796, 0)
+scale = Vector3(0.78, 0.78, 0.78)
+
+[node name="Lamp8" parent="Streetlights" instance=ExtResource("lamp")]
+position = Vector3(5.0, 0, -102.05)
+rotation = Vector3(0, -1.570796, 0)
+scale = Vector3(0.78, 0.78, 0.78)
+
+[node name="Lamp9" parent="Streetlights" instance=ExtResource("lamp")]
+position = Vector3(-5.0, 0, -109.30)
+rotation = Vector3(0, 1.570796, 0)
+scale = Vector3(0.78, 0.78, 0.78)
+
+[node name="Building0_0" parent="Buildings" instance=ExtResource("building")]
+position = Vector3(-9.8, 0, -30.2)
+rotation = Vector3(0, -1.570796, 0)
+scale = Vector3(0.52, 0.64, 0.47)
+
+[node name="Building0_1" parent="Buildings" instance=ExtResource("building")]
+position = Vector3(-10.65, 0, -40.3)
+rotation = Vector3(0, -1.570796, 0)
+scale = Vector3(0.52, 0.64, 0.47)
+
+[node name="Building2_0" parent="Buildings" instance=ExtResource("building")]
+position = Vector3(9.8, 0, -30.2)
+rotation = Vector3(0, 1.570796, 0)
+scale = Vector3(0.52, 0.64, 0.47)
+
+[node name="Building2_1" parent="Buildings" instance=ExtResource("building")]
+position = Vector3(10.65, 0, -40.3)
+rotation = Vector3(0, 1.570796, 0)
+scale = Vector3(0.52, 0.64, 0.47)
+
+[node name="CityLaneDash0" type="MeshInstance3D" parent="."]
+position = Vector3(0.25, 0.064, -43.0)
+scale = Vector3(0.095, 0.005, 1.65)
+mesh = SubResource("Cube")
+material_override = SubResource("Paint")
+cast_shadow = 0
+
+[node name="CityLaneDash1" type="MeshInstance3D" parent="."]
+position = Vector3(0.25, 0.064, -39.1)
+scale = Vector3(0.095, 0.005, 1.65)
+mesh = SubResource("Cube")
+material_override = SubResource("Paint")
+cast_shadow = 0
+
+[node name="CityLaneDash2" type="MeshInstance3D" parent="."]
+position = Vector3(0.25, 0.064, -35.2)
+scale = Vector3(0.095, 0.005, 1.65)
+mesh = SubResource("Cube")
+material_override = SubResource("Paint")
+cast_shadow = 0
+
+[node name="CityLaneDash3" type="MeshInstance3D" parent="."]
+position = Vector3(0.25, 0.064, -31.3)
+scale = Vector3(0.095, 0.005, 1.65)
+mesh = SubResource("Cube")
+material_override = SubResource("Paint")
+cast_shadow = 0
+
+[node name="CityLaneDash4" type="MeshInstance3D" parent="."]
+position = Vector3(0.25, 0.064, -27.4)
+scale = Vector3(0.095, 0.005, 1.65)
+mesh = SubResource("Cube")
+material_override = SubResource("Paint")
+cast_shadow = 0
+
+[node name="Building2_0" parent="Buildings" instance=ExtResource("building")]
+position = Vector3(9.8, 0, -30.2)
+rotation = Vector3(0, 1.570796, 0)
+scale = Vector3(0.52, 0.64, 0.47)
+
+[node name="Building2_1" parent="Buildings" instance=ExtResource("building")]
+position = Vector3(10.65, 0, -40.3)
+rotation = Vector3(0, 1.570796, 0)
+scale = Vector3(0.52, 0.64, 0.47)
+
+
+
+
+[node name="Vegetation" parent="Forest" instance=ExtResource("forest")]

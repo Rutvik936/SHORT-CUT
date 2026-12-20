@@ -1,0 +1,28 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/player/first_person_hand.tscn" id="1"]
+[ext_resource type="Script" path="res://scripts/player/punch_viewmodel.gd" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/player/first_person_left_hand.tscn" id="3"]
+[ext_resource type="AudioStream" path="res://assets/audio/punch_hit.wav" id="4"]
+
+[node name="Hands" type="Node3D"]
+visible = false
+scale = Vector3(0.32, 0.32, 0.32)
+script = ExtResource("2")
+
+[node name="Right" parent="." instance=ExtResource("1")]
+rotation = Vector3(0.03, 0.38, -0.22)
+
+[node name="Left" parent="." instance=ExtResource("3")]
+rotation = Vector3(0.03, -0.38, 0.22)
+
+[node name="Swing" type="AudioStreamPlayer" parent="."]
+volume_db = -10.0
+
+[node name="Contact" type="AudioStreamPlayer" parent="."]
+volume_db = -10.0
+
+[node name="Thump" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("4")
+volume_db = -7.0
+pitch_scale = 0.84

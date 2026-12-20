@@ -46,10 +46,11 @@ func _run() -> void:
 		"Normal player input traverses the courtyard, stairs, doorway and Mandap")
 	for spot: Vector3 in [Vector3(0, STANDING, -11.4), Vector3(-6.7, STANDING, -1.4),
 			Vector3(6.7, STANDING, -1.4), Vector3(-7.45, STANDING, -1.2),
-			Vector3(7, 0, 5)]:
+			Vector3(7, 0, 5), Vector3(-1.5, 0, 6.75), Vector3(4.2, 0, 4.75),
+			Vector3(-4, 0, 5.15), Vector3(7, 0, 6.75)]:
 		fixture.place_player(temple.to_global(spot + Vector3.UP * 0.045))
 		await fixture.advance(12)
-		_check(player.is_on_floor() and absf(temple.to_local(player.global_position).y - spot.y) < 0.012,
+		_check(player.is_on_floor() and temple.to_local(player.global_position).distance_to(spot) < 0.012,
 			"Player feet settle at authored floor or platform " + str(spot))
 	_probe_passages(player)
 	_probe_obstacles()

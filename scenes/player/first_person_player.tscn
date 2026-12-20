@@ -1,8 +1,15 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/player/first_person_controller.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/player/player_interaction.gd" id="2"]
 [ext_resource type="Script" path="res://scripts/ui/debug_coordinates.gd" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/player/punch_viewmodel.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/player/rutvik_rig.tscn" id="5"]
+[ext_resource type="Script" path="res://scripts/player/rutvik_body.gd" id="6"]
+[ext_resource type="Script" path="res://scripts/player/physical_hold.gd" id="7"]
+[ext_resource type="Script" path="res://scripts/ui/ride_hud.gd" id="8"]
+
+[ext_resource type="Script" path="res://scripts/player/punch_feedback.gd" id="9"]
 
 [sub_resource type="CapsuleShape3D" id="Capsule_player"]
 radius = 0.35
@@ -19,10 +26,30 @@ shape = SubResource("Capsule_player")
 position = Vector3(0, 1.6, 0)
 current = true
 
+[node name="Hands" parent="Camera3D" instance=ExtResource("4")]
+
+[node name="Rutvik" parent="." instance=ExtResource("5")]
+script = ExtResource("6")
+
+[node name="Hold" type="Node3D" parent="Rutvik"]
+script = ExtResource("7")
+
 [node name="Interaction" type="Node" parent="."]
 script = ExtResource("2")
 
+[node name="PunchFeedback" type="Node3D" parent="Interaction"]
+script = ExtResource("9")
+
 [node name="HUD" type="CanvasLayer" parent="Interaction"]
+
+[node name="RideHUD" type="Control" parent="Interaction/HUD"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("8")
 
 [node name="Crosshair" type="ColorRect" parent="Interaction/HUD"]
 anchors_preset = 8

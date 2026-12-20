@@ -1,7 +1,7 @@
 extends Node3D
 
 signal final_confrontation_pending(payload: Dictionary)
-signal lost_ending_pending
+signal fatal_defeat
 
 const Arena := preload("res://scenes/chapters/haveli_boss_arena.tscn")
 const Hud := preload("res://scenes/ui/haveli_boss_hud.tscn")
@@ -32,7 +32,7 @@ const INTERVALS := [5.0, 4.0, 3.0]
 const RECOVERY_SCALE := [1.0, 0.85, 0.75]
 const PULL_SPEED := 1.50
 
-enum Stage { DORMANT, LIFT, WARNING, FLIGHT, OPEN_GAP, SPEECH, IDLE, PULL, RECOVERY, DEFEAT, LOST_PENDING, HANDOFF }
+enum Stage { DORMANT, LIFT, WARNING, FLIGHT, OPEN_GAP, SPEECH, IDLE, PULL, RECOVERY, DEFEAT, HANDOFF }
 enum Attack { NONE, FURNITURE, STRIKE, SCREAM, PULL }
 
 var host
@@ -82,11 +82,9 @@ var pending_vibhuti := false
 var last_health := 0.0
 var final_payload: Dictionary = {}
 var final_mic_settings := false
-var lost_emitted := false
 
 var _opening_skips: Dictionary = {}
 var _primary_before: Callable
-var _menu_locked_player := false
 var _speaker_guard := 0.0
 var _cue_prop: RigidBody3D
 var _cue_material: StandardMaterial3D
@@ -119,8 +117,6 @@ func build(exploration) -> void:
 	slider.set_value_no_signal(mic.sensitivity)
 	toggle.toggled.connect(_toggle_microphone)
 	slider.value_changed.connect(mic.set_sensitivity)
-	hud.get_node("Defeat/Center/Rows/Retry").pressed.connect(retry)
-	hud.get_node("Defeat/Center/Rows/GiveUp").pressed.connect(give_up)
 	get_window().focus_exited.connect(_lose_focus)
 	marker = MeshInstance3D.new()
 	marker.name = "AttackTelegraph"
@@ -182,7 +178,7 @@ func tick(delta: float) -> void:
 	if stage == Stage.DORMANT:
 		return
 	_lower_props(delta)
-	if stage in [Stage.HANDOFF, Stage.DEFEAT, Stage.LOST_PENDING]:
+	if stage in [Stage.HANDOFF, Stage.DEFEAT]:
 		return
 	if state.meter_value(&"health") <= 0.0:
 		handle_defeat()
@@ -212,7 +208,7 @@ func tick(delta: float) -> void:
 		_advance(delta)
 	elif stage in [Stage.WARNING, Stage.FLIGHT, Stage.PULL, Stage.RECOVERY]:
 		_advance(delta)
-	if stage in [Stage.DEFEAT, Stage.LOST_PENDING]:
+	if stage == Stage.DEFEAT:
 		return
 	if opening_done and pending_save == &"" and prayer.completed < Prayer.STOP_AT:
 		var requested := mic.audible or Input.is_action_pressed(Prayer.ACTION)
@@ -233,7 +229,7 @@ func tick(delta: float) -> void:
 func _advance(delta: float) -> void:
 	var budget := delta
 	for _iteration in 12:
-		if stage in [Stage.DEFEAT, Stage.LOST_PENDING, Stage.HANDOFF, Stage.DORMANT]:
+		if stage in [Stage.DEFEAT, Stage.HANDOFF, Stage.DORMANT]:
 			return
 		if stage == Stage.IDLE and (pending_save != &"" or prayer.completed >= Prayer.STOP_AT):
 			return
@@ -255,7 +251,7 @@ func _advance(delta: float) -> void:
 				_fly(1.0 - left / duration)
 			Stage.PULL:
 				_apply_pull()
-		if stage in [Stage.DEFEAT, Stage.LOST_PENDING]:
+		if stage == Stage.DEFEAT:
 			return
 		if left > 0.000001:
 			return
@@ -389,7 +385,7 @@ func _resolve_warning() -> void:
 
 
 func _finish_attack(resolved := true) -> void:
-	if stage in [Stage.DEFEAT, Stage.LOST_PENDING]:
+	if stage == Stage.DEFEAT:
 		return
 	var kind := attack
 	if kind == Attack.FURNITURE and attack_data.has("body"):
@@ -397,7 +393,7 @@ func _finish_attack(resolved := true) -> void:
 	if kind == Attack.PULL and stage == Stage.PULL and resolved \
 			and _distance(player.global_position, attack_data.origin) < float(attack_data.initial_range) + 1.20:
 		_damage(10.0)
-	if stage in [Stage.DEFEAT, Stage.LOST_PENDING]:
+	if stage == Stage.DEFEAT:
 		return
 	_clear_hit()
 	if not opening_done:
@@ -859,7 +855,7 @@ func _settled(body: RigidBody3D) -> bool:
 func _meter_changed(meter: StringName, value: float) -> void:
 	if meter != &"health":
 		return
-	if value < last_health and stage not in [Stage.DORMANT, Stage.HANDOFF, Stage.DEFEAT, Stage.LOST_PENDING]:
+	if value < last_health and stage not in [Stage.DORMANT, Stage.HANDOFF, Stage.DEFEAT]:
 		prayer.elapsed = 0.0
 	last_health = value
 
@@ -872,9 +868,9 @@ func _damage(amount: float) -> void:
 
 
 func _primary(action: StringName) -> bool:
-	if action == &"punch" and not outside and opening_done and stage not in [Stage.HANDOFF, Stage.DEFEAT, Stage.LOST_PENDING]:
-		if _aim(1.40):
-			_physical_counter(1.0)
+	if action == &"punch" and not outside and opening_done and stage not in [Stage.HANDOFF, Stage.DEFEAT]:
+		if _aim(interaction.punch_distance) and _physical_counter(1.0):
+			interaction.play_punch_contact(_aim_contact, actor, true)
 		return true
 	return _primary_before.is_valid() and _primary_before.call(action)
 
@@ -883,11 +879,11 @@ func queue_item(key: Key) -> bool:
 	if stage in [Stage.DORMANT, Stage.HANDOFF]:
 		return false
 	if key == KEY_V:
-		if stage not in [Stage.DEFEAT, Stage.LOST_PENDING] and not is_instance_valid(interaction.carried_prop):
+		if stage not in [Stage.DEFEAT] and not is_instance_valid(interaction.carried_prop):
 			state.apply_vibhuti()
 		return true
 	if key == KEY_B:
-		pending_vibhuti = stage not in [Stage.DEFEAT, Stage.LOST_PENDING]
+		pending_vibhuti = stage not in [Stage.DEFEAT]
 		return true
 	return false
 
@@ -909,12 +905,15 @@ func _use_vibhuti() -> void:
 		physical_used = false
 
 
+var _aim_contact: Dictionary
+
 func _aim(distance: float) -> bool:
 	var camera: Camera3D = player.camera
 	var ray := PhysicsRayQueryParameters3D.create(camera.global_position,
 		camera.global_position - camera.global_basis.z * distance, 1 | ACTOR_LAYER, [player.get_rid()])
 	ray.collide_with_areas = true
-	return get_world_3d().direct_space_state.intersect_ray(ray).get("collider") == actor_target
+	_aim_contact = get_world_3d().direct_space_state.intersect_ray(ray)
+	return _aim_contact.get("collider") == actor_target
 
 
 func _physical_counter(seconds: float) -> bool:
@@ -929,7 +928,7 @@ func _physical_counter(seconds: float) -> bool:
 
 func _player_released(body: Carryable, speed: Vector3) -> void:
 	releases.erase(body)
-	if not opening_done or outside or stage in [Stage.DORMANT, Stage.HANDOFF, Stage.DEFEAT, Stage.LOST_PENDING] \
+	if not opening_done or outside or stage in [Stage.DORMANT, Stage.HANDOFF, Stage.DEFEAT] \
 			or speed.length() < 2.0:
 		return
 	var heavy := body == furniture[0] or body == furniture[2]
@@ -978,7 +977,7 @@ func _update_releases(delta: float) -> void:
 
 
 func _collect_water(_bottle: Area3D, _interactor: Node, index: int) -> void:
-	if stage in [Stage.DORMANT, Stage.DEFEAT, Stage.LOST_PENDING, Stage.HANDOFF] or bottle_taken[index]:
+	if stage in [Stage.DORMANT, Stage.DEFEAT, Stage.HANDOFF] or bottle_taken[index]:
 		return
 	if state.grant_item(State.WATER, 1, WATER_IDS[index]):
 		bottle_taken[index] = true
@@ -1036,43 +1035,29 @@ func _finish_boss() -> void:
 
 
 func handle_defeat() -> bool:
-	if stage in [Stage.DORMANT, Stage.HANDOFF]:
+	# The post-damage meter is authoritative. Taaviz and immunity have already resolved.
+	if state.meter_value(&"health") > state.meter_bounds(&"health").x:
 		return false
-	if stage in [Stage.DEFEAT, Stage.LOST_PENDING]:
+	if stage == Stage.DEFEAT:
 		return true
-	if not _inside(player.global_position):
+	if stage == Stage.DORMANT or not _inside(player.global_position):
 		return false
+	var final = host.final_confrontation
+	if stage == Stage.HANDOFF and not final.can_claim_loss():
+		return false
+
+	_set_stage(Stage.DEFEAT, 0.0)
 	_cancel_attack()
 	releases.clear()
+	pending_save = &""
 	pending_vibhuti = false
 	mic.stop()
+	actor_target.collision_layer = 0
 	hud.get_node("Microphone").hide()
 	hud.get_node("Prayer").hide()
-	hud.get_node("Defeat").show()
-	hud.get_node("Defeat/Center/Rows/GiveUp").show()
-	hud.get_node("Defeat/Center/Rows/Message").text = "Rutvik can no longer fight."
-	hud.get_node("Defeat/Center/Rows/Retry").grab_focus()
-	_set_stage(Stage.DEFEAT, 0.0)
-	_menu_locked_player = true
-	player.encounter_motion_locked = true
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	final.suspend_for_loss()
+	fatal_defeat.emit()
 	return true
-
-
-func give_up() -> void:
-	if stage != Stage.DEFEAT or lost_emitted:
-		return
-	lost_emitted = true
-	_set_stage(Stage.LOST_PENDING, 0.0)
-	hud.get_node("Defeat/Center/Rows/Message").text = "Development state · LOST ending pending"
-	hud.get_node("Defeat/Center/Rows/GiveUp").hide()
-	hud.get_node("Defeat/Center/Rows/Retry").grab_focus()
-	lost_ending_pending.emit()
-
-
-func retry() -> void:
-	if stage in [Stage.DEFEAT, Stage.LOST_PENDING]:
-		host.safe.jungle.retry_jungle()
 
 
 func capture() -> Dictionary:
@@ -1124,11 +1109,6 @@ func reset() -> void:
 		interaction.encounter_primary = _primary_before
 	if host.safe.jungle.boss_defeat == handle_defeat:
 		host.safe.jungle.boss_defeat = Callable()
-	if _menu_locked_player:
-		_menu_locked_player = false
-		player.encounter_motion_locked = false
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	hud.get_node("Defeat").hide()
 	hud.get_node("Microphone").hide()
 	hud.get_node("Prayer").hide()
 	hud.get_node("Microphone/Rows/Enable").set_pressed_no_signal(false)
@@ -1157,11 +1137,10 @@ func reset() -> void:
 	bottle_taken = [false, false]
 	final_payload.clear()
 	final_mic_settings = false
-	lost_emitted = false
 
 
 func toggle_settings() -> bool:
-	if stage in [Stage.DORMANT, Stage.DEFEAT, Stage.LOST_PENDING] or (stage == Stage.HANDOFF and not final_mic_settings):
+	if stage in [Stage.DORMANT, Stage.DEFEAT] or (stage == Stage.HANDOFF and not final_mic_settings):
 		return false
 	var panel: Control = hud.get_node("Microphone")
 	panel.visible = not panel.visible
@@ -1170,7 +1149,7 @@ func toggle_settings() -> bool:
 
 
 func _toggle_microphone(enabled: bool) -> void:
-	if enabled and stage not in [Stage.DORMANT, Stage.DEFEAT, Stage.LOST_PENDING] \
+	if enabled and stage not in [Stage.DORMANT, Stage.DEFEAT] \
 			and (stage != Stage.HANDOFF or final_mic_settings):
 		if not mic.start():
 			hud.get_node("Microphone/Rows/Enable").set_pressed_no_signal(false)
@@ -1194,7 +1173,7 @@ func _update_mic_status() -> void:
 
 func _update_hud() -> void:
 	var panel: Control = hud.get_node("Prayer")
-	panel.visible = opening_done and stage not in [Stage.DEFEAT, Stage.LOST_PENDING]
+	panel.visible = opening_done and stage not in [Stage.DEFEAT]
 	if not panel.visible:
 		return
 	var text_node: Label = panel.get_node("Rows/Text")

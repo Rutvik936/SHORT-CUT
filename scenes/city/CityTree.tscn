@@ -1,0 +1,20 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://scenes/city/CrownMid.res" id="mid"]
+[ext_resource type="ArrayMesh" path="res://scenes/city/CrownFar.res" id="far"]
+
+[node name="CityTree" type="Node3D"]
+
+[node name="StreetCrown" type="MeshInstance3D" parent="."]
+mesh = ExtResource("mid")
+visibility_range_end = 37.0
+visibility_range_end_margin = 2.0
+cast_shadow = 0
+
+[node name="DistantCrown" type="MeshInstance3D" parent="."]
+mesh = ExtResource("far")
+visibility_range_begin = 37.0
+visibility_range_begin_margin = 2.0
+visibility_range_end = 114.0
+visibility_range_end_margin = 8.0
+cast_shadow = 0

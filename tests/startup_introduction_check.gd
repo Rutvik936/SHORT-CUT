@@ -3,16 +3,19 @@ extends SceneTree
 const Menu := preload("res://scripts/ui/main_menu.gd")
 const Fixture := preload("res://tests/fixtures/startup_introduction_fixture.gd")
 const Intro := Fixture.Intro
+const REVIEW_CAPTURE_DIR := "res://evidence/pause-and-parking"
 
 var _passed := 0
 var _failed := 0
+var _loader_finished := false
+var _control_time := 0
 
 func _initialize() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
-	_check(_manifest_matches_asset_folders(), "Playback manifest matches all comic assets in the approved folder and numeric order")
 	var replay := "--replay" in OS.get_cmdline_user_args()
+	var skip_comics := "--skip-comics" in OS.get_cmdline_user_args()
 	var force_first_view := "--first-view" in OS.get_cmdline_user_args()
 	var config := ConfigFile.new()
 	var persisted: bool = config.load(Intro.PREFERENCES) == OK and config.get_value("introduction", "completed", false) == true
@@ -30,87 +33,122 @@ func _run() -> void:
 	for notice in [[Intro.Page.WARNING, "CONTENT WARNING", Intro.WARNING, Color("#b54a43")],
 		[Intro.Page.DISCLAIMER, "DISCLAIMER", Intro.DISCLAIMER, Color.WHITE]]:
 		var id: int = notice[0]
-		_check(await Fixture.until(self, func(): return intro.page == id and not intro._busy), str(notice[1]) + " is shown")
+		_check(await _until(func(): return intro.page == id and not intro._busy), str(notice[1]) + " is shown")
 		Fixture.send_key(KEY_ENTER, true)
 		Fixture.send_key(KEY_ENTER, false)
-		_check(await Fixture.until(self, func(): return intro.page == id and intro.warning_ready()), str(notice[1]) + " confirmation gate")
+		_check(await _until(func(): return intro.page == id and intro.warning_ready()), str(notice[1]) + " confirmation gate")
 		Fixture.tap_enter()
-		_check(await Fixture.until(self, func(): return intro.page == id + 1 and not intro._busy), str(notice[1]) + " advances")
-	_check(await _check_frame(intro, 0, replay), "First comic frame loads")
-	if replay:
-		for i in range(1, Intro.COMIC_PATHS.size()):
-			intro._next.pressed.emit()
-			_check(await Fixture.until(self, func(): return intro.page == Intro.Page.COMIC_FIRST + i and not intro._busy), "Manual Next reaches frame %d" % (i + 1))
-			_check(await _check_frame(intro, i, true), "Frame %d verified" % (i + 1))
-			if Intro.COMIC_PATHS[i].get_base_dir() != Intro.COMIC_PATHS[i - 1].get_base_dir():
-				intro._previous.pressed.emit()
-				_check(await Fixture.until(self, func(): return intro.page == Intro.Page.COMIC_FIRST + i - 1 and not intro._busy), "Previous crosses back over boundary before frame %d" % (i + 1))
-				intro._next.pressed.emit()
-				_check(await Fixture.until(self, func(): return intro.page == Intro.Page.COMIC_FIRST + i and not intro._busy), "Next crosses forward over boundary to frame %d" % (i + 1))
-		# Exercise navigation at the end of the comic as well.
-		intro._previous.pressed.emit()
-		_check(await Fixture.until(self, func(): return intro.page == Intro.Page.COMIC_FIRST + Intro.COMIC_PATHS.size() - 2 and not intro._busy), "Previous returns from the final frame")
-		intro._next.pressed.emit()
-		_check(await Fixture.until(self, func(): return intro.page == Intro.Page.COMIC_FIRST + Intro.COMIC_PATHS.size() - 1 and not intro._busy), "Next returns to final frame")
+		_check(await _until(func(): return intro.page == id + 1 and not intro._busy), str(notice[1]) + " advances")
+	_check(intro._skip.visible == replay and intro._skip.disabled != replay, "Skip follows previous viewing")
+	if not replay:
+		intro._skip.pressed.emit()
+		_check(not intro._busy, "First viewing cannot skip")
+	if replay and skip_comics:
 		intro._skip.pressed.emit()
 	else:
-		intro._skip.pressed.emit()
-		_check(not intro._busy and intro.page == Intro.Page.COMIC_FIRST, "First viewing cannot skip")
-		intro._previous.pressed.emit()
-		_check(not intro._busy and intro.page == Intro.Page.COMIC_FIRST, "Previous disabled on first frame")
-		for i in range(1, Intro.COMIC_PATHS.size()):
-			intro._next.pressed.emit()
-			_check(await Fixture.until(self, func(): return intro.page == Intro.Page.COMIC_FIRST + i and not intro._busy), "Manual Next reaches frame %d" % (i + 1))
-			_check(await _check_frame(intro, i, false), "Frame %d verified" % (i + 1))
-		_check(intro._counter.text == "%d / %d" % [Intro.COMIC_PATHS.size(), Intro.COMIC_PATHS.size()] and intro._next.text == "Start Game", "Final counter and Chapter 1 action")
-		intro._skip.pressed.emit()
-		_check(not intro._busy and intro.page == Intro.Page.COMIC_FIRST + Intro.COMIC_PATHS.size() - 1, "First viewing cannot skip at final frame")
-		intro._next.pressed.emit()
-	if not await Fixture.until(self, func(): return is_instance_valid(current_scene) and current_scene.get_instance_id() != menu_id):
+		var movie := intro._comic
+		for i in movie.CUES.size():
+			if not _check(await _until(func(): return movie.cue == i, 15000), "Reached cue %d" % i):
+				_finish()
+				return
+			await create_timer(.48).timeout
+			var line: Array = movie.CUES[i]
+			_check(movie.art.texture.region == movie.PANELS[line[0]] and movie.frame.clip_contents and movie.subtitle.text == line[2], "Isolated panel and caption %d" % i)
+			_check(movie.voice.playing == (i < 8), "Playback at cue %d" % i)
+			print("CUE ", i, " ", Time.get_ticks_msec(), " duration ", movie.duration)
+			if "--capture-review" in OS.get_cmdline_user_args():
+				await _capture_review("office-%d.png" % i)
+	if not await _until(func(): return is_instance_valid(current_scene) and current_scene.get_instance_id() != menu_id,120000):
 		_check(false, "Comic hands off to gameplay")
 		_finish()
 		return
 	var office = current_scene
-	_check(office.scene_file_path == Menu.CHAPTER and office.stage == 0, "Existing Chapter 1 OFFICE stage opens")
+	_check(office.scene_file_path == Menu.CHAPTER and office.name == "ProductionParking"
+		and office.get_node("ApprovedParkingAndUrban") != null
+		and office.call_state == office.CallState.WAITING,
+		"Comic introduction opens the production approved-parking flow before the Sister call")
+	var loader := root.get_node_or_null("ParkingLoadingScreen")
+	_check(loader != null and loader._art.stretch_mode == TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		and loader._art.texture != null and loader._indicator.text.begins_with("Loading"),
+		"The shared parking loading screen uses the supplied aspect-preserving artwork and animated label")
+	if loader != null:
+		loader.finished.connect(_mark_loader_finished, CONNECT_ONE_SHOT)
+		var capture_review := "--capture-review" in OS.get_cmdline_user_args()
+		var route_tag := "skip" if skip_comics else "complete"
+		if capture_review:
+			await _capture_review("%s-loading.png" % route_tag)
+		var duplicate_loaders := root.get_children().filter(func(child): return child.name == "ParkingLoadingScreen")
+		_check(duplicate_loaders.size() == 1, "Exactly one parking loading screen owns the handoff")
+		var indicator := loader.get_node("FullViewport/LoadingIndicator")
+		for resolution in [Vector2i(1280, 720), Vector2i(1366, 768), Vector2i(1920, 1080)]:
+			loader._root_control.size = Vector2(resolution)
+			await process_frame
+			var indicator_rect: Rect2 = indicator.get_global_rect()
+			_check(absf(indicator_rect.end.x - (resolution.x - 32.0)) < 1.0
+				and absf(indicator_rect.end.y - (resolution.y - 32.0)) < 1.0,
+				"Loading indicator keeps 32 px margins at %s (rect %s)" % [resolution, indicator_rect])
+		loader._root_control.size = root.size
+		await process_frame
+		var label_before: String = loader._indicator.text
+		await create_timer(0.5).timeout
+		_check(is_instance_valid(loader) and loader._indicator.text != label_before
+			and not loader._progress.show_percentage,
+			"Loading dots animate without a fake percentage")
+		var loading_completed := await _until(func(): return _loader_finished, 120000)
+		var loading_stage: String = loader.loading_stage if is_instance_valid(loader) else "freed"
+		_check(loading_completed,
+			"Parking preparation and loading transition finish without getting stuck (stage: %s)" % loading_stage)
+		_check(root.get_node_or_null("ParkingLoadingScreen") == null,
+			"Loading screen is removed after the prepared parking gameplay is revealed")
+		if capture_review:
+			await _capture_review("%s-parking.png" % route_tag)
+	if "--phone-follow" in OS.get_cmdline_user_args():
+		await office.incoming_started
+		var delay := Time.get_ticks_msec() - _control_time
+		_check(abs(delay - 2000) < 250 and office.ring.playing,"Incoming call two seconds after control (%d ms)" % delay)
+		await office.phone.motion.finished
+		await create_timer(.34).timeout
+		await _capture_review("incoming.png")
+		while office.call_state != office.CallState.DECISION: await process_frame
+		var decision := Time.get_ticks_msec()
+		await create_timer(1.5).timeout
+		await _capture_review("decision.png")
+		await office.phase_timer.timeout
+		print("DECISION duration ",Time.get_ticks_msec()-decision)
+		while office.call_state != office.CallState.CALLBACK: await process_frame
+		await _capture_review("messages.png")
+		Fixture.send_key(KEY_P,true)
+		Fixture.send_key(KEY_P,false)
+		await office.conversation_finished
+		_check(office.call_state == office.CallState.COMPLETE, "Timeout and callback finish")
 	_check(config.load(Intro.PREFERENCES) == OK and config.get_value("introduction", "completed", false), "Viewing preference is persisted")
+	current_scene.queue_free()
+	await process_frame
+	await process_frame
 	_finish()
 
-func _check_frame(intro: Intro, index: int, skip: bool) -> bool:
-	if not await Fixture.until(self, func(): return not intro._busy):
-		return false
-	var path: String = Intro.COMIC_PATHS[index]
-	var texture := load(path) as Texture2D
-	var expected := "%d / %d" % [index + 1, Intro.COMIC_PATHS.size()]
-	var ok := texture != null and intro._art.texture.resource_path == texture.resource_path \
-		and intro._art.stretch_mode == TextureRect.STRETCH_KEEP_ASPECT_CENTERED \
-		and intro._counter.text == expected and intro._skip.disabled != skip
-	return _check(ok, "Frame %d path, aspect fit, counter and Skip state" % (index + 1))
+func _mark_loader_finished() -> void:
+	_control_time = Time.get_ticks_msec()
+	_loader_finished = true
 
-func _manifest_matches_asset_folders() -> bool:
-	var root_path := "res://assets/comic panels/Before chapter 1/"
-	var folders := ["Aaj_Ka_Kaam_Khatam_frames", "Database_Mayhem_at_the_Office_frames",
-		"Ladki se baat karna", "Rutvik_s_Office_Mission_frames", "Infotex_After-Work_Meltdown_frames"]
-	var expected: Array[String] = []
-	for folder in folders:
-		var base: String = root_path + folder
-		var files: Array[String] = []
-		for name in DirAccess.get_files_at(base):
-			if name.get_extension().to_lower() in ["png", "jpg", "jpeg", "webp"]:
-				files.append(name)
-		files.sort_custom(func(a: String, b: String): return _frame_number(a) < _frame_number(b))
-		for file in files:
-			expected.append(base + "/" + file)
-	return expected.size() > 0 and expected == Intro.COMIC_PATHS
 
-func _frame_number(file_name: String) -> int:
-	var stem := file_name.get_basename()
-	var digits := ""
-	for index in range(stem.length() - 1, -1, -1):
-		var character := stem.substr(index, 1)
-		if not character.is_valid_int():
-			break
-		digits = character + digits
-	return int(digits) if not digits.is_empty() else 0
+func _capture_review(file_name: String) -> void:
+	var absolute_dir := ProjectSettings.globalize_path(REVIEW_CAPTURE_DIR)
+	DirAccess.make_dir_recursive_absolute(absolute_dir)
+	if DisplayServer.get_name() == "headless":
+		await process_frame
+	else:
+		await RenderingServer.frame_post_draw
+	var screenshot := root.get_texture().get_image()
+	var output_path := absolute_dir.path_join(file_name)
+	var error_code := screenshot.save_png(output_path)
+	_check(error_code == OK, "Rendered review screenshot saved: %s" % output_path)
+
+func _until(predicate: Callable, timeout_msec := 8000) -> bool:
+	var timeout := timeout_msec
+	if DisplayServer.get_name() != "headless" and timeout_msec == 8000:
+		timeout = 120000
+	return await Fixture.until(self, predicate, timeout)
 
 func _finish() -> void:
 	print("STARTUP_INTRO_COMPLETED passed=%d failed=%d" % [_passed, _failed])

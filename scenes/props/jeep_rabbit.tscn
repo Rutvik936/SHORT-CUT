@@ -1,0 +1,151 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/props/wild_rabbit.tscn" id="1"]
+[ext_resource type="Script" path="res://scripts/chapters/jeep_rabbit.gd" id="2"]
+
+[sub_resource type="Animation" id="Pickup"]
+resource_name = "Pickup"
+length = 6.4
+tracks/0/type = "value"
+tracks/0/path = NodePath(".:elapsed")
+tracks/0/interp = 1
+tracks/0/keys = {
+"times": PackedFloat32Array(0,6.4),
+"transitions": PackedFloat32Array(1,1),
+"update": 0,
+"values": [0.000,6.400]
+}
+tracks/1/type = "value"
+tracks/1/path = NodePath(".:bend")
+tracks/1/interp = 1
+tracks/1/keys = {
+"times": PackedFloat32Array(0,0.12,0.54,0.72,1.18,1.53,1.8),
+"transitions": PackedFloat32Array(1,1,1,1,1,1,1),
+"update": 0,
+"values": [0.000,0.080,0.950,1.000,0.650,0.160,0.000]
+}
+tracks/2/type = "value"
+tracks/2/path = NodePath(".:reach")
+tracks/2/interp = 1
+tracks/2/keys = {
+"times": PackedFloat32Array(0,0.23,0.53,0.67),
+"transitions": PackedFloat32Array(1,1,1,1),
+"update": 0,
+"values": [0.000,0.140,0.890,1.000]
+}
+tracks/3/type = "value"
+tracks/3/path = NodePath(".:grasp")
+tracks/3/interp = 1
+tracks/3/keys = {
+"times": PackedFloat32Array(0,0.63,0.76),
+"transitions": PackedFloat32Array(1,1,1),
+"update": 0,
+"values": [0.000,0.000,1.000]
+}
+tracks/4/type = "value"
+tracks/4/path = NodePath(".:lift")
+tracks/4/interp = 1
+tracks/4/keys = {
+"times": PackedFloat32Array(0,0.76,0.87,1.11,1.2),
+"transitions": PackedFloat32Array(1,1,1,1,1),
+"update": 0,
+"values": [0.000,0.000,0.150,0.900,1.000]
+}
+tracks/5/type = "value"
+tracks/5/path = NodePath(".:guard")
+tracks/5/interp = 1
+tracks/5/keys = {
+"times": PackedFloat32Array(0,2.000,2.030,2.090,2.350,2.590,2.790,2.880),
+"transitions": PackedFloat32Array(1,1,1,1,1,1,1,1),
+"update": 0,
+"values": [0.000,0.000,0.410,1.000,0.950,0.840,0.220,0.000]
+}
+tracks/6/type = "value"
+tracks/6/path = NodePath(".:recoil")
+tracks/6/interp = 1
+tracks/6/keys = {
+"times": PackedFloat32Array(0,2.000,2.065,2.140,2.290,2.480,2.640),
+"transitions": PackedFloat32Array(1,1,1,1,1,1,1),
+"update": 0,
+"values": [0.000,0.000,1.000,0.840,0.290,0.120,0.000]
+}
+tracks/7/type = "value"
+tracks/7/path = NodePath(".:fall")
+tracks/7/interp = 1
+tracks/7/keys = {
+"times": PackedFloat32Array(0,2.000,2.160,2.400,2.520,2.670,2.790,2.900,2.995,3.160,4.400,4.690,4.970,5.360,5.720,6.080,6.400),
+"transitions": PackedFloat32Array(1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1),
+"update": 0,
+"values": [0.000,0.000,0.016,0.040,0.088,0.290,0.650,1.000,0.950,1.000,1.000,0.960,0.820,0.530,0.210,0.039,0.000]
+}
+tracks/8/type = "value"
+tracks/8/path = NodePath(".:lean")
+tracks/8/interp = 1
+tracks/8/keys = {
+"times": PackedFloat32Array(0,2.000,2.120,2.400,2.590,2.780,2.900,3.030,3.220,3.640,4.090,4.400,4.690,5.040,5.400,5.820,6.220,6.400),
+"transitions": PackedFloat32Array(1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1),
+"update": 0,
+"values": [0.000,0.000,0.046,0.062,0.260,0.580,1.040,0.830,0.890,0.878,0.894,0.880,0.560,-0.120,-0.510,-0.330,-0.038,0.000]
+}
+tracks/9/type = "value"
+tracks/9/path = NodePath(".:brace")
+tracks/9/interp = 1
+tracks/9/keys = {
+"times": PackedFloat32Array(0,2.510,2.730,2.900,4.400,4.880,5.060,5.490,5.680),
+"transitions": PackedFloat32Array(1,1,1,1,1,1,1,1,1),
+"update": 0,
+"values": [0.000,0.000,0.550,1.000,1.000,0.980,0.760,0.140,0.000]
+}
+tracks/10/type = "value"
+tracks/10/path = NodePath(".:legs")
+tracks/10/interp = 1
+tracks/10/keys = {
+"times": PackedFloat32Array(0,2.430,2.680,2.900,3.200,4.000,4.400,4.950,5.370),
+"transitions": PackedFloat32Array(1,1,1,1,1,1,1,1,1),
+"update": 0,
+"values": [0.000,0.000,0.370,1.000,0.880,0.890,0.900,0.300,0.000]
+}
+
+[sub_resource type="AnimationLibrary" id="Library"]
+_data = {&"Pickup": SubResource("Pickup")}
+
+[node name="RabbitRun" type="Node3D"]
+script = ExtResource("2")
+
+[node name="Timeline" type="AnimationPlayer" parent="."]
+callback_mode_process = 2
+libraries = {&"": SubResource("Library")}
+
+[node name="WildRabbit" parent="." instance=ExtResource("1")]
+visible = false
+
+[node name="Rustle" type="AudioStreamPlayer3D" parent="."]
+unit_size = 3.0
+max_distance = 18.0
+max_db = -10.0
+
+[node name="Paws" type="AudioStreamPlayer3D" parent="."]
+unit_size = 2.5
+max_distance = 14.0
+max_db = -10.0
+
+[node name="Cry" type="AudioStreamPlayer3D" parent="."]
+unit_size = 2.0
+max_db = -11.0
+
+[node name="Impact" type="AudioStreamPlayer" parent="."]
+volume_db = -5.0
+
+[node name="Breath" type="AudioStreamPlayer" parent="."]
+volume_db = -11.0
+
+[node name="BodyFall" type="AudioStreamPlayer" parent="."]
+
+[node name="Metal" type="AudioStreamPlayer3D" parent="."]
+unit_size = 2.0
+max_db = -7.0
+
+[node name="Brush" type="AudioStreamPlayer3D" parent="."]
+unit_size = 3.0
+max_distance = 18.0
+max_db = -10.0

@@ -1,0 +1,196 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/traffic/stage_c_rear_impact.gd" id="1"]
+[ext_resource type="AudioStream" path="res://assets/audio/traffic_engine_loop.wav" id="car_engine"]
+[ext_resource type="AudioStream" path="res://assets/audio/bullet_engine_loop.wav" id="bike_engine"]
+[ext_resource type="AudioStream" path="res://assets/audio/traffic_bump.wav" id="impact"]
+[ext_resource type="AudioStream" path="res://assets/audio/accident_tyre_screech.wav" id="tyres"]
+[ext_resource type="AudioStream" path="res://assets/audio/accident_scrape.wav" id="scrape"]
+
+[sub_resource type="Animation" id="RearImpact"]
+resource_name = "rear_impact"
+length = 10.0
+step = 0.0166667
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Rig/Car:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = false
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 1, 1.26, 1.58, 1.76, 1.92, 2.05, 2.2, 2.34, 2.49, 2.65, 2.9, 3.25, 3.5, 3.75, 4.2, 4.65, 5.15, 5.55, 10),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector3(-211.84, 0.08, 28.8), Vector3(-211.84, 0.08, 28.8), Vector3(-210.8, 0.08, 28.97), Vector3(-206.2, 0.08, 29.53), Vector3(-203.31, 0.08, 29.23), Vector3(-201.14, 0.08, 27.75), Vector3(-200.57, 0.08, 25.53), Vector3(-200.59, 0.08, 22.9), Vector3(-201.35, 0.063, 20.2), Vector3(-203.22, 0.032, 18.18), Vector3(-206.1, 0.022, 17.97), Vector3(-210, 0.022, 18.13), Vector3(-215.25, 0.022, 18.35), Vector3(-218.94, 0.022, 18.4), Vector3(-222.55, 0.022, 18.61), Vector3(-227.25, 0.022, 18.55), Vector3(-229.95, 0.022, 18.4), Vector3(-231.67, 0.022, 18.34), Vector3(-232.1, 0.022, 18.34), Vector3(-232.1, 0.022, 18.34)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Rig/Car:rotation")
+tracks/1/interp = 1
+tracks/1/loop_wrap = false
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 1, 1.26, 1.58, 1.76, 1.92, 2.05, 2.2, 2.34, 2.49, 2.65, 2.9, 3.25, 3.5, 3.75, 4.2, 4.65, 5.15, 5.55, 10),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, -0.174533, 0), Vector3(0, -0.087266, 0), Vector3(0, 0.331613, 0), Vector3(0, 1.064651, 0), Vector3(0, 1.53589, 0), Vector3(0, 1.692969, 0), Vector3(0, 1.937315, 0), Vector3(0, 2.565634, 0), Vector3(0, 3.106686, 0), Vector3(0, 3.106686, 0), Vector3(0, 3.124139, 0), Vector3(0, 3.141593, 0), Vector3(0, 3.141593, 0), Vector3(0, 3.141593, 0), Vector3(0, 3.141593, 0), Vector3(0, 3.141593, 0), Vector3(0, 3.141593, 0), Vector3(0, 3.141593, 0)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Rig/Bullet:position")
+tracks/2/interp = 1
+tracks/2/loop_wrap = false
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 1, 2.5, 3.5, 3.69, 3.98, 4.27, 4.53, 4.92, 5.3, 10),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector3(-213.3, 0.02, 17.2), Vector3(-215.95, 0.02, 17.2), Vector3(-219.45, 0.02, 17.2), Vector3(-222, 0.02, 17.2), Vector3(-222.48, 0.055, 16.97), Vector3(-223.25, 0.085, 16.66), Vector3(-223.95, 0.108, 16.4), Vector3(-224.59, 0.095, 16.22), Vector3(-225.16, 0.095, 16.14), Vector3(-225.43, 0.095, 16.1), Vector3(-225.43, 0.095, 16.1)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Rig/Bullet:rotation")
+tracks/3/interp = 1
+tracks/3/loop_wrap = false
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 1, 2.5, 3.5, 3.69, 3.98, 4.27, 4.53, 4.92, 5.3, 10),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector3(0, 1.570796, 0), Vector3(0, 1.570796, 0), Vector3(0, 1.570796, 0), Vector3(0, 1.570796, 0), Vector3(0, 1.605703, -0.20944), Vector3(0, 1.658063, -0.733038), Vector3(0, 1.692969, -1.047198), Vector3(0, 1.692969, -1.134464), Vector3(0, 1.692969, -1.134464), Vector3(0, 1.692969, -1.134464), Vector3(0, 1.692969, -1.134464)]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Rig/Eye:position")
+tracks/4/interp = 1
+tracks/4/loop_wrap = false
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 1, 2.5, 2.98, 3.22, 3.5, 3.74, 4.02, 4.28, 4.53, 4.92, 5.4, 6.1, 6.75, 7.15, 7.65, 8.25, 8.85, 9.5, 10),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector3(-212.98, 1.64, 17.2), Vector3(-215.64, 1.64, 17.2), Vector3(-219.13, 1.64, 17.2), Vector3(-220.37, 1.64, 17.2), Vector3(-220.99, 1.64, 17.2), Vector3(-221.68, 1.64, 17.2), Vector3(-222.35, 1.43, 16.95), Vector3(-223.05, 1.07, 16.62), Vector3(-223.9, 0.67, 16.19), Vector3(-224.57, 0.39, 15.82), Vector3(-225.16, 0.3, 15.18), Vector3(-225.52, 0.28, 14.95), Vector3(-225.52, 0.3, 14.95), Vector3(-225.52, 0.29, 14.95), Vector3(-225.53, 0.37, 14.94), Vector3(-225.62, 0.63, 14.87), Vector3(-225.73, 0.94, 14.79), Vector3(-225.79, 1.36, 14.75), Vector3(-225.84, 1.62, 14.75), Vector3(-225.84, 1.62, 14.75)]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Rig/Eye:rotation")
+tracks/5/interp = 1
+tracks/5/loop_wrap = false
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 1, 2.5, 2.98, 3.22, 3.5, 3.74, 4.02, 4.28, 4.53, 4.92, 5.4, 6.1, 6.75, 7.15, 7.65, 8.25, 8.85, 9.5, 10),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector3(0, 1.570796, 0), Vector3(-0.05236, 1.570796, 0), Vector3(-0.05236, 1.570796, 0), Vector3(-0.05236, 1.570796, 0), Vector3(-0.15708, 2.373648, 0), Vector3(-0.418879, 3.577925, 0), Vector3(-0.314159, 3.176499, -0.244346), Vector3(-0.261799, 2.268928, -0.506145), Vector3(-0.20944, 1.658063, -0.767945), Vector3(-0.087266, 1.710423, -0.925025), Vector3(-0.034907, 1.745329, -1.012291), Vector3(0, 1.745329, -1.012291), Vector3(0.017453, 1.745329, -0.942478), Vector3(0, 1.745329, -0.925025), Vector3(-0.139626, 1.727876, -0.785398), Vector3(-0.314159, 1.675516, -0.506145), Vector3(-0.401426, 1.623156, -0.244346), Vector3(-0.20944, 1.570796, -0.069813), Vector3(-0.034907, 1.570796, 0), Vector3(0, 1.570796, 0)]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Rig/Car/Engine:pitch_scale")
+tracks/6/interp = 1
+tracks/6/loop_wrap = false
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 1, 2.28, 3.45, 4.5, 5.55, 10),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.65, 0.7, 1.15, 1.55, 1.07, 0.65, 0.65]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("Rig/Car/Engine:volume_db")
+tracks/7/interp = 1
+tracks/7/loop_wrap = false
+tracks/7/keys = {
+"times": PackedFloat32Array(0, 1.2, 2.45, 3.4, 4.65, 5.55, 10),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [-34, -26, -19, -11, -24, -35, -40]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("Rig/Bullet/Engine:pitch_scale")
+tracks/8/interp = 1
+tracks/8/loop_wrap = false
+tracks/8/keys = {
+"times": PackedFloat32Array(0, 3.45, 4.55, 5.1),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [1.14, 1.44, 0.63, 0.6]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("Rig/Eye/Breath:volume_db")
+tracks/9/interp = 1
+tracks/9/loop_wrap = false
+tracks/9/keys = {
+"times": PackedFloat32Array(0, 5.45, 6.25, 7, 8.1, 9.5),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [-35, -24, -18, -26, -18, -28]
+}
+tracks/10/type = "method"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath(".")
+tracks/10/interp = 1
+tracks/10/loop_wrap = false
+tracks/10/keys = {
+"times": PackedFloat32Array(0.02, 1, 2.77, 3.5, 4.05, 4.51, 5.57, 7.7),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [{ "method": "_movie_bullet_engine", "args": [] }, { "method": "_movie_car_engine", "args": [] }, { "method": "_movie_tyres", "args": [] }, { "method": "_movie_impact", "args": [] }, { "method": "_movie_scrape", "args": [] }, { "method": "_movie_ground", "args": [] }, { "method": "_movie_breath", "args": [] }, { "method": "_movie_effort", "args": [] }]
+}
+
+[sub_resource type="AnimationLibrary" id="Library"]
+_data = { &"rear_impact": SubResource("RearImpact") }
+
+[node name="StageCRearImpact" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Rig" type="Node3D" parent="."]
+top_level = true
+
+[node name="Car" type="Node3D" parent="Rig"]
+
+[node name="Engine" type="AudioStreamPlayer3D" parent="Rig/Car"]
+stream = ExtResource("car_engine")
+unit_size = 3.0
+max_distance = 38.0
+
+[node name="Tyres" type="AudioStreamPlayer3D" parent="Rig/Car"]
+stream = ExtResource("tyres")
+volume_db = -10.0
+max_distance = 32.0
+
+[node name="Bullet" type="Node3D" parent="Rig"]
+
+[node name="Engine" type="AudioStreamPlayer3D" parent="Rig/Bullet"]
+stream = ExtResource("bike_engine")
+volume_db = -15.0
+max_distance = 25.0
+
+[node name="Impact" type="AudioStreamPlayer3D" parent="Rig/Bullet"]
+stream = ExtResource("impact")
+volume_db = -6.0
+
+[node name="Scrape" type="AudioStreamPlayer3D" parent="Rig/Bullet"]
+stream = ExtResource("scrape")
+volume_db = -9.0
+
+[node name="Ground" type="AudioStreamPlayer3D" parent="Rig/Bullet"]
+stream = ExtResource("impact")
+volume_db = -13.0
+pitch_scale = 0.72
+
+[node name="Eye" type="Node3D" parent="Rig"]
+
+[node name="Breath" type="AudioStreamPlayer" parent="Rig/Eye"]
+volume_db = -23.0
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+callback_mode_process = 2
+callback_mode_method = 1
+libraries = { &"": SubResource("Library") }

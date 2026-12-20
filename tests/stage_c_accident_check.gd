@@ -121,16 +121,21 @@ func _test_confront_branch() -> void:
 	_check(bike.mode == bike.Mode.PARKED, "Choice 2 dismounts Rutvik from Bullet")
 	_check(run_state._karma == start_karma - 1, "Verbal confrontation applies mild ABUSE karma (-1)")
 
-	# Move player within punch reach of driver and perform 3 manual punches.
-	player.global_position = acc._driver.global_position + Vector3(0.0, 0.0, 1.5)
-	await physics_frame
+	# Let the driver step out, then aim from the open side of the car.
+	for tick in 54: await physics_frame
+	var toward := acc._sedan.global_basis.z
+	player.global_position = acc._driver.global_position - toward * 1.1
+	player.rotation.y = atan2(-toward.x,-toward.z)
+	player.camera.rotation = Vector3.ZERO
+	player.camera.rotation.x = -.38
+	for tick in 4: await physics_frame
+	for attempt in 3:
+		acc.perform_punch()
+		acc.perform_punch()
+		_check(acc.punches_landed == attempt, "No damage before extension")
+		for tick in 24: await physics_frame
+		_check(acc.punches_landed == attempt + 1, "One contact per swing")
 	acc.perform_punch()
-	acc._punch_cooldown_until_usec = 0
-	acc.perform_punch()
-	acc._punch_cooldown_until_usec = 0
-	acc.perform_punch()
-	acc._punch_cooldown_until_usec = 0
-	acc.perform_punch() # 4th attempt ignored (max 3)
 
 	_check(acc.punches_landed == 3, "Maximum 3 manual punches enforced")
 	_check(run_state._karma == start_karma - 3, "PUNCH karma applied once (-2, total -3 with ABUSE)")
@@ -175,7 +180,7 @@ func _test_fast_approach_and_right_overtake_blocked() -> void:
 
 	var acc2: AccidentScript = scene2.accident
 	var bike2: Node = scene2.bike
-	bike2.global_position = Vector3(-339.0, 0.07, 14.35)
+	bike2.global_position = acc2.to_global(Vector3(-339.0, 0.05, 14.35))
 	for _f in 90:
 		bike2._speed = 5.0
 		await physics_frame

@@ -41,6 +41,7 @@ var lighter_model: Node3D
 var lighter_flame: MeshInstance3D
 var flashlight_model: Node3D
 var active := false
+var peaceful := false
 var flashlight_collected := false
 var flashlight_selected := false
 var switched_on := false
@@ -87,10 +88,42 @@ func build(context) -> void:
 
 
 func awaken(saved: Dictionary = {}) -> void:
+	peaceful = false
 	active = true
 	reset_attempt(saved)
 	safe.interaction.interaction_area_mask |= Interaction.INTERACTION_AREA_LAYER
 	set_process_unhandled_key_input(true)
+
+
+func enter_peace(unlock_doors: bool) -> void:
+	peaceful = true
+	first_lighter_queued = false
+	set_interference(false)
+	boss.mic.stop()
+	boss.hud.get_node("Prayer").hide()
+	boss.hud.get_node("Microphone").hide()
+	boss.actor_target.collision_layer = 0
+	if is_instance_valid(final_confrontation.actor):
+		final_confrontation.actor.hide()
+	if is_instance_valid(confrontation.aftermath_actor):
+		confrontation.aftermath_actor.hide()
+	investigation.attacks.cancel()
+	investigation.attacks.keys.clear()
+	events.sound.stop()
+	events.silhouette.hide()
+	if unlock_doors:
+		investigation.unlocked.assign([true, true])
+
+
+func restore_peace(progress: Dictionary, arena: Dictionary) -> void:
+	active = true
+	reset_attempt(progress)
+	boss.restore(arena)
+	final_confrontation.stage = Final.Stage.DEFEATED
+
+
+func leave_peace() -> void:
+	peaceful = false
 
 
 func close() -> void:
@@ -152,7 +185,7 @@ func _exit_tree() -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not active or not event is InputEventKey or not event.pressed or event.echo:
 		return
-	if event.physical_keycode == KEY_ESCAPE and boss.toggle_settings():
+	if not peaceful and event.physical_keycode == KEY_ESCAPE and boss.toggle_settings():
 		get_viewport().set_input_as_handled()
 		return
 	if final_confrontation.controls_are_locked():
@@ -161,6 +194,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	match event.physical_keycode:
 		KEY_V, KEY_B:
+			if peaceful:
+				return
 			if final_confrontation.owns_attempt():
 				get_viewport().set_input_as_handled()
 				return
@@ -190,6 +225,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if not active:
 		return
+	if peaceful:
+		return
 	var local := wada.to_local(player.global_position)
 	var cinematic_was_playing := confrontation.playing()
 	confrontation.tick(delta, local)
@@ -210,6 +247,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _present_first_lighter() -> void:
+	if peaceful:
+		return
 	if first_lighter_queued and not events.playing() and not investigation.is_reading() \
 			and not investigation.attacks.playing() and _subtitle_idle():
 		first_lighter_queued = false

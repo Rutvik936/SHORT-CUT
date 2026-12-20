@@ -1,0 +1,380 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/chapters/shortcut_tapri.tscn" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/chapters/tapri_night_road.tscn" id="2"]
+
+[ext_resource type="PackedScene" path="res://assets/environments/tapri/indian_tea_stall_tapri_edited.glb" id="3_model"]
+[ext_resource type="PackedScene" path="res://scenes/props/tapri_refrigerator.tscn" id="4_refrigerator"]
+[ext_resource type="Script" path="res://scripts/chapters/tapri_shell_fit.gd" id="5_shell_fit"]
+[ext_resource type="PackedScene" path="res://scenes/props/tapri_seller.tscn" id="6_seller"]
+[ext_resource type="PackedScene" path="res://scenes/props/tapri_restroom.tscn" id="7_restroom"]
+[ext_resource type="Texture2D" path="res://assets/environments/tapri/grass_ground.jpg" id="8_verge"]
+[ext_resource type="Material" path="res://assets/environments/forest_asphalt.tres" id="9_asphalt"]
+
+[sub_resource type="StandardMaterial3D" id="TapriVergeMaterial"]
+albedo_texture = ExtResource("8_verge")
+albedo_color = Color(0.45, 0.50, 0.34, 1)
+uv1_scale = Vector3(24, 138, 1)
+roughness = 0.98
+
+[sub_resource type="BoxShape3D" id="TapriBack"]
+size = Vector3(2.74, 2.30, 0.12)
+
+[sub_resource type="BoxShape3D" id="TapriSide"]
+size = Vector3(0.12, 2.30, 1.81)
+
+[sub_resource type="BoxShape3D" id="TapriCounter"]
+size = Vector3(2.43, 1.02, 0.24)
+
+[sub_resource type="BoxShape3D" id="WaterPurchaseTarget"]
+size = Vector3(0.68, 0.54, 0.06)
+
+[sub_resource type="BoxShape3D" id="TapriRoof"]
+size = Vector3(3.06, 0.21, 2.27)
+
+[sub_resource type="BoxShape3D" id="TapriClosure"]
+size = Vector3(2.78, 2.23, 0.12)
+
+[sub_resource type="BoxShape3D" id="TapriClosureClearance"]
+size = Vector3(2.98, 2.30, 0.70)
+
+[sub_resource type="BoxShape3D" id="TapriFrontReturn"]
+size = Vector3(0.24, 1.02, 0.33)
+
+[sub_resource type="StandardMaterial3D" id="TapriFloorMaterial"]
+albedo_color = Color(0.24, 0.21, 0.17, 1)
+roughness = 0.94
+
+[sub_resource type="BoxMesh" id="TapriFloor"]
+material = SubResource("TapriFloorMaterial")
+size = Vector3(1.99, 0.04, 2.74)
+
+[sub_resource type="BoxShape3D" id="TapriFloorCollision"]
+size = Vector3(1.99, 0.04, 2.74)
+
+[sub_resource type="BoxShape3D" id="RestroomUseTarget"]
+size = Vector3(0.58, 0.10, 0.58)
+
+[sub_resource type="BoxShape3D" id="ExtendedGround"]
+size = Vector3(13, 0.4, 115)
+
+[sub_resource type="BoxShape3D" id="ExtendedWall"]
+size = Vector3(0.35, 4.2, 105.6)
+
+[sub_resource type="BoxShape3D" id="BayBack"]
+size = Vector3(0.35, 4.2, 16.35)
+
+[sub_resource type="BoxShape3D" id="RoadsideNorth"]
+size = Vector3(0.35, 4.2, 78.35)
+
+[sub_resource type="BoxShape3D" id="RoadsideSouth"]
+size = Vector3(0.35, 4.2, 11.45)
+
+[sub_resource type="BoxShape3D" id="BayReturn"]
+size = Vector3(2.65, 4.2, 0.35)
+
+[node name="ShortcutTapri" instance=ExtResource("1")]
+road_extension = 44.0
+
+[node name="Ground" parent="." index="0"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.2, -94.5)
+
+[node name="Mesh" parent="Ground" index="0"]
+transform = Transform3D(13, 0, 0, 0, 0.4, 0, 0, 0, 115, 0, 0, 0)
+material_override = SubResource("TapriVergeMaterial")
+
+[node name="Collision" parent="Ground" index="1"]
+shape = SubResource("ExtendedGround")
+
+[node name="LeftBoundary" parent="." index="1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.1, 1.95, -98.55)
+
+[node name="Mesh" parent="LeftBoundary" index="0"]
+visible = false
+
+[node name="Collision" parent="LeftBoundary" index="1"]
+shape = SubResource("ExtendedWall")
+
+[node name="RightBoundary" parent="." index="2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.4, 1.95, -132)
+
+[node name="Mesh" parent="RightBoundary" index="0"]
+visible = false
+
+[node name="Collision" parent="RightBoundary" index="1"]
+shape = SubResource("BayBack")
+
+[node name="EndBoundary" parent="." index="3"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, -151)
+
+[node name="Mesh" parent="EndBoundary" index="0"]
+visible = false
+
+[node name="StallBack" parent="." index="4"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 5.54, 1.15, -129.895)
+
+[node name="StallRoadSide" parent="." index="5"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 4.64, 1.15, -131.24)
+
+[node name="StallFarSide" parent="." index="6"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 4.64, 1.15, -128.55)
+
+[node name="Counter" parent="." index="7"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 3.62, 0.51, -130.05)
+
+[node name="Seller" parent="." index="8"]
+position = Vector3(4.13, 0.864, -130.62)
+metadata/bottom_interaction_prompt = true
+
+[node name="Mesh" parent="Seller" index="0"]
+visible = false
+
+[node name="Head" parent="Seller" index="2"]
+visible = false
+
+[node name="Character" parent="Seller" instance=ExtResource("6_seller")]
+position = Vector3(0, -0.85, 0)
+rotation = Vector3(0, -1.5707963, 0)
+
+[node name="Water" parent="." index="9"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 3.43, 1.32, -129.28)
+
+[node name="Mesh" parent="Water" index="0"]
+visible = false
+
+[node name="Collision" parent="Water" index="1"]
+shape = SubResource("WaterPurchaseTarget")
+
+[node name="SidePurchase" type="CollisionShape3D" parent="Water"]
+position = Vector3(-0.85, 0.03, 0.93)
+rotation = Vector3(0, -1.5707963, 0)
+shape = SubResource("WaterPurchaseTarget")
+
+[node name="ClosedShutter" parent="." index="10"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 3.455, 1.115, -129.895)
+
+[node name="ShutterClearance" parent="." index="11"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 3.35, 1.15, -129.895)
+
+[node name="RestroomBack" parent="." index="12"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.85, 1.2, -135.4)
+visible = false
+
+[node name="Collision" parent="RestroomBack" index="1"]
+disabled = true
+
+[node name="RestroomSide" parent="." index="13"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.9, 1.2, -134.2)
+visible = false
+
+[node name="Collision" parent="RestroomSide" index="1"]
+disabled = true
+
+[node name="RestroomMarker" parent="." index="14"]
+position = Vector3(4.85, 0.15, -134.79)
+
+[node name="Mesh" parent="RestroomMarker" index="0"]
+visible = false
+
+[node name="Collision" parent="RestroomMarker" index="1"]
+shape = SubResource("RestroomUseTarget")
+
+[node name="Asphalt" parent="." index="15"]
+material_override = ExtResource("9_asphalt")
+transform = Transform3D(7.5, 0, 0, 0, 0.02, 0, 0, 0, 115, 0, 0.02, -94.5)
+
+[node name="ShoulderLeft" parent="." index="16"]
+transform = Transform3D(0.1, 0, 0, 0, 0.024, 0, 0, 0, 114, -3.68, 0.025, -94.5)
+
+[node name="ShoulderRight" parent="." index="17"]
+transform = Transform3D(0.1, 0, 0, 0, 0.024, 0, 0, 0, 114, 3.68, 0.025, -94.5)
+
+[node name="StallRoof" parent="." index="18"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 4.625, 2.35, -129.895)
+
+[node name="RestroomRoof" parent="." index="19"]
+transform = Transform3D(2.2, 0, 0, 0, 0.2, 0, 0, 0, 2.5, 4.85, 2.4, -134.25)
+visible = false
+
+[node name="NimbooMirchi" parent="." index="20"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.07, -68.05)
+
+[node name="Lights" parent="." index="21"]
+visible = false
+
+[node name="Pole0" parent="." index="22"]
+visible = false
+
+[node name="Pole1" parent="." index="23"]
+visible = false
+
+[node name="Pole2" parent="." index="24"]
+visible = false
+
+[node name="Pole3" parent="." index="25"]
+visible = false
+
+[node name="TapriLamp" parent="." index="26"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 3.35, 2.16, -130.2)
+
+[node name="RestroomLamp" parent="." index="27"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.75, 2.05, -133.8)
+visible = false
+
+[node name="Headlight" parent="." index="28"]
+rotation = Vector3(-0.095, 0, 0)
+light_color = Color(1, 0.913, 0.79, 1)
+spot_range = 50.0
+spot_attenuation = 0.71
+spot_angle = 42.0
+spot_angle_attenuation = 2.7
+
+[node name="TapriSign" parent="." index="29"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 3.32, 1.98, -130.05)
+visible = false
+
+[node name="WaterSign" parent="." index="30"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 3.41, 1.72, -129.28)
+
+[node name="RestroomSign" parent="." index="31"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.85, 2, -133.1)
+visible = false
+
+[node name="EndSign" parent="." index="32"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, -148)
+
+[node name="Trunk5" parent="." index="41"]
+visible = false
+transform = Transform3D(0.3, 0, 0, 0, 4.7, 0, 0, 0, 0.4, -6.1, 2.35, -124)
+
+[node name="Canopy5" parent="." index="42"]
+visible = false
+transform = Transform3D(2.4, 0, 0, 0, 1.4, 0, 0, 0, 2.7, -6.1, 4.35, -124)
+
+[node name="Trunk6" parent="." index="43"]
+visible = false
+transform = Transform3D(0.3, 0, 0, 0, 4.7, 0, 0, 0, 0.4, -6, 2.35, -138)
+
+[node name="Canopy6" parent="." index="44"]
+visible = false
+transform = Transform3D(2.4, 0, 0, 0, 1.4, 0, 0, 0, 2.7, -6, 4.35, -138)
+
+[node name="Trunk7" parent="." index="45"]
+visible = false
+transform = Transform3D(0.3, 0, 0, 0, 4.7, 0, 0, 0, 0.4, 6.1, 2.35, -140)
+
+[node name="Canopy7" parent="." index="46"]
+visible = false
+transform = Transform3D(2.4, 0, 0, 0, 1.4, 0, 0, 0, 2.7, 6.1, 4.35, -140)
+
+[node name="NightRoad" parent="." instance=ExtResource("2")]
+
+[node name="Trunk1" parent="." index="33"]
+visible = false
+
+[node name="Canopy1" parent="." index="34"]
+visible = false
+
+[node name="Trunk2" parent="." index="35"]
+visible = false
+
+[node name="Canopy2" parent="." index="36"]
+visible = false
+
+[node name="Trunk3" parent="." index="37"]
+visible = false
+
+[node name="Canopy3" parent="." index="38"]
+visible = false
+
+[node name="Trunk4" parent="." index="39"]
+visible = false
+
+[node name="Canopy4" parent="." index="40"]
+visible = false
+
+[node name="Mesh" parent="StallBack" index="0"]
+visible = false
+
+[node name="Collision" parent="StallBack" index="1"]
+shape = SubResource("TapriBack")
+
+[node name="Mesh" parent="StallRoadSide" index="0"]
+visible = false
+
+[node name="Collision" parent="StallRoadSide" index="1"]
+shape = SubResource("TapriSide")
+
+[node name="Mesh" parent="StallFarSide" index="0"]
+visible = false
+
+[node name="Collision" parent="StallFarSide" index="1"]
+shape = SubResource("TapriSide")
+
+[node name="Mesh" parent="Counter" index="0"]
+visible = false
+
+[node name="Collision" parent="Counter" index="1"]
+shape = SubResource("TapriCounter")
+
+[node name="Mesh" parent="StallRoof" index="0"]
+visible = false
+
+[node name="Collision" parent="StallRoof" index="1"]
+shape = SubResource("TapriRoof")
+
+[node name="Collision" parent="ClosedShutter" index="1"]
+shape = SubResource("TapriClosure")
+
+[node name="Volume" parent="ShutterClearance" index="0"]
+shape = SubResource("TapriClosureClearance")
+
+[node name="Mesh" parent="ClosedShutter" index="0"]
+scale = Vector3(2.78, 2.23, 0.12)
+
+
+[node name="TapriModel" parent="." instance=ExtResource("3_model")]
+position = Vector3(4.5, 0.014, -130.05)
+rotation = Vector3(0, -1.5707963, 0)
+scale = Vector3(1.25, 1.08, 1.12)
+script = ExtResource("5_shell_fit")
+
+[node name="TapriFloor" type="StaticBody3D" parent="."]
+position = Vector3(4.55, -0.006, -129.895)
+
+[node name="Mesh" type="MeshInstance3D" parent="TapriFloor"]
+mesh = SubResource("TapriFloor")
+
+[node name="Collision" type="CollisionShape3D" parent="TapriFloor"]
+shape = SubResource("TapriFloorCollision")
+
+[node name="TapriFrontReturn" type="StaticBody3D" parent="."]
+position = Vector3(3.62, 0.51, -128.68)
+
+[node name="Collision" type="CollisionShape3D" parent="TapriFrontReturn"]
+shape = SubResource("TapriFrontReturn")
+
+[node name="TapriRefrigerator" parent="." instance=ExtResource("4_refrigerator")]
+position = Vector3(4.69, 0.014, -129.12)
+rotation = Vector3(0, -1.5707963, 0)
+
+[node name="Restroom" parent="." instance=ExtResource("7_restroom")]
+position = Vector3(4.85, 0, -134.25)
+
+[node name="EastForestBoundary" type="StaticBody3D" parent="."]
+
+[node name="NorthShoulder" type="CollisionShape3D" parent="EastForestBoundary"]
+position = Vector3(4.1, 1.95, -84.925)
+shape = SubResource("RoadsideNorth")
+
+[node name="TapriNorthReturn" type="CollisionShape3D" parent="EastForestBoundary"]
+position = Vector3(5.25, 1.95, -124)
+shape = SubResource("BayReturn")
+
+[node name="TapriSouthReturn" type="CollisionShape3D" parent="EastForestBoundary"]
+position = Vector3(5.25, 1.95, -140)
+shape = SubResource("BayReturn")
+
+[node name="SouthShoulder" type="CollisionShape3D" parent="EastForestBoundary"]
+position = Vector3(4.1, 1.95, -145.625)
+shape = SubResource("RoadsideSouth")

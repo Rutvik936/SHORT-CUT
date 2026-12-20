@@ -35,7 +35,21 @@ func is_hiding() -> bool:
 
 
 func _ready() -> void:
+	var preferences := get_node_or_null("/root/InterfaceSettings")
+	if preferences:
+		preferences.changed.connect(_apply_input_settings)
+		_apply_input_settings()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _apply_input_settings() -> void:
+	var settings: Dictionary = get_node("/root/InterfaceSettings").values
+	mouse_sensitivity = settings.mouse
+	var hands := camera.get_node_or_null("Hands")
+	if hands and "camera_motion" in hands:
+		if not hands.has_meta("authored_motion"):
+			hands.set_meta("authored_motion", hands.camera_motion)
+		hands.camera_motion = hands.get_meta("authored_motion") if settings.camera_shake else 0.0
 
 
 func _unhandled_input(event: InputEvent) -> void:

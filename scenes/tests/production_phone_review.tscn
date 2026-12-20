@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/chapters/production_parking.tscn" id="1_production"]
+[ext_resource type="Script" path="res://scripts/tests/production_phone_review.gd" id="2_review"]
+
+[node name="ProductionPhoneReview" type="Node3D"]
+script = ExtResource("2_review")
+
+[node name="ProductionParking" parent="." instance=ExtResource("1_production")]
+

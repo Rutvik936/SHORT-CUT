@@ -1,0 +1,504 @@
+[gd_scene format=3]
+
+[ext_resource type="Material" path="res://assets/environments/urban_footpath.tres" id="city_paving"]
+[ext_resource type="Material" path="res://assets/environments/urban_curb.tres" id="city_curb"]
+
+[ext_resource type="Shader" path="res://scenes/city/panes.gdshader" id="case"]
+[ext_resource type="FontFile" path="res://assets/fonts/yatraone/YatraOne-Regular.ttf" id="yatra"]
+[ext_resource type="Texture2D" path="res://assets/environments/tapri/restroom/cement.jpg" id="stone"]
+[ext_resource type="Shader" path="res://scenes/city/plaster.gdshader" id="plaster"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_qn5ke"]
+size = Vector3(6.4, 0.2, 18.1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_fni13"]
+albedo_color = Color(0.14, 0.145, 0.16, 1)
+roughness = 0.92
+
+[sub_resource type="BoxMesh" id="BoxMesh_7t734"]
+size = Vector3(6.4, 0.2, 18.1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_bv35x"]
+size = Vector3(0.22, 0.16, 18.1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_x4kx7"]
+size = Vector3(0.22, 0.16, 18.1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_sbvyk"]
+size = Vector3(0.22, 0.16, 18.1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_j12yo"]
+size = Vector3(0.22, 0.16, 18.1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pwr45"]
+albedo_color = Color(0.84, 0.78, 0.46, 1)
+roughness = 0.85
+
+[sub_resource type="BoxMesh" id="BoxMesh_k885i"]
+size = Vector3(0.14, 0.012, 2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_42kt7"]
+size = Vector3(0.14, 0.012, 2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_8lu57"]
+size = Vector3(0.14, 0.012, 2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_jjwmi"]
+size = Vector3(0.14, 0.012, 2)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_irtns"]
+albedo_color = Color(0.2, 0.22, 0.25, 1)
+roughness = 0.82
+
+[sub_resource type="BoxMesh" id="BoxMesh_t6goi"]
+size = Vector3(0.08, 2.2, 0.08)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pc3yw"]
+albedo_color = Color(0.24, 0.48, 0.86, 1)
+emission_enabled = true
+emission = Color(0.24, 0.48, 0.86, 1)
+emission_energy_multiplier = 0.65
+
+[sub_resource type="BoxMesh" id="BoxMesh_opl36"]
+size = Vector3(0.65, 0.35, 0.06)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_o6r4n"]
+size = Vector3(5.2, 0.16, 6.8)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_tghuw"]
+albedo_color = Color(0.36, 0.37, 0.39, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="BoxMesh_cap4c"]
+size = Vector3(5.2, 0.16, 6.8)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_l6d3x"]
+size = Vector3(0.18, 0.72, 0.18)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_y3nel"]
+albedo_color = Color(0.9, 0.68, 0.14, 1)
+roughness = 0.65
+
+[sub_resource type="BoxMesh" id="BoxMesh_txq16"]
+size = Vector3(0.18, 0.72, 0.18)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_2ole2"]
+size = Vector3(0.18, 0.72, 0.18)
+
+[sub_resource type="BoxMesh" id="BoxMesh_1juiq"]
+size = Vector3(0.18, 0.72, 0.18)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_w1aw6"]
+size = Vector3(7.2, 4.4, 5.2)
+
+[sub_resource type="ShaderMaterial" id="StandardMaterial3D_y5ybr"]
+shader = ExtResource("plaster")
+shader_parameter/concrete = ExtResource("stone")
+shader_parameter/pigment = Color(0.66,0.57,0.48,1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_mh32d"]
+size = Vector3(7.2, 4.4, 5.2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_akkie"]
+size = Vector3(7.4, 0.28, 5.5)
+
+[sub_resource type="BoxMesh" id="BoxMesh_7u6tt"]
+size = Vector3(6.8, 0.16, 1.2)
+
+[sub_resource type="ShaderMaterial" id="StandardMaterial3D_qljkg"]
+shader = ExtResource("case")
+shader_parameter/bakery = true
+
+[sub_resource type="BoxMesh" id="BoxMesh_y3kal"]
+size = Vector3(5.6, 1.65, 0.08)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_nkgab"]
+albedo_color = Color(0.25,0.14,0.10,1)
+roughness = 0.72
+
+[sub_resource type="BoxMesh" id="BoxMesh_p0ycy"]
+size = Vector3(4.6, 0.68, 0.12)
+
+[sub_resource type="BoxMesh" id="UrbanStrip1Mesh"]
+material = ExtResource("city_paving")
+size = Vector3(1.4, 0.34, 0.93)
+
+[sub_resource type="BoxShape3D" id="UrbanStrip1Shape"]
+size = Vector3(1.4, 0.34, 0.93)
+
+[sub_resource type="Shader" id="MasonryPattern"]
+code = "shader_type spatial;
+uniform vec3 stone : source_color = vec3(0.42, 0.40, 0.39);
+uniform vec3 mortar : source_color = vec3(0.18, 0.18, 0.19);
+varying vec3 world_position;
+varying vec3 world_normal;
+void vertex() {
+    world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+    world_normal = MODEL_NORMAL_MATRIX * NORMAL;
+}
+void fragment() {
+    float horizontal = abs(world_normal.x) > abs(world_normal.z) ? world_position.z : world_position.x;
+    vec2 blocks = vec2(horizontal * 2.2, world_position.y * 4.7);
+    blocks.x += mod(floor(blocks.y), 2.0) * 0.5;
+    vec2 tile = fract(blocks);
+    vec2 seam = min(tile, 1.0 - tile);
+    float joint = smoothstep(0.028, 0.056, min(seam.x * 1.6, seam.y));
+    float variation = fract(sin(dot(floor(blocks), vec2(127.1, 311.7))) * 43758.5453);
+    ALBEDO = mix(mortar, stone * mix(0.86, 1.11, variation), joint);
+    ROUGHNESS = 0.93;
+}
+"
+
+
+[sub_resource type="ShaderMaterial" id="AlleyMasonry"]
+shader = SubResource("MasonryPattern")
+
+[sub_resource type="BoxMesh" id="AlleyEntryGroundWestMesh"]
+size = Vector3(0.5, 0.16, 6.58)
+material = SubResource("StandardMaterial3D_tghuw")
+
+[sub_resource type="BoxShape3D" id="AlleyEntryGroundWestShape"]
+size = Vector3(0.5, 0.16, 6.58)
+
+[sub_resource type="BoxMesh" id="AlleyEntryGroundEastMesh"]
+size = Vector3(1.82, 0.16, 4.98)
+material = SubResource("StandardMaterial3D_tghuw")
+
+[sub_resource type="BoxShape3D" id="AlleyEntryGroundEastShape"]
+size = Vector3(1.82, 0.16, 4.98)
+
+[sub_resource type="BoxMesh" id="AlleyTurningLaneMesh"]
+size = Vector3(7.8, 0.16, 5.8)
+material = SubResource("StandardMaterial3D_tghuw")
+
+[sub_resource type="BoxShape3D" id="AlleyTurningLaneShape"]
+size = Vector3(7.8, 0.16, 5.8)
+
+[sub_resource type="BoxMesh" id="AlleyLaneBehindShopMesh"]
+size = Vector3(9.5, 0.16, 5.8)
+material = SubResource("StandardMaterial3D_tghuw")
+
+[sub_resource type="BoxShape3D" id="AlleyLaneBehindShopShape"]
+size = Vector3(9.5, 0.16, 5.8)
+
+[sub_resource type="BoxMesh" id="AlleyCornerScreenMesh"]
+size = Vector3(12.45, 2.84, 0.34)
+material = SubResource("AlleyMasonry")
+
+[sub_resource type="BoxShape3D" id="AlleyCornerScreenShape"]
+size = Vector3(12.45, 2.84, 0.34)
+
+[sub_resource type="BoxMesh" id="AlleyRearBoundaryMesh"]
+size = Vector3(17.16, 2.84, 0.34)
+material = SubResource("AlleyMasonry")
+
+[sub_resource type="BoxShape3D" id="AlleyRearBoundaryShape"]
+size = Vector3(17.16, 2.84, 0.34)
+
+[sub_resource type="BoxMesh" id="AlleyWestBoundaryMesh"]
+size = Vector3(0.34, 2.84, 5.34)
+material = SubResource("AlleyMasonry")
+
+[sub_resource type="BoxShape3D" id="AlleyWestBoundaryShape"]
+size = Vector3(0.34, 2.84, 5.34)
+
+[sub_resource type="BoxMesh" id="AlleyEastReturnMesh"]
+size = Vector3(0.2, 2.84, 10.80)
+material = SubResource("AlleyMasonry")
+
+[sub_resource type="BoxShape3D" id="AlleyEastReturnShape"]
+size = Vector3(0.2, 2.84, 10.80)
+
+[sub_resource type="BoxShape3D" id="AlleyEntranceRestrictionShape"]
+size = Vector3(7.85, 4.8, 0.28)
+
+[node name="StageCFrontage" type="Node3D" unique_id=1723905232]
+
+[node name="RightSideJunction" type="Node3D" parent="." unique_id=105820394]
+
+[node name="JunctionRoad" type="StaticBody3D" parent="RightSideJunction" unique_id=950893573]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -359, -0.1, 3.55)
+
+[node name="@CollisionShape3D@2" type="CollisionShape3D" parent="RightSideJunction/JunctionRoad" unique_id=664225429]
+shape = SubResource("BoxShape3D_qn5ke")
+
+[node name="@MeshInstance3D@3" type="MeshInstance3D" parent="RightSideJunction/JunctionRoad" unique_id=502462581]
+material_override = SubResource("StandardMaterial3D_fni13")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_7t734")
+
+[node name="JunctionCurbW" type="StaticBody3D" parent="RightSideJunction" unique_id=1047379931]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -362.31, 0.08, 3.55)
+
+[node name="@CollisionShape3D@4" type="CollisionShape3D" parent="RightSideJunction/JunctionCurbW" unique_id=1620980122]
+shape = SubResource("BoxShape3D_bv35x")
+
+[node name="@MeshInstance3D@5" type="MeshInstance3D" parent="RightSideJunction/JunctionCurbW" unique_id=2122528172]
+material_override = ExtResource("city_curb")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_x4kx7")
+
+[node name="JunctionCurbE" type="StaticBody3D" parent="RightSideJunction" unique_id=1424188788]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -355.69, 0.08, 3.55)
+
+[node name="@CollisionShape3D@6" type="CollisionShape3D" parent="RightSideJunction/JunctionCurbE" unique_id=906642023]
+shape = SubResource("BoxShape3D_sbvyk")
+
+[node name="@MeshInstance3D@7" type="MeshInstance3D" parent="RightSideJunction/JunctionCurbE" unique_id=1517808371]
+material_override = ExtResource("city_curb")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_j12yo")
+
+[node name="@MeshInstance3D@8" type="MeshInstance3D" parent="RightSideJunction" unique_id=1385463941]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -359, 0.008, 10.5)
+material_override = SubResource("StandardMaterial3D_pwr45")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_k885i")
+
+[node name="@MeshInstance3D@9" type="MeshInstance3D" parent="RightSideJunction" unique_id=1881551057]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -359, 0.008, 6.3)
+material_override = SubResource("StandardMaterial3D_pwr45")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_42kt7")
+
+[node name="@MeshInstance3D@10" type="MeshInstance3D" parent="RightSideJunction" unique_id=1282669888]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -359, 0.008, 2.1)
+material_override = SubResource("StandardMaterial3D_pwr45")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_8lu57")
+
+[node name="@MeshInstance3D@11" type="MeshInstance3D" parent="RightSideJunction" unique_id=1456906684]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -359, 0.008, -2.1)
+material_override = SubResource("StandardMaterial3D_pwr45")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_jjwmi")
+
+[node name="@MeshInstance3D@12" type="MeshInstance3D" parent="RightSideJunction" unique_id=523684239]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -355.3, 1.1, 11.7)
+material_override = SubResource("StandardMaterial3D_irtns")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_t6goi")
+
+[node name="@MeshInstance3D@13" type="MeshInstance3D" parent="RightSideJunction" unique_id=628216393]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -355.3, 2, 11.7)
+material_override = SubResource("StandardMaterial3D_pc3yw")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_opl36")
+
+[node name="LeftShopAndEntrance" type="Node3D" parent="." unique_id=1918809306]
+
+[node name="ShopDriveway" type="StaticBody3D" parent="LeftShopAndEntrance" unique_id=1630572809]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -352.5, -0.02, 22.8)
+
+[node name="@CollisionShape3D@14" type="CollisionShape3D" parent="LeftShopAndEntrance/ShopDriveway" unique_id=148341259]
+shape = SubResource("BoxShape3D_o6r4n")
+
+[node name="@MeshInstance3D@15" type="MeshInstance3D" parent="LeftShopAndEntrance/ShopDriveway" unique_id=343194495]
+material_override = SubResource("StandardMaterial3D_tghuw")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_cap4c")
+
+[node name="EntranceBollard" type="StaticBody3D" parent="LeftShopAndEntrance" unique_id=814949103]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -350, 0.42, 20.15)
+
+[node name="@CollisionShape3D@16" type="CollisionShape3D" parent="LeftShopAndEntrance/EntranceBollard" unique_id=949067321]
+shape = SubResource("BoxShape3D_l6d3x")
+
+[node name="@MeshInstance3D@17" type="MeshInstance3D" parent="LeftShopAndEntrance/EntranceBollard" unique_id=342916197]
+material_override = SubResource("StandardMaterial3D_y3nel")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_txq16")
+
+[node name="@StaticBody3D@18" type="StaticBody3D" parent="LeftShopAndEntrance" unique_id=589199057]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -355, 0.42, 20.15)
+
+[node name="@CollisionShape3D@19" type="CollisionShape3D" parent="LeftShopAndEntrance/@StaticBody3D@18" unique_id=860297050]
+shape = SubResource("BoxShape3D_2ole2")
+
+[node name="@MeshInstance3D@20" type="MeshInstance3D" parent="LeftShopAndEntrance/@StaticBody3D@18" unique_id=609663614]
+material_override = SubResource("StandardMaterial3D_y3nel")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_1juiq")
+
+[node name="ShopBody" type="StaticBody3D" parent="LeftShopAndEntrance" unique_id=148720384]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -359.2, 2.2, 23.6)
+
+[node name="@CollisionShape3D@21" type="CollisionShape3D" parent="LeftShopAndEntrance/ShopBody" unique_id=2100946830]
+shape = SubResource("BoxShape3D_w1aw6")
+
+[node name="@MeshInstance3D@22" type="MeshInstance3D" parent="LeftShopAndEntrance/ShopBody" unique_id=1807669073]
+material_override = SubResource("StandardMaterial3D_y5ybr")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_mh32d")
+
+[node name="@MeshInstance3D@23" type="MeshInstance3D" parent="LeftShopAndEntrance" unique_id=1258742882]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -359.2, 4.45, 23.6)
+material_override = SubResource("StandardMaterial3D_irtns")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_akkie")
+
+[node name="@MeshInstance3D@24" type="MeshInstance3D" parent="LeftShopAndEntrance" unique_id=834499875]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -359.2, 2.85, 20.55)
+material_override = SubResource("StandardMaterial3D_irtns")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_7u6tt")
+
+[node name="@MeshInstance3D@25" type="MeshInstance3D" parent="LeftShopAndEntrance" unique_id=1135245855]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -359.2, 1.45, 20.98)
+material_override = SubResource("StandardMaterial3D_qljkg")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_y3kal")
+
+[node name="@MeshInstance3D@26" type="MeshInstance3D" parent="LeftShopAndEntrance" unique_id=1645818008]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -359.2, 3.45, 20.92)
+material_override = SubResource("StandardMaterial3D_nkgab")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_p0ycy")
+
+[node name="WestReturn" type="StaticBody3D" parent="RightSideJunction"]
+position = Vector3(-363.2, -0.03, 10.515)
+
+[node name="Surface" type="MeshInstance3D" parent="RightSideJunction/WestReturn"]
+mesh = SubResource("UrbanStrip1Mesh")
+cast_shadow = 0
+
+[node name="Collision" type="CollisionShape3D" parent="RightSideJunction/WestReturn"]
+shape = SubResource("UrbanStrip1Shape")
+
+[node name="EastReturn" type="StaticBody3D" parent="RightSideJunction"]
+position = Vector3(-354.8, -0.03, 10.515)
+
+[node name="Surface" type="MeshInstance3D" parent="RightSideJunction/EastReturn"]
+mesh = SubResource("UrbanStrip1Mesh")
+cast_shadow = 0
+
+[node name="Collision" type="CollisionShape3D" parent="RightSideJunction/EastReturn"]
+shape = SubResource("UrbanStrip1Shape")
+
+[node name="RearAlley" type="Node3D" parent="LeftShopAndEntrance"]
+
+[node name="EntryGroundWest" type="StaticBody3D" parent="LeftShopAndEntrance/RearAlley"]
+position = Vector3(-355.35, -0.02, 22.91)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Surface" type="MeshInstance3D" parent="LeftShopAndEntrance/RearAlley/EntryGroundWest"]
+mesh = SubResource("AlleyEntryGroundWestMesh")
+
+[node name="Collision" type="CollisionShape3D" parent="LeftShopAndEntrance/RearAlley/EntryGroundWest"]
+shape = SubResource("AlleyEntryGroundWestShape")
+
+[node name="EntryGroundEast" type="StaticBody3D" parent="LeftShopAndEntrance/RearAlley"]
+position = Vector3(-348.99, -0.02, 23.71)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Surface" type="MeshInstance3D" parent="LeftShopAndEntrance/RearAlley/EntryGroundEast"]
+mesh = SubResource("AlleyEntryGroundEastMesh")
+
+[node name="Collision" type="CollisionShape3D" parent="LeftShopAndEntrance/RearAlley/EntryGroundEast"]
+shape = SubResource("AlleyEntryGroundEastShape")
+
+[node name="TurningLane" type="StaticBody3D" parent="LeftShopAndEntrance/RearAlley"]
+position = Vector3(-351.7, -0.02, 29.1)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Surface" type="MeshInstance3D" parent="LeftShopAndEntrance/RearAlley/TurningLane"]
+mesh = SubResource("AlleyTurningLaneMesh")
+
+[node name="Collision" type="CollisionShape3D" parent="LeftShopAndEntrance/RearAlley/TurningLane"]
+shape = SubResource("AlleyTurningLaneShape")
+
+[node name="LaneBehindShop" type="StaticBody3D" parent="LeftShopAndEntrance/RearAlley"]
+position = Vector3(-360.35, -0.02, 29.1)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Surface" type="MeshInstance3D" parent="LeftShopAndEntrance/RearAlley/LaneBehindShop"]
+mesh = SubResource("AlleyLaneBehindShopMesh")
+
+[node name="Collision" type="CollisionShape3D" parent="LeftShopAndEntrance/RearAlley/LaneBehindShop"]
+shape = SubResource("AlleyLaneBehindShopShape")
+
+[node name="CornerScreen" type="StaticBody3D" parent="LeftShopAndEntrance/RearAlley"]
+position = Vector3(-358.575, 1.18, 26.48)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Surface" type="MeshInstance3D" parent="LeftShopAndEntrance/RearAlley/CornerScreen"]
+mesh = SubResource("AlleyCornerScreenMesh")
+
+[node name="Collision" type="CollisionShape3D" parent="LeftShopAndEntrance/RearAlley/CornerScreen"]
+shape = SubResource("AlleyCornerScreenShape")
+
+[node name="RearBoundary" type="StaticBody3D" parent="LeftShopAndEntrance/RearAlley"]
+position = Vector3(-356.63, 1.18, 32.17)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Surface" type="MeshInstance3D" parent="LeftShopAndEntrance/RearAlley/RearBoundary"]
+mesh = SubResource("AlleyRearBoundaryMesh")
+
+[node name="Collision" type="CollisionShape3D" parent="LeftShopAndEntrance/RearAlley/RearBoundary"]
+shape = SubResource("AlleyRearBoundaryShape")
+
+[node name="WestBoundary" type="StaticBody3D" parent="LeftShopAndEntrance/RearAlley"]
+position = Vector3(-365.04, 1.18, 29.32)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Surface" type="MeshInstance3D" parent="LeftShopAndEntrance/RearAlley/WestBoundary"]
+mesh = SubResource("AlleyWestBoundaryMesh")
+
+[node name="Collision" type="CollisionShape3D" parent="LeftShopAndEntrance/RearAlley/WestBoundary"]
+shape = SubResource("AlleyWestBoundaryShape")
+
+[node name="EastReturn" type="StaticBody3D" parent="LeftShopAndEntrance/RearAlley"]
+position = Vector3(-348.02, 1.18, 26.6)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Surface" type="MeshInstance3D" parent="LeftShopAndEntrance/RearAlley/EastReturn"]
+mesh = SubResource("AlleyEastReturnMesh")
+
+[node name="Collision" type="CollisionShape3D" parent="LeftShopAndEntrance/RearAlley/EastReturn"]
+shape = SubResource("AlleyEastReturnShape")
+
+[node name="EntranceRestriction" type="StaticBody3D" parent="LeftShopAndEntrance/RearAlley"]
+position = Vector3(-351.675, 1.9, 21.13)
+collision_layer = 524288
+collision_mask = 0
+
+[node name="Collision" type="CollisionShape3D" parent="LeftShopAndEntrance/RearAlley/EntranceRestriction"]
+shape = SubResource("AlleyEntranceRestrictionShape")
+
+[node name="Approach" type="Marker3D" parent="LeftShopAndEntrance/RearAlley"]
+position = Vector3(-351.25, 0.06, 27.12)
+
+[node name="CornerExit" type="Marker3D" parent="LeftShopAndEntrance/RearAlley"]
+position = Vector3(-354.3, 0.06, 29.53)
+
+[node name="ParkingPosition" type="Marker3D" parent="LeftShopAndEntrance/RearAlley"]
+position = Vector3(-362.2, 0.06, 28.8)
+
+[node name="ShopName" type="Label3D" parent="LeftShopAndEntrance"]
+position = Vector3(-359.2, 3.45, 20.83)
+rotation = Vector3(0, 3.14159, 0)
+text = "SAHYADRI   /   BAKERY"
+font = ExtResource("yatra")
+font_size = 54
+pixel_size = 0.007
+outline_size = 0
+modulate = Color(1, 0.86, 0.68, 1)
+alpha_cut = 1
+visibility_range_end = 64.0
+
+[node name="ShopLight" type="OmniLight3D" parent="LeftShopAndEntrance" groups=["street_shops"]]
+position = Vector3(-359.2, 2.55, 20.63)
+light_color = Color(1, 0.71, 0.45, 1)
+light_energy = 3.2
+omni_range = 6.0
+distance_fade_enabled = true
+distance_fade_begin = 34.0
+distance_fade_length = 15.0

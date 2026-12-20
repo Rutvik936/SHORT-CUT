@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://scripts/city/lamp.gd" id="lamp"]
 [ext_resource type="PackedScene" path="res://assets/tests/urban_phase1/streetlight.glb" id="2_glb"]
 
 [sub_resource type="CylinderShape3D" id="CylinderShape3D_pole"]
@@ -10,6 +11,7 @@ radius = 0.11
 size = Vector3(0.42, 0.34, 0.42)
 
 [node name="Streetlight" type="Node3D"]
+script = ExtResource("lamp")
 
 [node name="StreetlightModel" parent="." instance=ExtResource("2_glb")]
 

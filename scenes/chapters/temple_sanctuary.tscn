@@ -3,65 +3,15 @@
 [ext_resource type="Script" path="res://scripts/chapters/temple_sanctuary.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/chapters/pandit_ji.gd" id="2"]
 
+[ext_resource type="PackedScene" path="res://assets/characters/pandit_ji/Pandit_Ji.glb" id="3"]
+[ext_resource type="Script" path="res://scripts/chapters/sanctuary/priest.gd" id="4"]
+
 [sub_resource type="BoxShape3D" id="Bounds_Premises"]
 size = Vector3(18, 9.32, 24)
 
 [sub_resource type="CapsuleShape3D" id="Shape_Pandit"]
 radius = 0.23
 height = 1.64
-
-[sub_resource type="StandardMaterial3D" id="Material_Robe"]
-albedo_color = Color(0.85, 0.71, 0.46, 1)
-roughness = 0.88
-
-[sub_resource type="StandardMaterial3D" id="Material_Shawl"]
-albedo_color = Color(0.66, 0.27, 0.08, 1)
-roughness = 0.84
-
-[sub_resource type="StandardMaterial3D" id="Material_Skin"]
-albedo_color = Color(0.43, 0.25, 0.15, 1)
-roughness = 0.8
-
-[sub_resource type="StandardMaterial3D" id="Material_Grey"]
-albedo_color = Color(0.62, 0.60, 0.54, 1)
-roughness = 0.91
-
-[sub_resource type="CylinderMesh" id="Mesh_Robe"]
-material = SubResource("Material_Robe")
-top_radius = 0.174
-bottom_radius = 0.206
-height = 0.99
-radial_segments = 10
-rings = 1
-
-[sub_resource type="CylinderMesh" id="Mesh_Shawl"]
-material = SubResource("Material_Shawl")
-top_radius = 0.219
-bottom_radius = 0.174
-height = 0.30
-radial_segments = 10
-rings = 1
-
-[sub_resource type="SphereMesh" id="Mesh_Head"]
-material = SubResource("Material_Skin")
-radius = 0.125
-height = 0.265
-radial_segments = 10
-rings = 5
-
-[sub_resource type="SphereMesh" id="Mesh_Hair"]
-material = SubResource("Material_Grey")
-radius = 0.102
-height = 0.19
-radial_segments = 10
-rings = 5
-
-[sub_resource type="CapsuleMesh" id="Mesh_Arm"]
-material = SubResource("Material_Skin")
-radius = 0.045
-height = 0.44
-radial_segments = 8
-rings = 4
 
 [sub_resource type="StyleBoxFlat" id="Style_Choices"]
 bg_color = Color(0.07, 0.05, 0.035, 0.93)
@@ -92,31 +42,8 @@ script = ExtResource("2")
 position = Vector3(0, 0.82, 0)
 shape = SubResource("Shape_Pandit")
 
-[node name="Robe" type="MeshInstance3D" parent="PanditJi"]
-position = Vector3(0, 0.505, 0)
-mesh = SubResource("Mesh_Robe")
-
-[node name="SaffronShawl" type="MeshInstance3D" parent="PanditJi"]
-position = Vector3(0, 1.09, -0.024)
-mesh = SubResource("Mesh_Shawl")
-
-[node name="Head" type="MeshInstance3D" parent="PanditJi"]
-position = Vector3(0, 1.39, -0.065)
-mesh = SubResource("Mesh_Head")
-
-[node name="GreyHair" type="MeshInstance3D" parent="PanditJi"]
-position = Vector3(0, 1.48, -0.028)
-mesh = SubResource("Mesh_Hair")
-
-[node name="GreyBeard" type="MeshInstance3D" parent="PanditJi"]
-position = Vector3(0, 1.31, -0.145)
-scale = Vector3(0.83, 0.81, 0.57)
-mesh = SubResource("Mesh_Hair")
-
-[node name="ArmReachingTowardLamp" type="MeshInstance3D" parent="PanditJi"]
-position = Vector3(0.112, 0.945, -0.21)
-rotation_degrees = Vector3(49, 0, 12)
-mesh = SubResource("Mesh_Arm")
+[node name="Pandit" parent="PanditJi" instance=ExtResource("3")]
+script = ExtResource("4")
 
 [node name="ConversationHUD" type="CanvasLayer" parent="."]
 layer = 6

@@ -5,10 +5,14 @@ extends Node3D
 @onready var pandit = $PanditJi
 
 var active := false
+var arrival = null
+var director = preload("res://scripts/chapters/sanctuary/director.gd").new()
 
 
 func _ready() -> void:
 	pandit.configure(escape.safe)
+	director.name = "SanctuarySequence"
+	add_child(director)
 	escape.sanctuary_entered.connect(_activate)
 	escape.sanctuary_reset.connect(_reset)
 
@@ -22,6 +26,16 @@ func protects(point: Vector3) -> bool:
 	return active and contains_point(point)
 
 
+## Only the forest collapse and its own CP6 snapshot opt into the bedside sequence.
+func wake_after_collapse(saved: Dictionary = {}) -> void:
+	if active or escape.arrived:
+		return
+	arrival = saved
+	escape._arrive()
+	if saved.is_empty():
+		escape.safe.jungle.checkpoint.save_sanctuary()
+
+
 func _activate() -> void:
 	if active:
 		return
@@ -32,9 +46,13 @@ func _activate() -> void:
 		var outward := (bounds.shape as BoxShape3D).size.z * 0.5 + 0.5
 		var outside := bounds.to_global(Vector3(0.0, 0.0, outward))
 		hunt.actor.global_position = hunt._ground(hunt._plan(outside))
-	pandit.begin_introduction()
+	if arrival != null:
+		director.start(arrival)
+	else:
+		pandit.begin_introduction()
 
 
 func _reset() -> void:
+	arrival = null
 	active = false
 	pandit.reset_conversation()

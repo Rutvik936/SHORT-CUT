@@ -35,14 +35,17 @@ func run(scene_fixture: Fixture, assertion: Callable) -> bool:
 
 
 func _enter_jungle() -> void:
+	opening.conversation_seconds = 0.05
 	fixture.place_player(Vector3(0, 0.05, -3.55))
 	await fixture.advance(18)
 	opening.choose(0)
+	await fixture.advance(50)
 	_key(KEY_E)
 	await fixture.advance(5)
 	await _move_bike_to(-11.7)
 	await _move_bike_to(-20.1)
 	opening.choose(0)
+	await fixture.advance(50)
 	await _move_bike_to(-36.5)
 	await _move_bike_to(-67.0)
 	state.change_meter(&"health", -43.0)

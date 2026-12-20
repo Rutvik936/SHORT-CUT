@@ -39,7 +39,7 @@ func apply(stage: Node3D, standalone_surroundings := true) -> void:
 		sun.shadow_blur = 2.45
 		sun.shadow_opacity = .72
 		sun.directional_shadow_max_distance = 43.0
-	if _on("glow"):
+	if standalone_surroundings and _on("glow"):
 		_glow(Vector3(-9.65,2.426,2.2),.36,.18)
 		_glow(Vector3(-9.65,2.426,-.58),.36,.15)
 		_glow(Vector3(-1.88,3.21,-2.14),.60,.14)
@@ -54,11 +54,14 @@ func apply(stage: Node3D, standalone_surroundings := true) -> void:
 		mat.set_shader_parameter("albedo_map",stock.albedo_texture)
 		mat.set_shader_parameter("normal_map",stock.normal_texture)
 		mat.set_shader_parameter("contact_map",AO)
-		mat.set_shader_parameter("tint",stock.albedo_color)
+		mat.set_shader_parameter("tint",stock.albedo_color if standalone_surroundings else stock.albedo_color * Color(.78,.79,.80))
 		mat.set_shader_parameter("weather_enabled",_on("paving"))
 		mat.set_shader_parameter("contact_enabled",_on("contact"))
+		if not standalone_surroundings:
+			mat.set_shader_parameter("night_paving",true)
+			mat.set_shader_parameter("aggregate",preload("res://assets/ui/menu/environment/textures/asphalt_track_diff_1k.jpg"))
 		pavers.material_override = mat
-	if _on("glass"):
+	if standalone_surroundings and _on("glass"):
 		var window := ShaderMaterial.new()
 		window.shader = WINDOW
 		parking.find_child("OfficeWindows",true,false).material_override = window

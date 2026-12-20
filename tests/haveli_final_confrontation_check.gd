@@ -8,6 +8,7 @@ const TICK := 1.0 / 60.0
 var final_stage: Final
 var cues: Array[Dictionary] = []
 var victories: Array[Dictionary] = []
+var victory_controls: Array[bool] = []
 var inspection_obstacles: Array[StaticBody3D] = []
 
 
@@ -17,7 +18,7 @@ func _run() -> void:
 		return
 	final_stage = chapter.final_confrontation
 	final_stage.presentation_beat.connect(_capture_beat)
-	final_stage.final_confrontation_complete.connect(func(payload: Dictionary): victories.append(payload))
+	final_stage.final_confrontation_complete.connect(_capture_victory)
 	var args := OS.get_cmdline_user_args()
 	if "--inspect-full" in args:
 		_install_inspection()
@@ -47,6 +48,15 @@ func _capture_beat(phase_name: StringName, index: int) -> void:
 		"text": safe.subtitle.text, "actor": final_stage._audio_actor.playing,
 		"rutvik": final_stage._audio_player.playing,
 	})
+
+
+func _capture_victory(payload: Dictionary) -> void:
+	victories.append(payload)
+	var rutvik := final_stage.player
+	victory_controls.append(not final_stage.controls_are_locked()
+		and rutvik.is_physics_processing() and rutvik.is_processing_unhandled_input()
+		and rutvik.camera.current and rutvik.encounter_look != final_stage._hold_look
+		and final_stage.interaction.is_physics_processing() and safe.state.is_physics_processing())
 
 
 func _start_handoff(jump := false, local := Vector3(-2.15, 0, 11.80)) -> void:
@@ -507,8 +517,7 @@ func _run_destruction() -> void:
 		and final_stage.view.find_children("*", "CollisionObject3D").is_empty() and not final_stage.actor.visible,
 		"Ash uses at most 32 presentation-only motes and Bhakshi remains gone")
 	_check(final_stage.active_prayer_seconds() == 37.0 and safe.state.meter_value(&"health") == 1.0
-		and final_stage.stage == Target.DEFEATED and escape.player.is_physics_processing()
-		and not final_stage.controls_are_locked() and ambience.stream_paused,
+		and final_stage.stage == Target.DEFEATED and victory_controls == [true] and ambience.stream_paused,
 		"37 active seconds complete at 1 HP with full controls restored and scoped ambience silent")
 	var result := final_stage.completion_payload
 	_check(victories.size() == 1 and result.get("completed_chaupais") == 40 and result.get("completed_opening_dohas") == 2
@@ -517,12 +526,39 @@ func _run_destruction() -> void:
 		and not result.get("damage_pending") and not result.get("prayer_active")
 		and result.get("player") is Dictionary and result.get("arena") is Dictionary and result.get("run") is Dictionary,
 		"Complete B11.7 snapshot handoff emits once without live prayer or attack flags")
+	var liberation = fixture.room.get_node("TemplePerfectEnding").presentation
+	_check(liberation.kind == &"souls" and liberation.shot.current and not final_stage.controls_are_locked()
+		and liberation.lease.get("previous_camera") == final_stage.player.camera
+		and not final_stage.player.is_physics_processing() and not final_stage.interaction.is_physics_processing(),
+		"Liberation takes only its own control lease after the B11.6 signal boundary")
 	print("B11.6 active=", final_stage.active_prayer_seconds(), " fixed incl. forced re-alignments=", final_stage.fixed_seconds)
 
 
 func _exit_and_rewind() -> void:
 	if final_stage.stage == Target.DEFEATED:
-		_check(not store.retry(FINAL_CHECKPOINT) and not safe.jungle.retry_jungle(), "Direct and latest CP12 Retry are locked after victory")
+		_check(not store.retry(FINAL_CHECKPOINT), "Ordinary direct CP12 Retry stays locked after victory")
+		var cp := Final.CP.CP13
+		var saved: Dictionary = store._checkpoints.get(cp, {})
+		var perfect = fixture.room.get_node("TemplePerfectEnding")
+		var restored: Array[StringName] = []
+		var capture_retry := func(id: StringName): restored.append(id)
+		store.restoring.connect(capture_retry)
+		var retried: bool = safe.jungle.retry_jungle()
+		store.restoring.disconnect(capture_retry)
+		_check(retried and not saved.is_empty() and restored == [cp], "Latest Retry selects only CP13 once PERFECT has begun")
+		var expected: Dictionary = saved.get("world", {}).get(&"perfect_ending", {})
+		var actual: Dictionary = perfect._capture()
+		_check(not expected.is_empty() and not actual.is_empty() and safe.state.snapshot() == saved.get("run", {})
+			and actual.pose.is_equal_approx(expected.pose) and actual.view.is_equal_approx(expected.view)
+			and actual.crouched == expected.crouched and actual.bike == expected.bike and actual.held == expected.held
+			and actual.defeat == expected.defeat and actual.souls == 0 and not actual.father
+			and haveli.perfect_victory and not haveli.perfect_exit_open and final_stage.stage == Target.DEFEATED
+			and not final_stage.actor.visible and victories.size() == 1,
+			"CP13 Retry restores the saved state and permanent defeat without re-emitting the signal")
+		await fixture.advance(3)
+		_check(perfect.presentation.kind == &"souls" and perfect.presentation.elapsed < 0.10
+			and is_instance_valid(perfect.presentation.group) and perfect.presentation.group.instance_count == 98,
+			"Latest Retry restarts unfinished liberation from the opening")
 		final_stage._commit_defeat()
 		await fixture.advance(8)
 		_check(victories.size() == 1 and not final_stage.actor.visible and not boss.mic.enabled(),

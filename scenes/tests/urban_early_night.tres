@@ -1,7 +1,7 @@
 [gd_resource type="Environment" format=3 uid="uid://da01lb30cdyt"]
 
 [ext_resource type="Shader" uid="uid://cckpp6ee2r6or" path="res://assets/shaders/urban_night_8pm_sky.gdshader" id="1_sky_shader"]
-[ext_resource type="Texture2D" path="res://assets/textures/sahyadri_night_backdrop.jpg" id="2_mountain_tex"]
+[ext_resource type="Texture2D" uid="uid://brs1qfwxfx3k2" path="res://assets/textures/sahyadri_night_backdrop.jpg" id="2_mountain_tex"]
 
 [sub_resource type="ShaderMaterial" id="Night8PMSkyMaterial"]
 shader = ExtResource("1_sky_shader")

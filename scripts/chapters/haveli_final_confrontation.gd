@@ -28,7 +28,7 @@ const WEAK_ANCHORS := [
 
 enum Stage {
 	INACTIVE, AWAIT_SAFE_CP12, AWAIT_MOTHER_FRAMING, MOTHER_ILLUSION, MOBILE_PRAYER,
-	AWAIT_GRAB, GRIP_ALIGN, LAUGHTER, GRIP_PRAYER, CLOSING_DOHA, DESTRUCTION, DEFEATED,
+	AWAIT_GRAB, GRIP_ALIGN, LAUGHTER, GRIP_PRAYER, CLOSING_DOHA, DESTRUCTION, DEFEATED, LOST,
 }
 
 var host
@@ -131,12 +131,32 @@ func _begin_attempt(first_stage: Stage) -> void:
 	if not is_instance_valid(actor):
 		return
 	actor_basis = actor.global_basis
+	host.safe.jungle.boss_defeat = boss.handle_defeat
 	_health_before = host.safe.state.meter_value(&"health")
 	host.safe.jungle.final_debug_blocked = true
 	_action_before = interaction.encounter_action
 	interaction.encounter_action = _encounter_action
 	host.safe.jungle.opening.objective.text = "Haveli · Final confrontation"
 	_enter(first_stage)
+
+
+func can_claim_loss() -> bool:
+	return stage not in [Stage.INACTIVE, Stage.DEFEATED, Stage.LOST] and _inside(player.global_position)
+
+
+func suspend_for_loss() -> void:
+	if not can_claim_loss():
+		return
+	stage = Stage.LOST
+	boss.final_mic_settings = false
+	_release_lease()
+	_unhook_interaction()
+	_stop_resistance()
+	_stop_mic()
+	_audio_player.stop()
+	_clear_subtitle()
+	for node in view.get_children():
+		node.hide()
 
 
 func capture_entry() -> Dictionary:
@@ -153,7 +173,7 @@ func restore_entry(saved: Dictionary) -> void:
 
 
 func tick(delta: float) -> void:
-	if stage in [Stage.INACTIVE, Stage.DEFEATED] or host.safe.state.meter_value(&"health") <= 0.0:
+	if stage in [Stage.INACTIVE, Stage.DEFEATED, Stage.LOST] or host.safe.state.meter_value(&"health") <= 0.0:
 		return
 	_hint_left = maxf(0.0, _hint_left - delta)
 	if stage in [Stage.MOBILE_PRAYER, Stage.AWAIT_GRAB]:
@@ -718,7 +738,8 @@ func _silence() -> void:
 
 
 func _commit_defeat() -> void:
-	if stage == Stage.DEFEATED or not boss.prayer.closing_doha_completed:
+	if stage in [Stage.DEFEATED, Stage.LOST] or not boss.prayer.closing_doha_completed \
+			or host.safe.state.meter_value(&"health") <= host.safe.state.meter_bounds(&"health").x:
 		return
 	_release_lease()
 	host.safe.jungle.checkpoint.lock_final_retry()

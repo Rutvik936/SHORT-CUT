@@ -1,0 +1,12 @@
+[gd_scene format=3]
+
+[node name="PerfectSoulLiberation" type="Node3D"]
+
+[node name="WideOrigin" type="Marker3D" parent="."]
+position = Vector3(0, 5.75, 4.95)
+
+[node name="WideAim" type="Marker3D" parent="."]
+position = Vector3(0, 1.75, 8.4)
+
+[node name="FatherFeet" type="Marker3D" parent="."]
+position = Vector3(-4.3, 0, 10.7)

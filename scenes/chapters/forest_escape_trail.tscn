@@ -1,0 +1,618 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/forest5/sanctuary/trail_leaves.res" id="1"]
+[ext_resource type="Shader" path="res://scripts/forest5/final/bark.gdshader" id="2"]
+[ext_resource type="Shader" path="res://scripts/forest5/final/timber.gdshader" id="3"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu/environment/textures/island_tree_01_diff_1k.jpg" id="4"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu/environment/textures/island_tree_01_nor_gl_1k.jpg" id="5"]
+[sub_resource type="ShaderMaterial" id="Timber"]
+shader = ExtResource("3")
+shader_parameter/bark = ExtResource("4")
+shader_parameter/detail = ExtResource("5")
+[sub_resource type="CylinderMesh" id="ChaseTrunk"]
+material = SubResource("Timber")
+top_radius = 0.88
+bottom_radius = 1.28
+height = 11.0
+radial_segments = 24
+[sub_resource type="ShaderMaterial" id="Bark"]
+shader = ExtResource("2")
+[sub_resource type="CylinderMesh" id="Trunk"]
+material = SubResource("Bark")
+top_radius = 0.88
+bottom_radius = 1.28
+height = 11.0
+radial_segments = 36
+[sub_resource type="CylinderShape3D" id="Solid"]
+radius = 1.26
+height = 11.0
+
+[node name="Trail" type="Node3D"]
+
+[node name="CoverTree" type="StaticBody3D" parent="."]
+position = Vector3(-1.83, 0, -9.45)
+[node name="Trunk" type="MeshInstance3D" parent="CoverTree"]
+position = Vector3(0, 5.29, 0)
+mesh = SubResource("Trunk")
+cast_shadow = 0
+[node name="Solid" type="CollisionShape3D" parent="CoverTree"]
+position = Vector3(0, 5.29, 0)
+shape = SubResource("Solid")
+[node name="Hide" type="Marker3D" parent="CoverTree"]
+position = Vector3(0, 0, 1.87)
+
+[node name="WhisperBush" type="Node3D" parent="."]
+position = Vector3(-0.44, 0, -16)
+[node name="Leaves0" type="MeshInstance3D" parent="WhisperBush"]
+position = Vector3(1.02, -0.13, 0.58)
+rotation = Vector3(0, 0, 0)
+scale = Vector3(0.82, 0.78, 0.86)
+mesh = ExtResource("1")
+visibility_range_end = 29.0
+cast_shadow = 0
+[node name="Leaves1" type="MeshInstance3D" parent="WhisperBush"]
+position = Vector3(-0.81, -0.07, 0.42)
+rotation = Vector3(0, 1.35, 0)
+scale = Vector3(0.82, 0.78, 0.86)
+mesh = ExtResource("1")
+visibility_range_end = 29.0
+cast_shadow = 0
+[node name="Leaves2" type="MeshInstance3D" parent="WhisperBush"]
+position = Vector3(-0.86, -0.07, -0.52)
+rotation = Vector3(0, 2.7, 0)
+scale = Vector3(0.82, 0.78, 0.86)
+mesh = ExtResource("1")
+visibility_range_end = 29.0
+cast_shadow = 0
+[node name="Leaves3" type="MeshInstance3D" parent="WhisperBush"]
+position = Vector3(0.87, -0.07, -0.57)
+rotation = Vector3(0, 4.050000000000001, 0)
+scale = Vector3(0.82, 0.78, 0.86)
+mesh = ExtResource("1")
+visibility_range_end = 29.0
+cast_shadow = 0
+[node name="Leaves4" type="MeshInstance3D" parent="WhisperBush"]
+position = Vector3(0, -0.07, -0.8)
+rotation = Vector3(0, 5.4, 0)
+scale = Vector3(0.82, 0.54, 0.86)
+mesh = ExtResource("1")
+visibility_range_end = 29.0
+cast_shadow = 0
+
+[node name="StoneBush" type="Node3D" parent="."]
+position = Vector3(-1.28, 0, -25)
+[node name="Leaves0" type="MeshInstance3D" parent="StoneBush"]
+position = Vector3(1.02, -0.13, 0.58)
+rotation = Vector3(0, 0, 0)
+scale = Vector3(0.82, 0.78, 0.86)
+mesh = ExtResource("1")
+visibility_range_end = 29.0
+cast_shadow = 0
+[node name="Leaves1" type="MeshInstance3D" parent="StoneBush"]
+position = Vector3(-0.81, -0.07, 0.42)
+rotation = Vector3(0, 1.35, 0)
+scale = Vector3(0.82, 0.78, 0.86)
+mesh = ExtResource("1")
+visibility_range_end = 29.0
+cast_shadow = 0
+[node name="Leaves2" type="MeshInstance3D" parent="StoneBush"]
+position = Vector3(-0.86, -0.07, -0.52)
+rotation = Vector3(0, 2.7, 0)
+scale = Vector3(0.82, 0.78, 0.86)
+mesh = ExtResource("1")
+visibility_range_end = 29.0
+cast_shadow = 0
+[node name="Leaves3" type="MeshInstance3D" parent="StoneBush"]
+position = Vector3(0.87, -0.07, -0.57)
+rotation = Vector3(0, 4.050000000000001, 0)
+scale = Vector3(0.82, 0.78, 0.86)
+mesh = ExtResource("1")
+visibility_range_end = 29.0
+cast_shadow = 0
+[node name="Leaves4" type="MeshInstance3D" parent="StoneBush"]
+position = Vector3(0, -0.07, -0.8)
+rotation = Vector3(0, 5.4, 0)
+scale = Vector3(0.82, 0.54, 0.86)
+mesh = ExtResource("1")
+visibility_range_end = 29.0
+cast_shadow = 0
+
+[node name="Distract" type="Node3D" parent="."]
+position = Vector3(4.98, 0, -12.1)
+[node name="Leaves0" type="MeshInstance3D" parent="Distract"]
+position = Vector3(1.02, -0.13, 0.58)
+rotation = Vector3(0, 0, 0)
+scale = Vector3(0.82, 0.78, 0.86)
+mesh = ExtResource("1")
+visibility_range_end = 29.0
+cast_shadow = 0
+[node name="Leaves1" type="MeshInstance3D" parent="Distract"]
+position = Vector3(-0.81, -0.07, 0.42)
+rotation = Vector3(0, 1.35, 0)
+scale = Vector3(0.82, 0.78, 0.86)
+mesh = ExtResource("1")
+visibility_range_end = 29.0
+cast_shadow = 0
+[node name="Leaves2" type="MeshInstance3D" parent="Distract"]
+position = Vector3(-0.86, -0.07, -0.52)
+rotation = Vector3(0, 2.7, 0)
+scale = Vector3(0.82, 0.78, 0.86)
+mesh = ExtResource("1")
+visibility_range_end = 29.0
+cast_shadow = 0
+[node name="Leaves3" type="MeshInstance3D" parent="Distract"]
+position = Vector3(0.87, -0.07, -0.57)
+rotation = Vector3(0, 4.050000000000001, 0)
+scale = Vector3(0.82, 0.78, 0.86)
+mesh = ExtResource("1")
+visibility_range_end = 29.0
+cast_shadow = 0
+[node name="Leaves4" type="MeshInstance3D" parent="Distract"]
+position = Vector3(0, -0.07, -0.8)
+rotation = Vector3(0, 5.4, 0)
+scale = Vector3(0.82, 0.54, 0.86)
+mesh = ExtResource("1")
+visibility_range_end = 29.0
+cast_shadow = 0
+
+[node name="Stone" type="Marker3D" parent="StoneBush"]
+position = Vector3(0.23, 0.14, 0.26)
+
+[node name="Sweep" type="Marker3D" parent="."]
+position = Vector3(0, 0, -47)
+[node name="FallenTree" type="Marker3D" parent="."]
+position = Vector3(0, 0, -65)
+[node name="Roots" type="Marker3D" parent="."]
+position = Vector3(0, 0, -84)
+[node name="BeforeLog" type="Marker3D" parent="."]
+position = Vector3(0, 0, -54.4)
+[node name="AfterSlant" type="Marker3D" parent="."]
+position = Vector3(0, 0, -132.4)
+[node name="Grab" type="Marker3D" parent="."]
+position = Vector3(0, 0, -104)
+[node name="Slant" type="Marker3D" parent="."]
+position = Vector3(0, 0, -121)
+
+[node name="Corridor" type="Node3D" parent="."]
+[node name="Trunk0" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(-4.60, 5.2, -29.0)
+rotation = Vector3(0, 0, 0.000)
+scale = Vector3(0.51, 1, 0.49)
+mesh = SubResource("ChaseTrunk")
+visibility_range_end = 52.0
+cast_shadow = 0
+[node name="Ferns0" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(-4.7, -0.12, -29.0)
+scale = Vector3(1.37, 1.47, 2.43)
+mesh = ExtResource("1")
+visibility_range_end = 34.0
+cast_shadow = 0
+[node name="Trunk1" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(4.71, 5.2, -32.3)
+rotation = Vector3(0, 0.5, 0.036)
+scale = Vector3(0.51, 1, 0.49)
+mesh = SubResource("ChaseTrunk")
+visibility_range_end = 52.0
+cast_shadow = 0
+[node name="Ferns1" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(4.7, -0.12, -32.3)
+scale = Vector3(1.37, 1.47, 2.43)
+mesh = ExtResource("1")
+visibility_range_end = 34.0
+cast_shadow = 0
+[node name="Trunk2" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(-4.81, 5.2, -35.6)
+rotation = Vector3(0, 1, 0.039)
+scale = Vector3(0.51, 1, 0.49)
+mesh = SubResource("ChaseTrunk")
+visibility_range_end = 52.0
+cast_shadow = 0
+[node name="Ferns2" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(-4.7, -0.12, -35.6)
+scale = Vector3(1.37, 1.47, 2.43)
+mesh = ExtResource("1")
+visibility_range_end = 34.0
+cast_shadow = 0
+[node name="Trunk3" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(4.91, 5.2, -38.9)
+rotation = Vector3(0, 1.5, 0.006)
+scale = Vector3(0.51, 1, 0.49)
+mesh = SubResource("ChaseTrunk")
+visibility_range_end = 52.0
+cast_shadow = 0
+[node name="Ferns3" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(4.7, -0.12, -38.9)
+scale = Vector3(1.37, 1.47, 2.43)
+mesh = ExtResource("1")
+visibility_range_end = 34.0
+cast_shadow = 0
+[node name="Trunk4" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(-4.98, 5.2, -42.2)
+rotation = Vector3(0, 2, -0.033)
+scale = Vector3(0.51, 1, 0.49)
+mesh = SubResource("ChaseTrunk")
+visibility_range_end = 52.0
+cast_shadow = 0
+[node name="Ferns4" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(-4.7, -0.12, -42.2)
+scale = Vector3(1.37, 1.47, 2.43)
+mesh = ExtResource("1")
+visibility_range_end = 34.0
+cast_shadow = 0
+[node name="Trunk5" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(5.04, 5.2, -45.5)
+rotation = Vector3(0, 2.5, -0.041)
+scale = Vector3(0.51, 1, 0.49)
+mesh = SubResource("ChaseTrunk")
+visibility_range_end = 52.0
+cast_shadow = 0
+[node name="Ferns5" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(4.7, -0.12, -45.5)
+scale = Vector3(1.37, 1.47, 2.43)
+mesh = ExtResource("1")
+visibility_range_end = 34.0
+cast_shadow = 0
+[node name="Trunk6" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(-5.06, 5.2, -48.8)
+rotation = Vector3(0, 3, -0.012)
+scale = Vector3(0.51, 1, 0.49)
+mesh = SubResource("ChaseTrunk")
+visibility_range_end = 52.0
+cast_shadow = 0
+[node name="Ferns6" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(-4.7, -0.12, -48.8)
+scale = Vector3(1.37, 1.47, 2.43)
+mesh = ExtResource("1")
+visibility_range_end = 34.0
+cast_shadow = 0
+[node name="Trunk7" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(5.07, 5.2, -52.1)
+rotation = Vector3(0, 3.5, 0.028)
+scale = Vector3(0.51, 1, 0.49)
+mesh = SubResource("ChaseTrunk")
+visibility_range_end = 52.0
+cast_shadow = 0
+[node name="Ferns7" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(4.7, -0.12, -52.1)
+scale = Vector3(1.37, 1.47, 2.43)
+mesh = ExtResource("1")
+visibility_range_end = 34.0
+cast_shadow = 0
+[node name="Trunk8" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(-5.05, 5.2, -55.4)
+rotation = Vector3(0, 4, 0.043)
+scale = Vector3(0.51, 1, 0.49)
+mesh = SubResource("ChaseTrunk")
+visibility_range_end = 52.0
+cast_shadow = 0
+[node name="Ferns8" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(-4.7, -0.12, -55.4)
+scale = Vector3(1.37, 1.47, 2.43)
+mesh = ExtResource("1")
+visibility_range_end = 34.0
+cast_shadow = 0
+[node name="Trunk9" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(5.00, 5.2, -58.7)
+rotation = Vector3(0, 4.5, 0.018)
+scale = Vector3(0.51, 1, 0.49)
+mesh = SubResource("ChaseTrunk")
+visibility_range_end = 52.0
+cast_shadow = 0
+[node name="Ferns9" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(4.7, -0.12, -58.7)
+scale = Vector3(1.37, 1.47, 2.43)
+mesh = ExtResource("1")
+visibility_range_end = 34.0
+cast_shadow = 0
+[node name="Trunk10" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(-4.93, 5.2, -62.0)
+rotation = Vector3(0, 5, -0.023)
+scale = Vector3(0.51, 1, 0.49)
+mesh = SubResource("ChaseTrunk")
+visibility_range_end = 52.0
+cast_shadow = 0
+[node name="Ferns10" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(-4.7, -0.12, -62.0)
+scale = Vector3(1.37, 1.47, 2.43)
+mesh = ExtResource("1")
+visibility_range_end = 34.0
+cast_shadow = 0
+[node name="Trunk11" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(4.84, 5.2, -65.3)
+rotation = Vector3(0, 5.5, -0.043)
+scale = Vector3(0.51, 1, 0.49)
+mesh = SubResource("ChaseTrunk")
+visibility_range_end = 52.0
+cast_shadow = 0
+[node name="Ferns11" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(4.7, -0.12, -65.3)
+scale = Vector3(1.37, 1.47, 2.43)
+mesh = ExtResource("1")
+visibility_range_end = 34.0
+cast_shadow = 0
+[node name="Trunk12" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(-4.74, 5.2, -68.6)
+rotation = Vector3(0, 6, -0.023)
+scale = Vector3(0.51, 1, 0.49)
+mesh = SubResource("ChaseTrunk")
+visibility_range_end = 52.0
+cast_shadow = 0
+[node name="Ferns12" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(-4.7, -0.12, -68.6)
+scale = Vector3(1.37, 1.47, 2.43)
+mesh = ExtResource("1")
+visibility_range_end = 34.0
+cast_shadow = 0
+[node name="Trunk13" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(4.63, 5.2, -71.9)
+rotation = Vector3(0, 6.5, 0.018)
+scale = Vector3(0.51, 1, 0.49)
+mesh = SubResource("ChaseTrunk")
+visibility_range_end = 52.0
+cast_shadow = 0
+[node name="Ferns13" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(4.7, -0.12, -71.9)
+scale = Vector3(1.37, 1.47, 2.43)
+mesh = ExtResource("1")
+visibility_range_end = 34.0
+cast_shadow = 0
+[node name="Trunk14" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(-4.52, 5.2, -75.2)
+rotation = Vector3(0, 7, 0.043)
+scale = Vector3(0.51, 1, 0.49)
+mesh = SubResource("ChaseTrunk")
+visibility_range_end = 52.0
+cast_shadow = 0
+[node name="Ferns14" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(-4.7, -0.12, -75.2)
+scale = Vector3(1.37, 1.47, 2.43)
+mesh = ExtResource("1")
+visibility_range_end = 34.0
+cast_shadow = 0
+[node name="Trunk15" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(4.41, 5.2, -78.5)
+rotation = Vector3(0, 7.5, 0.028)
+scale = Vector3(0.51, 1, 0.49)
+mesh = SubResource("ChaseTrunk")
+visibility_range_end = 52.0
+cast_shadow = 0
+[node name="Ferns15" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(4.7, -0.12, -78.5)
+scale = Vector3(1.37, 1.47, 2.43)
+mesh = ExtResource("1")
+visibility_range_end = 34.0
+cast_shadow = 0
+[node name="Trunk16" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(-4.32, 5.2, -81.8)
+rotation = Vector3(0, 8, -0.012)
+scale = Vector3(0.51, 1, 0.49)
+mesh = SubResource("ChaseTrunk")
+visibility_range_end = 52.0
+cast_shadow = 0
+[node name="Ferns16" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(-4.7, -0.12, -81.8)
+scale = Vector3(1.37, 1.47, 2.43)
+mesh = ExtResource("1")
+visibility_range_end = 34.0
+cast_shadow = 0
+[node name="Trunk17" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(4.24, 5.2, -85.1)
+rotation = Vector3(0, 8.5, -0.041)
+scale = Vector3(0.51, 1, 0.49)
+mesh = SubResource("ChaseTrunk")
+visibility_range_end = 52.0
+cast_shadow = 0
+[node name="Ferns17" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(4.7, -0.12, -85.1)
+scale = Vector3(1.37, 1.47, 2.43)
+mesh = ExtResource("1")
+visibility_range_end = 34.0
+cast_shadow = 0
+[node name="Trunk18" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(-4.18, 5.2, -88.4)
+rotation = Vector3(0, 9, -0.032)
+scale = Vector3(0.51, 1, 0.49)
+mesh = SubResource("ChaseTrunk")
+visibility_range_end = 52.0
+cast_shadow = 0
+[node name="Ferns18" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(-4.7, -0.12, -88.4)
+scale = Vector3(1.37, 1.47, 2.43)
+mesh = ExtResource("1")
+visibility_range_end = 34.0
+cast_shadow = 0
+[node name="Trunk19" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(4.14, 5.2, -91.7)
+rotation = Vector3(0, 9.5, 0.006)
+scale = Vector3(0.51, 1, 0.49)
+mesh = SubResource("ChaseTrunk")
+visibility_range_end = 52.0
+cast_shadow = 0
+[node name="Ferns19" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(4.7, -0.12, -91.7)
+scale = Vector3(1.37, 1.47, 2.43)
+mesh = ExtResource("1")
+visibility_range_end = 34.0
+cast_shadow = 0
+[node name="Trunk20" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(-4.13, 5.2, -95.0)
+rotation = Vector3(0, 10, 0.039)
+scale = Vector3(0.51, 1, 0.49)
+mesh = SubResource("ChaseTrunk")
+visibility_range_end = 52.0
+cast_shadow = 0
+[node name="Ferns20" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(-4.7, -0.12, -95.0)
+scale = Vector3(1.37, 1.47, 2.43)
+mesh = ExtResource("1")
+visibility_range_end = 34.0
+cast_shadow = 0
+[node name="Trunk21" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(4.15, 5.2, -98.3)
+rotation = Vector3(0, 10.5, 0.036)
+scale = Vector3(0.51, 1, 0.49)
+mesh = SubResource("ChaseTrunk")
+visibility_range_end = 52.0
+cast_shadow = 0
+[node name="Ferns21" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(4.7, -0.12, -98.3)
+scale = Vector3(1.37, 1.47, 2.43)
+mesh = ExtResource("1")
+visibility_range_end = 34.0
+cast_shadow = 0
+[node name="Trunk22" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(-4.19, 5.2, -101.6)
+rotation = Vector3(0, 11, -0.000)
+scale = Vector3(0.51, 1, 0.49)
+mesh = SubResource("ChaseTrunk")
+visibility_range_end = 52.0
+cast_shadow = 0
+[node name="Ferns22" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(-4.7, -0.12, -101.6)
+scale = Vector3(1.37, 1.47, 2.43)
+mesh = ExtResource("1")
+visibility_range_end = 34.0
+cast_shadow = 0
+[node name="Trunk23" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(4.25, 5.2, -104.9)
+rotation = Vector3(0, 11.5, -0.036)
+scale = Vector3(0.51, 1, 0.49)
+mesh = SubResource("ChaseTrunk")
+visibility_range_end = 52.0
+cast_shadow = 0
+[node name="Ferns23" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(4.7, -0.12, -104.9)
+scale = Vector3(1.37, 1.47, 2.43)
+mesh = ExtResource("1")
+visibility_range_end = 34.0
+cast_shadow = 0
+[node name="Trunk24" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(-4.33, 5.2, -108.2)
+rotation = Vector3(0, 12, -0.039)
+scale = Vector3(0.51, 1, 0.49)
+mesh = SubResource("ChaseTrunk")
+visibility_range_end = 52.0
+cast_shadow = 0
+[node name="Ferns24" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(-4.7, -0.12, -108.2)
+scale = Vector3(1.37, 1.47, 2.43)
+mesh = ExtResource("1")
+visibility_range_end = 34.0
+cast_shadow = 0
+[node name="Trunk25" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(4.43, 5.2, -111.5)
+rotation = Vector3(0, 12.5, -0.006)
+scale = Vector3(0.51, 1, 0.49)
+mesh = SubResource("ChaseTrunk")
+visibility_range_end = 52.0
+cast_shadow = 0
+[node name="Ferns25" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(4.7, -0.12, -111.5)
+scale = Vector3(1.37, 1.47, 2.43)
+mesh = ExtResource("1")
+visibility_range_end = 34.0
+cast_shadow = 0
+[node name="Trunk26" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(-4.54, 5.2, -114.8)
+rotation = Vector3(0, 13, 0.033)
+scale = Vector3(0.51, 1, 0.49)
+mesh = SubResource("ChaseTrunk")
+visibility_range_end = 52.0
+cast_shadow = 0
+[node name="Ferns26" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(-4.7, -0.12, -114.8)
+scale = Vector3(1.37, 1.47, 2.43)
+mesh = ExtResource("1")
+visibility_range_end = 34.0
+cast_shadow = 0
+[node name="Trunk27" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(4.65, 5.2, -118.1)
+rotation = Vector3(0, 13.5, 0.041)
+scale = Vector3(0.51, 1, 0.49)
+mesh = SubResource("ChaseTrunk")
+visibility_range_end = 52.0
+cast_shadow = 0
+[node name="Ferns27" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(4.7, -0.12, -118.1)
+scale = Vector3(1.37, 1.47, 2.43)
+mesh = ExtResource("1")
+visibility_range_end = 34.0
+cast_shadow = 0
+[node name="Trunk28" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(-4.76, 5.2, -121.4)
+rotation = Vector3(0, 14, 0.012)
+scale = Vector3(0.51, 1, 0.49)
+mesh = SubResource("ChaseTrunk")
+visibility_range_end = 52.0
+cast_shadow = 0
+[node name="Ferns28" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(-4.7, -0.12, -121.4)
+scale = Vector3(1.37, 1.47, 2.43)
+mesh = ExtResource("1")
+visibility_range_end = 34.0
+cast_shadow = 0
+[node name="Trunk29" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(4.86, 5.2, -124.7)
+rotation = Vector3(0, 14.5, -0.029)
+scale = Vector3(0.51, 1, 0.49)
+mesh = SubResource("ChaseTrunk")
+visibility_range_end = 52.0
+cast_shadow = 0
+[node name="Ferns29" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(4.7, -0.12, -124.7)
+scale = Vector3(1.37, 1.47, 2.43)
+mesh = ExtResource("1")
+visibility_range_end = 34.0
+cast_shadow = 0
+[node name="Trunk30" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(-4.94, 5.2, -128.0)
+rotation = Vector3(0, 15, -0.042)
+scale = Vector3(0.51, 1, 0.49)
+mesh = SubResource("ChaseTrunk")
+visibility_range_end = 52.0
+cast_shadow = 0
+[node name="Ferns30" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(-4.7, -0.12, -128.0)
+scale = Vector3(1.37, 1.47, 2.43)
+mesh = ExtResource("1")
+visibility_range_end = 34.0
+cast_shadow = 0
+[node name="Trunk31" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(5.01, 5.2, -131.3)
+rotation = Vector3(0, 15.5, -0.017)
+scale = Vector3(0.51, 1, 0.49)
+mesh = SubResource("ChaseTrunk")
+visibility_range_end = 52.0
+cast_shadow = 0
+[node name="Ferns31" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(4.7, -0.12, -131.3)
+scale = Vector3(1.37, 1.47, 2.43)
+mesh = ExtResource("1")
+visibility_range_end = 34.0
+cast_shadow = 0
+[node name="Trunk32" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(-5.05, 5.2, -134.6)
+rotation = Vector3(0, 16, 0.024)
+scale = Vector3(0.51, 1, 0.49)
+mesh = SubResource("ChaseTrunk")
+visibility_range_end = 52.0
+cast_shadow = 0
+[node name="Ferns32" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(-4.7, -0.12, -134.6)
+scale = Vector3(1.37, 1.47, 2.43)
+mesh = ExtResource("1")
+visibility_range_end = 34.0
+cast_shadow = 0
+[node name="Trunk33" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(5.07, 5.2, -137.9)
+rotation = Vector3(0, 16.5, 0.043)
+scale = Vector3(0.51, 1, 0.49)
+mesh = SubResource("ChaseTrunk")
+visibility_range_end = 52.0
+cast_shadow = 0
+[node name="Ferns33" type="MeshInstance3D" parent="Corridor"]
+position = Vector3(4.7, -0.12, -137.9)
+scale = Vector3(1.37, 1.47, 2.43)
+mesh = ExtResource("1")
+visibility_range_end = 34.0
+cast_shadow = 0

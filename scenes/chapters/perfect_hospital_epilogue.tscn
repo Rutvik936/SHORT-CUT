@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[node name="PerfectHospitalEpilogue" type="Node3D"]
+
+[node name="Wide" type="Marker3D" parent="."]
+position = Vector3(2.3, 1.9, 3)
+
+[node name="WideAim" type="Marker3D" parent="."]
+position = Vector3(0.05, 1.02, -0.3)
+
+[node name="Hands" type="Marker3D" parent="."]
+position = Vector3(1.64, 1.62, 0.99)
+
+[node name="HandsAim" type="Marker3D" parent="."]
+position = Vector3(0.36, 0.98, -0.18)

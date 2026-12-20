@@ -14,6 +14,7 @@ func run(scene_fixture: Fixture, assertion: Callable) -> bool:
 	fixture = scene_fixture
 	check = assertion
 	chapter = fixture.room
+	chapter.conversation_seconds = 0.1
 	await _check_opening_route()
 	await _check_response_and_handoff()
 	for choice in [RunState.Decision.IGNORE, RunState.Decision.ABUSE, RunState.Decision.PUNCH]:
@@ -44,10 +45,14 @@ func _check_opening_route() -> void:
 		"Approaching the bike rings the phone without revealing the emergency")
 	check.call(not chapter.get_node("ParkingGate/Collision").disabled, "Call blocks departure until the emergency is known")
 	_choice_key(KEY_1)
-	await fixture.advance()
+	check.call(chapter.phone_event_state == Chapter.PhoneEventState.CALLING_SISTER
+		and not chapter.emergency_known and not chapter.get_node("ParkingGate/Collision").disabled,
+		"Answer begins a non-blocking callback conversation while the parking gate remains closed")
+	await fixture.advance(60)
 	check.call(chapter.stage == Chapter.Stage.PARKING and chapter.emergency_known
+		and chapter.phone_event_state == Chapter.PhoneEventState.CONVERSATION_COMPLETED
 		and chapter.subtitle.text.contains("critically ill") and chapter.get_node("ParkingGate/Collision").disabled,
-		"Answering the first call reveals the emergency and unlocks the parking exit")
+		"Completed answer conversation reveals the emergency and unlocks the parking exit")
 	check.call(not chapter.choose(0), "Call cannot trigger again in parking")
 
 	_bike_key(KEY_E)
@@ -134,6 +139,7 @@ func _check_alternate_response(choice: int) -> void:
 	fixture.place_player(Vector3(0, 0.05, -3.55))
 	await fixture.advance(16)
 	_choice_key(KEY_1)
+	await fixture.advance(50)
 	_bike_key(KEY_E)
 	await fixture.advance(8)
 	await _place_bike(Vector3(0, 0.05, -11.7))
@@ -148,8 +154,11 @@ func _check_alternate_response(choice: int) -> void:
 		_choice_key(KEY_4)
 		check.call(chapter.stage == Chapter.Stage.RESPONSE, "Punch requires approaching the designated driver")
 		fixture.place_player(Vector3(1.2, 0.05, -20.25))
+		chapter.player.rotation.y = -PI/2
+		chapter.player.camera.rotation.x = -.3
 		await fixture.advance()
 	_choice_key(KEY_1 + choice)
+	if choice == RunState.Decision.PUNCH: await fixture.advance(12)
 	var expected: int = [1, 0, -1, -2][choice]
 	var label: String = ["Calm", "Ignore", "Abuse", "Dismounted punch"][choice]
 	check.call(chapter.stage == Chapter.Stage.CHOICE and chapter.response == choice
@@ -167,41 +176,78 @@ func _fresh() -> void:
 	await fixture.cleanup()
 	fixture.setup()
 	chapter = fixture.room
+	chapter.conversation_seconds = 0.1
 
 
 func _check_phone_branches() -> void:
-	# -1 lets the phone ring out. The other entries are the numbered choices.
-	for branches in [[1, 0], [2, 1], [-1, 2], [1, -1], [-1, -1]]:
-		await _fresh()
-		chapter.ring_duration = 0.2
-		chapter.retry_delay = 0.25
-		fixture.place_player(Vector3(0, 0.05, -3.55))
-		await fixture.advance(7)
-		check.call(chapter.calls_received == 1 and not chapter.emergency_known, "First ring starts once")
-		if branches[0] >= 0:
-			chapter.choose(branches[0])
-		else:
-			await fixture.advance(12)
-		check.call(chapter.phone == Chapter.Phone.WAITING and not chapter.emergency_known
-			and not chapter.get_node("ParkingGate/Collision").disabled, "Missed first call waits without revealing emergency")
-		await fixture.advance(16)
-		check.call(chapter.phone == Chapter.Phone.SECOND and chapter.calls_received == 2
-			and not chapter.emergency_known, "Retry rings exactly once after its delay")
-		if branches[1] >= 0:
-			chapter.choose(branches[1])
-		else:
-			await fixture.advance(14)
-		await fixture.advance(3)
-		var expected := Chapter.Phone.ANSWERED if branches[1] == 0 else Chapter.Phone.TEXT
-		check.call(chapter.phone == expected and chapter.emergency_known and chapter.stage == Chapter.Stage.PARKING
-			and chapter.subtitle.text.contains("critically ill") and chapter.get_node("ParkingGate/Collision").disabled,
-			"Second call answer or text establishes emergency and releases parking gate")
-		if expected == Chapter.Phone.TEXT:
-			check.call(chapter.choose(0) and chapter.phone == Chapter.Phone.CALLBACK
-				and not chapter.choose(0), "Emergency text allows exactly one callback")
-		await fixture.advance(25)
-		check.call(chapter.run_state.snapshot().karma == 0 and chapter.calls_received == 2,
-			"No missed-call karma or duplicate rings")
+	await _fresh()
+	check.call(chapter.ring_duration == 5.0, "Incoming ringtone defaults to five seconds")
+	chapter.ring_duration = 0.2
+	fixture.place_player(Vector3(0, 0.05, -3.55))
+	await fixture.advance(8)
+	check.call(chapter.phone_event_state == Chapter.PhoneEventState.INCOMING_CALL and chapter.calls_received == 1
+		and chapter.phone_notification_history == ["Sister — Incoming call"], "Proximity triggers one incoming call notification")
+	await fixture.advance(15)
+	check.call(chapter.phone_event_state == Chapter.PhoneEventState.MESSAGE_SEQUENCE and chapter.phone == Chapter.Phone.TEXT,
+		"Five-second ringtone window expiry enters the ignored-call message sequence")
+	check.call(chapter.phone_notification_history.size() >= 2 and chapter.phone_notification_history[1] == "Sister — Called you",
+		"First ignored-call message appears immediately")
+	check.call(chapter.bike.begin_use(chapter.interaction, false), "Player can mount the Bullet during the message sequence")
+	await fixture.advance()
+	chapter.bike.handle_action(&"bike_engine")
+	check.call(chapter.bike.mode == Motorcycle.Mode.RIDING and chapter.bike.engine_running and chapter.phone_event_state == Chapter.PhoneEventState.MESSAGE_SEQUENCE,
+		"Player can mount and start the Bullet during the message sequence")
+	await fixture.advance(120)
+	check.call(chapter.phone_event_state == Chapter.PhoneEventState.CALLBACK_AVAILABLE
+		and chapter.phone_notification_history.slice(1) == ["Sister — Called you", "Sister — Abe gadhe !!!!",
+		"Sister — Phone utha", "Sister — Mummy ki tabyat bahot kharab hogai hai"],
+		"All four notifications display separately with exact copy and no duplicates")
+	check.call(chapter.phone_message_times_usec.size() == 4
+		and absf(float(chapter.phone_message_times_usec[1] - chapter.phone_message_times_usec[0]) / 1000000.0 - 0.7) < 0.12
+		and absf(float(chapter.phone_message_times_usec[2] - chapter.phone_message_times_usec[0]) / 1000000.0 - 1.1) < 0.12
+		and absf(float(chapter.phone_message_times_usec[3] - chapter.phone_message_times_usec[0]) / 1000000.0 - 1.6) < 0.12,
+		"Message sequence uses the requested 0.0, 0.7, 1.1 and 1.6 second offsets")
+	check.call(not chapter.get_node("ParkingGate/Collision").disabled and chapter._phone_prompt.text == "[P] Call Sister",
+		"Callback prompt appears while the parking exit remains gated")
+	chapter.bike.global_position = Vector3(0, chapter.bike.global_position.y, -9.4)
+	await fixture.advance(2)
+	check.call(chapter.stage == Chapter.Stage.PARKING and chapter.subtitle.text == "Ek minute, pehle isko call kar leta hu."
+		and chapter._phone_prompt.visible and not chapter.get_node("ParkingGate/Collision").disabled,
+		"Attempting to leave before callback displays the exact reminder and repeats the prompt")
+	chapter.bike.global_position = Vector3(0, chapter.bike.global_position.y, -5.3)
+	await fixture.advance(2)
+	# Call back with P while mounted and engine running; conversation must not lock movement or controls.
+	var p_event := InputEventKey.new()
+	p_event.pressed = true
+	p_event.physical_keycode = KEY_P
+	p_event.keycode = KEY_P
+	var p_binding_conflict := false
+	for action in InputMap.get_actions():
+		for binding in InputMap.action_get_events(action):
+			if binding is InputEventKey and (binding.keycode == KEY_P or binding.physical_keycode == KEY_P):
+				p_binding_conflict = true
+	check.call(not p_binding_conflict, "P is not assigned to another configured action")
+	chapter._unhandled_key_input(p_event)
+	check.call(chapter.phone_event_state in [Chapter.PhoneEventState.CALLING_SISTER, Chapter.PhoneEventState.CONVERSATION_ACTIVE]
+		and chapter.phone == Chapter.Phone.CALLBACK and chapter.bike.engine_running,
+		"P starts the Sister callback while the player remains mounted and the bike stays running")
+	var conversation_start := chapter.bike.global_position
+	Input.action_press("move_forward")
+	await fixture.advance(12)
+	Input.action_release("move_forward")
+	check.call(chapter.phone_event_state in [Chapter.PhoneEventState.CALLING_SISTER, Chapter.PhoneEventState.CONVERSATION_ACTIVE]
+		and chapter.bike.global_position.distance_to(conversation_start) > 0.05,
+		"Movement remains responsive during the Sister conversation")
+	await fixture.advance(60)
+	check.call(chapter.phone_event_state == Chapter.PhoneEventState.CONVERSATION_COMPLETED
+		and chapter.emergency_known and chapter.get_node("ParkingGate/Collision").disabled,
+		"Conversation completion records the emergency and opens the parking exit")
+	chapter.bike.global_position = Vector3(0, chapter.bike.global_position.y, -12.0)
+	await fixture.advance(8)
+	chapter._physics_process(0.0)
+	check.call(chapter.stage == Chapter.Stage.ROAD, "Parking exit opens after the required conversation")
+	check.call(chapter.run_state.snapshot().karma == 0 and chapter.calls_received == 1,
+		"Phone flow does not repeat or affect karma")
 
 
 func _check_collision_and_jump() -> void:

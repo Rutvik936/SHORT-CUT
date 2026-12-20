@@ -1,0 +1,76 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/chase/chase.gd" id="main"]
+[ext_resource type="Script" path="res://scripts/chase/mountain.gd" id="mountain"]
+[ext_resource type="Script" path="res://scripts/chase/hunter.gd" id="hunter"]
+[ext_resource type="Script" path="res://scripts/chase/hazards.gd" id="hazards"]
+[ext_resource type="Script" path="res://scripts/chase/storm.gd" id="storm"]
+
+[ext_resource type="Script" path="res://scripts/chase/reaction.gd" id="reaction"]
+
+[sub_resource type="StyleBoxFlat" id="bar"]
+bg_color = Color(0.82, 0.61, 0.36, 1)
+
+[sub_resource type="StyleBoxFlat" id="track"]
+bg_color = Color(0.04,0.03,0.02,0.8)
+
+[node name="MountainChase" type="Node3D"]
+script = ExtResource("main")
+
+[node name="Mountain" type="Node3D" parent="."]
+script = ExtResource("mountain")
+
+[node name="Hunter" type="Node" parent="."]
+script = ExtResource("hunter")
+
+[node name="Obstacles" type="Node3D" parent="."]
+script = ExtResource("hazards")
+
+[node name="Storm" type="Node3D" parent="."]
+script = ExtResource("storm")
+
+[node name="Cues" type="CanvasLayer" parent="."]
+layer = 8
+visible = false
+
+[node name="Instruction" type="Label" parent="Cues"]
+anchor_left = 0.5
+anchor_right = 0.5
+anchor_top = 0.63
+anchor_bottom = 0.63
+offset_left = -300.0
+offset_right = 300.0
+offset_bottom = 38.0
+theme_override_colors/font_color = Color(1,0.905,0.762,1)
+theme_override_colors/font_outline_color = Color(0.06,0.025,0.016,1)
+theme_override_constants/outline_size = 7
+theme_override_font_sizes/font_size = 23
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Window" type="ProgressBar" parent="Cues"]
+anchor_left = 0.5
+anchor_right = 0.5
+anchor_top = 0.63
+anchor_bottom = 0.63
+offset_top = 42.0
+offset_bottom = 46.0
+offset_left = -134.0
+offset_right = 134.0
+theme_override_styles/background = SubResource("track")
+theme_override_styles/fill = SubResource("bar")
+show_percentage = false
+mouse_filter = 2
+
+[node name="ReactionLayer" type="CanvasLayer" parent="."]
+layer = 9
+
+[node name="Reaction" type="Control" parent="ReactionLayer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("reaction")
+

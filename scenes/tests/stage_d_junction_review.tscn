@@ -3,7 +3,11 @@
 [ext_resource type="PackedScene" uid="uid://bl8vrh67lr3xm" path="res://scenes/tests/urban_phase1.tscn" id="1_env"]
 [ext_resource type="Script" path="res://scripts/tests/stage_d_junction_review.gd" id="2_review"]
 
+[ext_resource type="PackedScene" path="res://scenes/chapters/stage_d_junction.tscn" id="3_junction"]
+
 [node name="StageDJunctionReview" type="Node3D"]
 script = ExtResource("2_review")
 
 [node name="ApprovedParkingAndUrban" parent="." instance=ExtResource("1_env")]
+
+[node name="StageDJunction" parent="." instance=ExtResource("3_junction")]

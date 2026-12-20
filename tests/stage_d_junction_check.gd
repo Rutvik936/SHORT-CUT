@@ -37,12 +37,12 @@ func _run() -> void:
 			break
 	_check(not alt_blocked, "Alternate Route is completely free of traffic")
 
-	# Ride past X = -440 seam into junction approach and verify dialogue + floor continuity.
+	# Ride past the relocated seam into junction approach and verify dialogue + floor continuity.
 	for _f in 300:
 		bike._speed = 5.0
 		await physics_frame
-	_check(bike.global_position.x < -442.0 and bike.global_position.y >= -0.2,
-		"Bullet rides seamlessly across X=-440 road seam without falling")
+	_check(sd.to_local(bike.global_position).x < -442.0 and bike.global_position.y >= -0.2,
+		"Bullet rides seamlessly across the relocated road seam without falling")
 	_check(sd._jam_dialogue_shown, "Approaching jam triggers Rutvik urgency dialogue")
 	_check(sub_lbl != null and not sub_lbl.text.is_empty(), "Subtitle displays during junction approach")
 
@@ -54,17 +54,17 @@ func _run() -> void:
 	_check(jam_start_pos.distance_to(first_jam_node.position) < 1.5, "Jam vehicles creep slowly in bumper-to-bumper gridlock")
 
 	# Test optional U-turn loop detection: enter Main Road jam then return to junction.
-	bike.global_position = Vector3(-495.0, 0.07, 32.0)
+	bike.global_position = sd.to_global(Vector3(-495.0, 0.05, 32.0))
 	await physics_frame
 	_check(sd._entered_main_jam, "Entering Main Road jam is tracked naturally")
-	bike.global_position = Vector3(-458.0, 0.07, 20.0)
+	bike.global_position = sd.to_global(Vector3(-458.0, 0.05, 20.0))
 	await physics_frame
 	_check(sd._loop_dialogue_shown, "Returning from Main Road jam triggers frustrated Alternate Route line")
 
 	# Test Alternate Route endpoint completion.
-	bike.global_position = Vector3(-612.0, 0.07, -8.0)
+	bike.global_position = sd.to_global(Vector3(-612.0, 0.05, -8.0))
 	await physics_frame
-	_check(sd.shortcut_reached, "Reaching Alternate Route endpoint (-610 m) completes Stage D cleanly")
+	_check(sd.shortcut_reached, "Reaching Alternate Route endpoint completes Stage D cleanly")
 
 	scene.queue_free()
 	await process_frame

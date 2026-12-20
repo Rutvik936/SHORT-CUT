@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://scenes/parking/office_glass.gdshader" id="1"]
+
+[resource]
+shader = ExtResource("1")
+shader_parameter/tungsten = Color(1, 0.806, 0.585, 1)
+shader_parameter/fluorescent = Color(0.788, 0.892, 0.96, 1)
+shader_parameter/room_energy = 1.04

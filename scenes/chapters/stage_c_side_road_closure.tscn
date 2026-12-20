@@ -1,0 +1,797 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/city/CityTree.tscn" id="city_tree"]
+
+[sub_resource type="StandardMaterial3D" id="Concrete"]
+albedo_color = Color(0.47, 0.46, 0.43, 1)
+roughness = 0.89
+
+[sub_resource type="StandardMaterial3D" id="Curb"]
+albedo_color = Color(0.28, 0.31, 0.38, 1)
+roughness = 0.89
+
+[sub_resource type="StandardMaterial3D" id="Rubber"]
+albedo_color = Color(0.043, 0.048, 0.057, 1)
+roughness = 0.89
+
+[sub_resource type="StandardMaterial3D" id="ConeOrange"]
+albedo_color = Color(0.95, 0.24, 0.045, 1)
+roughness = 0.89
+emission_enabled = true
+emission = Color(0.48, 0.1, 0.015, 1)
+emission_energy_multiplier = 0.25
+
+[sub_resource type="StandardMaterial3D" id="Reflector"]
+albedo_color = Color(0.91, 0.9, 0.79, 1)
+roughness = 0.89
+emission_enabled = true
+emission = Color(0.58, 0.56, 0.47, 1)
+emission_energy_multiplier = 0.45
+
+[sub_resource type="StandardMaterial3D" id="WarningLens"]
+albedo_color = Color(1, 0.085, 0.035, 1)
+roughness = 0.89
+shading_mode = 0
+
+[sub_resource type="StandardMaterial3D" id="SignFace"]
+albedo_color = Color(0.9, 0.87, 0.74, 1)
+roughness = 0.89
+shading_mode = 0
+
+[sub_resource type="StandardMaterial3D" id="Asphalt"]
+albedo_color = Color(0.11, 0.12, 0.15, 1)
+roughness = 0.89
+
+[sub_resource type="StandardMaterial3D" id="Paint"]
+albedo_color = Color(0.51, 0.46, 0.29, 1)
+roughness = 0.89
+
+[sub_resource type="StandardMaterial3D" id="Ground"]
+albedo_color = Color(0.09, 0.11, 0.115, 1)
+roughness = 0.89
+
+[sub_resource type="StandardMaterial3D" id="Leaves"]
+albedo_color = Color(0.075, 0.118, 0.12, 1)
+roughness = 0.89
+
+[sub_resource type="StandardMaterial3D" id="LeavesFar"]
+albedo_color = Color(0.1, 0.137, 0.174, 1)
+roughness = 0.89
+
+[sub_resource type="StandardMaterial3D" id="LitWindow"]
+albedo_color = Color(0.68, 0.47, 0.24, 1)
+roughness = 0.89
+emission_enabled = true
+emission = Color(0.62, 0.41, 0.22, 1)
+emission_energy_multiplier = 0.55
+
+[sub_resource type="BoxMesh" id="ConeBase"]
+material = SubResource("Rubber")
+size = Vector3(0.39, 0.055, 0.39)
+
+[sub_resource type="CylinderMesh" id="ConeLower"]
+material = SubResource("ConeOrange")
+top_radius = 0.117
+bottom_radius = 0.168
+height = 0.22
+radial_segments = 16
+rings = 0
+
+[sub_resource type="CylinderMesh" id="ConeBand"]
+material = SubResource("Reflector")
+top_radius = 0.091
+bottom_radius = 0.118
+height = 0.11
+radial_segments = 16
+rings = 0
+
+[sub_resource type="CylinderMesh" id="ConeTop"]
+material = SubResource("ConeOrange")
+top_radius = 0.042
+bottom_radius = 0.091
+height = 0.19
+radial_segments = 16
+rings = 0
+
+[sub_resource type="BoxMesh" id="LampBase"]
+material = SubResource("Rubber")
+size = Vector3(0.25, 0.11, 0.18)
+
+[sub_resource type="CylinderMesh" id="AlarmLens"]
+material = SubResource("WarningLens")
+top_radius = 0.092
+bottom_radius = 0.106
+height = 0.125
+radial_segments = 16
+rings = 0
+
+[sub_resource type="BoxMesh" id="ReflectiveTab"]
+material = SubResource("Reflector")
+size = Vector3(0.24, 0.105, 0.015)
+
+[sub_resource type="BoxMesh" id="Board"]
+material = SubResource("Rubber")
+size = Vector3(1.7, 0.7, 0.065)
+
+[sub_resource type="BoxMesh" id="Panel"]
+material = SubResource("SignFace")
+size = Vector3(1.62, 0.62, 0.024)
+
+[sub_resource type="BoxMesh" id="Stand"]
+material = SubResource("Rubber")
+size = Vector3(0.048, 1.5, 0.05)
+
+[sub_resource type="BoxMesh" id="Dash"]
+material = SubResource("Paint")
+size = Vector3(0.13, 0.009, 2.6)
+
+[sub_resource type="BoxMesh" id="Window"]
+material = SubResource("LitWindow")
+size = Vector3(0.83, 0.88, 0.037)
+
+[sub_resource type="CylinderMesh" id="Trunk"]
+material = SubResource("Rubber")
+top_radius = 0.09
+bottom_radius = 0.18
+height = 3.7
+radial_segments = 16
+rings = 0
+
+[sub_resource type="SphereMesh" id="Canopy"]
+material = SubResource("Leaves")
+radius = 1.0
+height = 2.0
+radial_segments = 13
+rings = 6
+
+[sub_resource type="SphereMesh" id="FarCanopy"]
+material = SubResource("LeavesFar")
+radius = 1.0
+height = 2.0
+radial_segments = 13
+rings = 6
+
+[sub_resource type="Shader" id="LocalHaze"]
+code = "shader_type spatial;
+render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled;
+uniform vec4 haze_color : source_color = vec4(0.145, 0.19, 0.30, 0.25);
+void fragment() {
+    float sideways = smoothstep(0.0, 0.24, UV.x) * smoothstep(0.0, 0.24, 1.0 - UV.x);
+    float altitude = smoothstep(0.0, 0.22, 1.0 - UV.y) * smoothstep(0.0, 0.76, UV.y);
+    ALBEDO = haze_color.rgb;
+    ALPHA = haze_color.a * sideways * altitude;
+}
+"
+
+[sub_resource type="ShaderMaterial" id="HazeMaterial"]
+shader = SubResource("LocalHaze")
+
+[sub_resource type="QuadMesh" id="HazeCard"]
+material = SubResource("HazeMaterial")
+size = Vector2(55, 9)
+
+[sub_resource type="BoxMesh" id="WingWall"]
+material = SubResource("Concrete")
+size = Vector3(0.32, 1.44, 9.25)
+
+[sub_resource type="BoxMesh" id="WingCap"]
+material = SubResource("Curb")
+size = Vector3(0.41, 0.09, 9.25)
+
+[sub_resource type="BoxMesh" id="ShoulderBlock"]
+material = SubResource("Concrete")
+size = Vector3(3.36, 1.44, 0.43)
+
+[sub_resource type="BoxShape3D" id="AcrossRoad"]
+size = Vector3(13.92, 3.4, 0.55)
+
+[sub_resource type="BoxShape3D" id="ClosedRoadVolume"]
+size = Vector3(14, 3.4, 56)
+
+[sub_resource type="BoxMesh" id="RoadDeck"]
+material = SubResource("Asphalt")
+size = Vector3(6.4, 0.15, 44)
+
+[sub_resource type="BoxMesh" id="GroundInfill"]
+material = SubResource("Ground")
+size = Vector3(42, 0.16, 53)
+
+[sub_resource type="BoxMesh" id="FarCurb"]
+material = SubResource("Curb")
+size = Vector3(0.26, 0.19, 44)
+
+[sub_resource type="StandardMaterial3D" id="Facade1"]
+albedo_color = Color(0.154, 0.162, 0.198, 1)
+roughness = 0.89
+
+[sub_resource type="BoxMesh" id="FacadeBlock1"]
+material = SubResource("Facade1")
+size = Vector3(7.3, 6.3, 7)
+
+[sub_resource type="BoxMesh" id="Roof1"]
+material = SubResource("Curb")
+size = Vector3(7.5, 0.27, 7.2)
+
+[sub_resource type="StandardMaterial3D" id="Facade2"]
+albedo_color = Color(0.133, 0.158, 0.211, 1)
+roughness = 0.89
+
+[sub_resource type="BoxMesh" id="FacadeBlock2"]
+material = SubResource("Facade2")
+size = Vector3(8.5, 7.8, 9)
+
+[sub_resource type="BoxMesh" id="Roof2"]
+material = SubResource("Curb")
+size = Vector3(8.7, 0.27, 9.2)
+
+[sub_resource type="StandardMaterial3D" id="Facade3"]
+albedo_color = Color(0.154, 0.162, 0.198, 1)
+roughness = 0.89
+
+[sub_resource type="BoxMesh" id="FacadeBlock3"]
+material = SubResource("Facade3")
+size = Vector3(9, 8.9, 9)
+
+[sub_resource type="BoxMesh" id="Roof3"]
+material = SubResource("Curb")
+size = Vector3(9.2, 0.27, 9.2)
+
+[sub_resource type="StandardMaterial3D" id="Facade4"]
+albedo_color = Color(0.133, 0.158, 0.211, 1)
+roughness = 0.89
+
+[sub_resource type="BoxMesh" id="FacadeBlock4"]
+material = SubResource("Facade4")
+size = Vector3(6.2, 6.3, 8)
+
+[sub_resource type="BoxMesh" id="Roof4"]
+material = SubResource("Curb")
+size = Vector3(6.4, 0.27, 8.2)
+
+[sub_resource type="StandardMaterial3D" id="Facade5"]
+albedo_color = Color(0.154, 0.162, 0.198, 1)
+roughness = 0.89
+
+[sub_resource type="BoxMesh" id="FacadeBlock5"]
+material = SubResource("Facade5")
+size = Vector3(6.8, 7.2, 8)
+
+[sub_resource type="BoxMesh" id="Roof5"]
+material = SubResource("Curb")
+size = Vector3(7, 0.27, 8.2)
+
+[sub_resource type="StandardMaterial3D" id="Facade6"]
+albedo_color = Color(0.133, 0.158, 0.211, 1)
+roughness = 0.89
+
+[sub_resource type="BoxMesh" id="FacadeBlock6"]
+material = SubResource("Facade6")
+size = Vector3(8, 9.1, 9)
+
+[sub_resource type="BoxMesh" id="Roof6"]
+material = SubResource("Curb")
+size = Vector3(8.2, 0.27, 9.2)
+
+[node name="StageCSideRoadClosure" type="Node3D"]
+
+[node name="Barricades" type="Node3D" parent="."]
+
+[node name="JerseyBarrier1" type="Node3D" parent="Barricades"]
+position = Vector3(-2.29, 0, 0)
+
+[node name="CastConcrete" type="CSGPolygon3D" parent="Barricades/JerseyBarrier1"]
+position = Vector3(-1.1, 0, 0)
+rotation = Vector3(0, -1.5707963, 0)
+polygon = PackedVector2Array(-0.36, 0, 0.36, 0, 0.36, 0.12, 0.18, 0.37, 0.12, 0.81, 0.085, 0.85, -0.085, 0.85, -0.12, 0.81, -0.18, 0.37, -0.36, 0.12)
+depth = 2.2
+material = SubResource("Concrete")
+
+[node name="ReflectiveTab1" type="MeshInstance3D" parent="Barricades/JerseyBarrier1"]
+position = Vector3(-0.77, 0.18, 0.324)
+mesh = SubResource("ReflectiveTab")
+rotation = Vector3(-0.624, 0, 0)
+
+[node name="ReflectiveTab2" type="MeshInstance3D" parent="Barricades/JerseyBarrier1"]
+position = Vector3(0.77, 0.18, 0.324)
+mesh = SubResource("ReflectiveTab")
+rotation = Vector3(-0.624, 0, 0)
+
+[node name="LampHousing" type="MeshInstance3D" parent="Barricades/JerseyBarrier1"]
+position = Vector3(0, 0.9, 0)
+mesh = SubResource("LampBase")
+
+[node name="RedLens" type="MeshInstance3D" parent="Barricades/JerseyBarrier1"]
+position = Vector3(0, 1.008, 0)
+mesh = SubResource("AlarmLens")
+
+[node name="RedWarningLight" type="OmniLight3D" parent="Barricades/JerseyBarrier1"]
+position = Vector3(0, 1.06, 0.22)
+light_color = Color(1, 0.09, 0.045, 1)
+light_energy = 0.9
+omni_range = 2.7
+omni_attenuation = 1.85
+
+[node name="JerseyBarrier2" type="Node3D" parent="Barricades"]
+position = Vector3(0, 0, 0)
+
+[node name="CastConcrete" type="CSGPolygon3D" parent="Barricades/JerseyBarrier2"]
+position = Vector3(-1.1, 0, 0)
+rotation = Vector3(0, -1.5707963, 0)
+polygon = PackedVector2Array(-0.36, 0, 0.36, 0, 0.36, 0.12, 0.18, 0.37, 0.12, 0.81, 0.085, 0.85, -0.085, 0.85, -0.12, 0.81, -0.18, 0.37, -0.36, 0.12)
+depth = 2.2
+material = SubResource("Concrete")
+
+[node name="ReflectiveTab1" type="MeshInstance3D" parent="Barricades/JerseyBarrier2"]
+position = Vector3(-0.77, 0.18, 0.324)
+mesh = SubResource("ReflectiveTab")
+rotation = Vector3(-0.624, 0, 0)
+
+[node name="ReflectiveTab2" type="MeshInstance3D" parent="Barricades/JerseyBarrier2"]
+position = Vector3(0.77, 0.18, 0.324)
+mesh = SubResource("ReflectiveTab")
+rotation = Vector3(-0.624, 0, 0)
+
+[node name="JerseyBarrier3" type="Node3D" parent="Barricades"]
+position = Vector3(2.29, 0, 0)
+
+[node name="CastConcrete" type="CSGPolygon3D" parent="Barricades/JerseyBarrier3"]
+position = Vector3(-1.1, 0, 0)
+rotation = Vector3(0, -1.5707963, 0)
+polygon = PackedVector2Array(-0.36, 0, 0.36, 0, 0.36, 0.12, 0.18, 0.37, 0.12, 0.81, 0.085, 0.85, -0.085, 0.85, -0.12, 0.81, -0.18, 0.37, -0.36, 0.12)
+depth = 2.2
+material = SubResource("Concrete")
+
+[node name="ReflectiveTab1" type="MeshInstance3D" parent="Barricades/JerseyBarrier3"]
+position = Vector3(-0.77, 0.18, 0.324)
+mesh = SubResource("ReflectiveTab")
+rotation = Vector3(-0.624, 0, 0)
+
+[node name="ReflectiveTab2" type="MeshInstance3D" parent="Barricades/JerseyBarrier3"]
+position = Vector3(0.77, 0.18, 0.324)
+mesh = SubResource("ReflectiveTab")
+rotation = Vector3(-0.624, 0, 0)
+
+[node name="LampHousing" type="MeshInstance3D" parent="Barricades/JerseyBarrier3"]
+position = Vector3(0, 0.9, 0)
+mesh = SubResource("LampBase")
+
+[node name="RedLens" type="MeshInstance3D" parent="Barricades/JerseyBarrier3"]
+position = Vector3(0, 1.008, 0)
+mesh = SubResource("AlarmLens")
+
+[node name="RedWarningLight" type="OmniLight3D" parent="Barricades/JerseyBarrier3"]
+position = Vector3(0, 1.06, 0.22)
+light_color = Color(1, 0.09, 0.045, 1)
+light_energy = 0.9
+omni_range = 2.7
+omni_attenuation = 1.85
+
+[node name="TrafficCones" type="Node3D" parent="."]
+
+[node name="Cone1" type="Node3D" parent="TrafficCones"]
+position = Vector3(-2.92, 0, 1.02)
+
+[node name="WeightedBase" type="MeshInstance3D" parent="TrafficCones/Cone1"]
+position = Vector3(0, 0.028, 0)
+mesh = SubResource("ConeBase")
+
+[node name="Lower" type="MeshInstance3D" parent="TrafficCones/Cone1"]
+position = Vector3(0, 0.165, 0)
+mesh = SubResource("ConeLower")
+
+[node name="ReflectiveBand" type="MeshInstance3D" parent="TrafficCones/Cone1"]
+position = Vector3(0, 0.33, 0)
+mesh = SubResource("ConeBand")
+
+[node name="Tip" type="MeshInstance3D" parent="TrafficCones/Cone1"]
+position = Vector3(0, 0.48, 0)
+mesh = SubResource("ConeTop")
+
+[node name="Cone2" type="Node3D" parent="TrafficCones"]
+position = Vector3(-1.5, 0, 0.75)
+
+[node name="WeightedBase" type="MeshInstance3D" parent="TrafficCones/Cone2"]
+position = Vector3(0, 0.028, 0)
+mesh = SubResource("ConeBase")
+
+[node name="Lower" type="MeshInstance3D" parent="TrafficCones/Cone2"]
+position = Vector3(0, 0.165, 0)
+mesh = SubResource("ConeLower")
+
+[node name="ReflectiveBand" type="MeshInstance3D" parent="TrafficCones/Cone2"]
+position = Vector3(0, 0.33, 0)
+mesh = SubResource("ConeBand")
+
+[node name="Tip" type="MeshInstance3D" parent="TrafficCones/Cone2"]
+position = Vector3(0, 0.48, 0)
+mesh = SubResource("ConeTop")
+
+[node name="Cone3" type="Node3D" parent="TrafficCones"]
+position = Vector3(1.48, 0, 0.7)
+
+[node name="WeightedBase" type="MeshInstance3D" parent="TrafficCones/Cone3"]
+position = Vector3(0, 0.028, 0)
+mesh = SubResource("ConeBase")
+
+[node name="Lower" type="MeshInstance3D" parent="TrafficCones/Cone3"]
+position = Vector3(0, 0.165, 0)
+mesh = SubResource("ConeLower")
+
+[node name="ReflectiveBand" type="MeshInstance3D" parent="TrafficCones/Cone3"]
+position = Vector3(0, 0.33, 0)
+mesh = SubResource("ConeBand")
+
+[node name="Tip" type="MeshInstance3D" parent="TrafficCones/Cone3"]
+position = Vector3(0, 0.48, 0)
+mesh = SubResource("ConeTop")
+
+[node name="Cone4" type="Node3D" parent="TrafficCones"]
+position = Vector3(2.84, 0, 1.16)
+
+[node name="WeightedBase" type="MeshInstance3D" parent="TrafficCones/Cone4"]
+position = Vector3(0, 0.028, 0)
+mesh = SubResource("ConeBase")
+
+[node name="Lower" type="MeshInstance3D" parent="TrafficCones/Cone4"]
+position = Vector3(0, 0.165, 0)
+mesh = SubResource("ConeLower")
+
+[node name="ReflectiveBand" type="MeshInstance3D" parent="TrafficCones/Cone4"]
+position = Vector3(0, 0.33, 0)
+mesh = SubResource("ConeBand")
+
+[node name="Tip" type="MeshInstance3D" parent="TrafficCones/Cone4"]
+position = Vector3(0, 0.48, 0)
+mesh = SubResource("ConeTop")
+
+[node name="RoadClosedSign" type="Node3D" parent="."]
+position = Vector3(0, 0, -0.38)
+
+[node name="SteelPost1" type="MeshInstance3D" parent="RoadClosedSign"]
+position = Vector3(-0.62, 0.75, 0)
+mesh = SubResource("Stand")
+
+[node name="SteelPost2" type="MeshInstance3D" parent="RoadClosedSign"]
+position = Vector3(0.62, 0.75, 0)
+mesh = SubResource("Stand")
+
+[node name="Border" type="MeshInstance3D" parent="RoadClosedSign"]
+position = Vector3(0, 1.34, 0)
+mesh = SubResource("Board")
+
+[node name="ReflectiveFace" type="MeshInstance3D" parent="RoadClosedSign"]
+position = Vector3(0, 1.34, 0.043)
+mesh = SubResource("Panel")
+
+[node name="RoadClosed" type="Label3D" parent="RoadClosedSign"]
+position = Vector3(0, 1.34, 0.058)
+pixel_size = 0.0071
+modulate = Color(0.038, 0.039, 0.04, 1)
+outline_size = 0
+text = "ROAD\nCLOSED"
+font_size = 40
+
+[node name="ShoulderWalls" type="Node3D" parent="."]
+
+[node name="WestReturn" type="MeshInstance3D" parent="ShoulderWalls"]
+position = Vector3(-3.53, 0.72, -4.34)
+mesh = SubResource("WingWall")
+
+[node name="WestCoping" type="MeshInstance3D" parent="ShoulderWalls"]
+position = Vector3(-3.53, 1.47, -4.34)
+mesh = SubResource("WingCap")
+
+[node name="WestShoulder" type="MeshInstance3D" parent="ShoulderWalls"]
+position = Vector3(-5.28, 0.72, -0.1)
+mesh = SubResource("ShoulderBlock")
+
+[node name="EastReturn" type="MeshInstance3D" parent="ShoulderWalls"]
+position = Vector3(3.53, 0.72, -4.34)
+mesh = SubResource("WingWall")
+
+[node name="EastCoping" type="MeshInstance3D" parent="ShoulderWalls"]
+position = Vector3(3.53, 1.47, -4.34)
+mesh = SubResource("WingCap")
+
+[node name="EastShoulder" type="MeshInstance3D" parent="ShoulderWalls"]
+position = Vector3(5.28, 0.72, -0.1)
+mesh = SubResource("ShoulderBlock")
+
+[node name="ClosureCollision" type="StaticBody3D" parent="."]
+collision_mask = 0
+
+[node name="BarricadesAndShoulders" type="CollisionShape3D" parent="ClosureCollision"]
+position = Vector3(0, 1.67, -0.1)
+shape = SubResource("AcrossRoad")
+
+[node name="SpurAndSideReturns" type="CollisionShape3D" parent="ClosureCollision"]
+position = Vector3(0, 1.67, -28.375)
+shape = SubResource("ClosedRoadVolume")
+
+[node name="DistantStreet" type="Node3D" parent="."]
+
+[node name="AsphaltExtension" type="MeshInstance3D" parent="DistantStreet"]
+position = Vector3(0, -0.084, -37)
+mesh = SubResource("RoadDeck")
+
+[node name="InfillBelowStreet" type="MeshInstance3D" parent="DistantStreet"]
+position = Vector3(0, -0.18, -35)
+mesh = SubResource("GroundInfill")
+
+[node name="Curb1" type="MeshInstance3D" parent="DistantStreet"]
+position = Vector3(-3.34, 0.057, -37)
+mesh = SubResource("FarCurb")
+
+[node name="Curb2" type="MeshInstance3D" parent="DistantStreet"]
+position = Vector3(3.34, 0.057, -37)
+mesh = SubResource("FarCurb")
+
+[node name="CenterLine1" type="MeshInstance3D" parent="DistantStreet"]
+position = Vector3(0, -0.004, -17)
+mesh = SubResource("Dash")
+
+[node name="CenterLine2" type="MeshInstance3D" parent="DistantStreet"]
+position = Vector3(0, -0.004, -22.3)
+mesh = SubResource("Dash")
+
+[node name="CenterLine3" type="MeshInstance3D" parent="DistantStreet"]
+position = Vector3(0, -0.004, -27.6)
+mesh = SubResource("Dash")
+
+[node name="CenterLine4" type="MeshInstance3D" parent="DistantStreet"]
+position = Vector3(0, -0.004, -32.9)
+mesh = SubResource("Dash")
+
+[node name="CenterLine5" type="MeshInstance3D" parent="DistantStreet"]
+position = Vector3(0, -0.004, -38.2)
+mesh = SubResource("Dash")
+
+[node name="CenterLine6" type="MeshInstance3D" parent="DistantStreet"]
+position = Vector3(0, -0.004, -43.5)
+mesh = SubResource("Dash")
+
+[node name="CenterLine7" type="MeshInstance3D" parent="DistantStreet"]
+position = Vector3(0, -0.004, -48.8)
+mesh = SubResource("Dash")
+
+[node name="CenterLine8" type="MeshInstance3D" parent="DistantStreet"]
+position = Vector3(0, -0.004, -54.1)
+mesh = SubResource("Dash")
+
+[node name="Building1" type="Node3D" parent="DistantStreet"]
+position = Vector3(-9.3, 0, -19)
+
+[node name="Masonry" type="MeshInstance3D" parent="DistantStreet/Building1"]
+position = Vector3(0, 3.15, 0)
+mesh = SubResource("FacadeBlock1")
+
+[node name="Parapet" type="MeshInstance3D" parent="DistantStreet/Building1"]
+position = Vector3(0, 6.3, 0)
+mesh = SubResource("Roof1")
+
+[node name="Window1" type="MeshInstance3D" parent="DistantStreet/Building1"]
+position = Vector3(-2.117, 2.394, 3.522)
+mesh = SubResource("Window")
+
+[node name="Window2" type="MeshInstance3D" parent="DistantStreet/Building1"]
+position = Vector3(1.752, 4.158, 3.522)
+mesh = SubResource("Window")
+
+[node name="Window3" type="MeshInstance3D" parent="DistantStreet/Building1"]
+position = Vector3(-1.533, 5.1659999999999995, 3.522)
+mesh = SubResource("Window")
+
+[node name="Building2" type="Node3D" parent="DistantStreet"]
+position = Vector3(9.8, 0, -24)
+
+[node name="Masonry" type="MeshInstance3D" parent="DistantStreet/Building2"]
+position = Vector3(0, 3.9, 0)
+mesh = SubResource("FacadeBlock2")
+
+[node name="Parapet" type="MeshInstance3D" parent="DistantStreet/Building2"]
+position = Vector3(0, 7.8, 0)
+mesh = SubResource("Roof2")
+
+[node name="Window1" type="MeshInstance3D" parent="DistantStreet/Building2"]
+position = Vector3(-2.465, 2.964, 4.522)
+mesh = SubResource("Window")
+
+[node name="Window2" type="MeshInstance3D" parent="DistantStreet/Building2"]
+position = Vector3(2.04, 5.148, 4.522)
+mesh = SubResource("Window")
+
+[node name="Window3" type="MeshInstance3D" parent="DistantStreet/Building2"]
+position = Vector3(-1.785, 6.396, 4.522)
+mesh = SubResource("Window")
+
+[node name="Building3" type="Node3D" parent="DistantStreet"]
+position = Vector3(-12, 0, -32)
+
+[node name="Masonry" type="MeshInstance3D" parent="DistantStreet/Building3"]
+position = Vector3(0, 4.45, 0)
+mesh = SubResource("FacadeBlock3")
+
+[node name="Parapet" type="MeshInstance3D" parent="DistantStreet/Building3"]
+position = Vector3(0, 8.9, 0)
+mesh = SubResource("Roof3")
+
+[node name="Window1" type="MeshInstance3D" parent="DistantStreet/Building3"]
+position = Vector3(-2.61, 3.382, 4.522)
+mesh = SubResource("Window")
+
+[node name="Window2" type="MeshInstance3D" parent="DistantStreet/Building3"]
+position = Vector3(2.16, 5.8740000000000006, 4.522)
+mesh = SubResource("Window")
+
+[node name="Window3" type="MeshInstance3D" parent="DistantStreet/Building3"]
+position = Vector3(-1.89, 7.298, 4.522)
+mesh = SubResource("Window")
+
+[node name="Building4" type="Node3D" parent="DistantStreet"]
+position = Vector3(8.7, 0, -39)
+
+[node name="Masonry" type="MeshInstance3D" parent="DistantStreet/Building4"]
+position = Vector3(0, 3.15, 0)
+mesh = SubResource("FacadeBlock4")
+
+[node name="Parapet" type="MeshInstance3D" parent="DistantStreet/Building4"]
+position = Vector3(0, 6.3, 0)
+mesh = SubResource("Roof4")
+
+[node name="Window1" type="MeshInstance3D" parent="DistantStreet/Building4"]
+position = Vector3(-1.7979999999999998, 2.394, 4.022)
+mesh = SubResource("Window")
+
+[node name="Window2" type="MeshInstance3D" parent="DistantStreet/Building4"]
+position = Vector3(1.488, 4.158, 4.022)
+mesh = SubResource("Window")
+
+[node name="Window3" type="MeshInstance3D" parent="DistantStreet/Building4"]
+position = Vector3(-1.302, 5.1659999999999995, 4.022)
+mesh = SubResource("Window")
+
+[node name="Building5" type="Node3D" parent="DistantStreet"]
+position = Vector3(-8, 0, -46)
+
+[node name="Masonry" type="MeshInstance3D" parent="DistantStreet/Building5"]
+position = Vector3(0, 3.6, 0)
+mesh = SubResource("FacadeBlock5")
+
+[node name="Parapet" type="MeshInstance3D" parent="DistantStreet/Building5"]
+position = Vector3(0, 7.2, 0)
+mesh = SubResource("Roof5")
+
+[node name="Window1" type="MeshInstance3D" parent="DistantStreet/Building5"]
+position = Vector3(-1.9719999999999998, 2.736, 4.022)
+mesh = SubResource("Window")
+
+[node name="Window2" type="MeshInstance3D" parent="DistantStreet/Building5"]
+position = Vector3(1.632, 4.752000000000001, 4.022)
+mesh = SubResource("Window")
+
+[node name="Window3" type="MeshInstance3D" parent="DistantStreet/Building5"]
+position = Vector3(-1.428, 5.904, 4.022)
+mesh = SubResource("Window")
+
+[node name="Building6" type="Node3D" parent="DistantStreet"]
+position = Vector3(10, 0, -52)
+
+[node name="Masonry" type="MeshInstance3D" parent="DistantStreet/Building6"]
+position = Vector3(0, 4.55, 0)
+mesh = SubResource("FacadeBlock6")
+
+[node name="Parapet" type="MeshInstance3D" parent="DistantStreet/Building6"]
+position = Vector3(0, 9.1, 0)
+mesh = SubResource("Roof6")
+
+[node name="Window1" type="MeshInstance3D" parent="DistantStreet/Building6"]
+position = Vector3(-2.32, 3.4579999999999997, 4.522)
+mesh = SubResource("Window")
+
+[node name="Window2" type="MeshInstance3D" parent="DistantStreet/Building6"]
+position = Vector3(1.92, 6.006, 4.522)
+mesh = SubResource("Window")
+
+[node name="Window3" type="MeshInstance3D" parent="DistantStreet/Building6"]
+position = Vector3(-1.68, 7.461999999999999, 4.522)
+mesh = SubResource("Window")
+
+[node name="Tree1" type="Node3D" parent="DistantStreet"]
+position = Vector3(-4.7, 0, -13)
+scale = Vector3(1, 1, 1)
+
+[node name="RoadsideTree" parent="DistantStreet/Tree1" instance=ExtResource("city_tree")]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0,19.0,0)
+scale = Vector3(1.38,1.38,1.38)
+
+[node name="Tree2" type="Node3D" parent="DistantStreet"]
+position = Vector3(4.8, 0, -16)
+scale = Vector3(1.16, 1.16, 1.16)
+
+[node name="RoadsideTree" parent="DistantStreet/Tree2" instance=ExtResource("city_tree")]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0,19.0,0)
+scale = Vector3(1.38,1.38,1.38)
+
+[node name="Tree3" type="Node3D" parent="DistantStreet"]
+position = Vector3(-4.5, 0, -27)
+scale = Vector3(0.91, 0.91, 0.91)
+
+[node name="RoadsideTree" parent="DistantStreet/Tree3" instance=ExtResource("city_tree")]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0,19.0,0)
+scale = Vector3(1.38,1.38,1.38)
+
+[node name="Tree4" type="Node3D" parent="DistantStreet"]
+position = Vector3(4.7, 0, -32)
+scale = Vector3(1.2, 1.2, 1.2)
+
+[node name="RoadsideTree" parent="DistantStreet/Tree4" instance=ExtResource("city_tree")]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0,19.0,0)
+scale = Vector3(1.38,1.38,1.38)
+
+[node name="Tree5" type="Node3D" parent="DistantStreet"]
+position = Vector3(-4.6, 0, -39)
+scale = Vector3(1.06, 1.06, 1.06)
+
+[node name="RoadsideTree" parent="DistantStreet/Tree5" instance=ExtResource("city_tree")]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0,19.0,0)
+scale = Vector3(1.38,1.38,1.38)
+
+[node name="Tree6" type="Node3D" parent="DistantStreet"]
+position = Vector3(4.8, 0, -44)
+scale = Vector3(1.3, 1.3, 1.3)
+
+[node name="RoadsideTree" parent="DistantStreet/Tree6" instance=ExtResource("city_tree")]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0,19.0,0)
+scale = Vector3(1.38,1.38,1.38)
+
+[node name="Tree7" type="Node3D" parent="DistantStreet"]
+position = Vector3(-4.1, 0, -52)
+scale = Vector3(1.2, 1.2, 1.2)
+
+[node name="RoadsideTree" parent="DistantStreet/Tree7" instance=ExtResource("city_tree")]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0,19.0,0)
+scale = Vector3(1.38,1.38,1.38)
+
+[node name="Tree8" type="Node3D" parent="DistantStreet"]
+position = Vector3(4, 0, -56)
+scale = Vector3(1.22, 1.22, 1.22)
+
+[node name="RoadsideTree" parent="DistantStreet/Tree8" instance=ExtResource("city_tree")]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0,19.0,0)
+scale = Vector3(1.38,1.38,1.38)
+
+[node name="Tree9" type="Node3D" parent="DistantStreet"]
+position = Vector3(-1.7, 0, -62)
+scale = Vector3(1.15, 1.15, 1.15)
+
+[node name="RoadsideTree" parent="DistantStreet/Tree9" instance=ExtResource("city_tree")]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0,19.0,0)
+scale = Vector3(1.38,1.38,1.38)
+
+[node name="Tree10" type="Node3D" parent="DistantStreet"]
+position = Vector3(1.1, 0, -64)
+scale = Vector3(1.4, 1.4, 1.4)
+
+[node name="RoadsideTree" parent="DistantStreet/Tree10" instance=ExtResource("city_tree")]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0,20.0,0)
+scale = Vector3(1.38,1.38,1.38)
+
+[node name="NearHaze" type="MeshInstance3D" parent="DistantStreet"]
+position = Vector3(0, 3.7, -29)
+mesh = SubResource("HazeCard")
+cast_shadow = 0
+
+[node name="FarHaze" type="MeshInstance3D" parent="DistantStreet"]
+position = Vector3(0, 3.7, -49)
+mesh = SubResource("HazeCard")
+cast_shadow = 0

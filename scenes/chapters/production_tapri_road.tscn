@@ -1,0 +1,181 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/forest5/pass.gd" id="pass5"]
+[ext_resource type="Script" path="res://scripts/chapters/safe_jungle.gd" id="safe5"]
+[ext_resource type="Script" path="res://scripts/forest5/loop.gd" id="loop5"]
+[ext_resource type="Script" path="res://scripts/chapters/jungle_loop_ending.gd" id="lost5"]
+[ext_resource type="PackedScene" path="res://scenes/chapters/return_encounter.tscn" id="return"]
+[ext_resource type="PackedScene" path="res://scenes/chapters/chase_intro.tscn" id="chase"]
+[ext_resource type="PackedScene" path="res://scenes/chapters/mountain_chase.tscn" id="pursuit"]
+[ext_resource type="PackedScene" path="res://scenes/chapters/office_traffic.tscn" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/chapters/tapri_road_extended.tscn" id="2"]
+[ext_resource type="Shader" path="res://assets/shaders/tapri_night_sky.gdshader" id="3_sky"]
+[ext_resource type="Texture2D" path="res://assets/environments/tapri/tapri_moon.png" id="4_moon"]
+[ext_resource type="Script" path="res://scripts/chapters/production_tapri_road.gd" id="5_production"]
+
+[ext_resource type="PackedScene" path="res://scenes/chapters/jungle_entry.tscn" id="6_jungle"]
+[ext_resource type="PackedScene" path="res://scenes/chapters/petrol_discovery.tscn" id="discovery"]
+[ext_resource type="PackedScene" path="res://scenes/props/jeep_rabbit.tscn" id="rabbit"]
+[ext_resource type="Shader" path="res://scripts/chapters/jeep_lens_distance.gdshader" id="lenses"]
+[ext_resource type="Script" path="res://scripts/chapters/production_jungle_terrain.gd" id="7_terrain"]
+
+[ext_resource type="PackedScene" path="res://scenes/chapters/production_jungle_environment.tscn" id="8_geometry"]
+
+[ext_resource type="Texture2D" path="res://assets/environments/jungle_jeep/clearing/pitting.res" id="wear"]
+[ext_resource type="Shader" path="res://assets/environments/jungle_jeep/clearing/finish.gdshader" id="finish"]
+[ext_resource type="ArrayMesh" path="res://assets/environments/jungle_jeep/clearing/tank.res" id="tank"]
+[ext_resource type="ArrayMesh" path="res://assets/environments/jungle_jeep/clearing/grip.res" id="grip"]
+[ext_resource type="CylinderMesh" path="res://assets/environments/jungle_jeep/clearing/cap.tres" id="cap"]
+
+[sub_resource type="ShaderMaterial" id="DistantLens"]
+shader = ExtResource("lenses")
+
+[sub_resource type="QuadMesh" id="HeadlampImage"]
+material = SubResource("DistantLens")
+size = Vector2(5.5, 5.5)
+
+[sub_resource type="ShaderMaterial" id="PaintedCan"]
+shader = ExtResource("finish")
+shader_parameter/pitting = ExtResource("wear")
+shader_parameter/metal = 0.28
+shader_parameter/scale_uv = 1.77
+shader_parameter/edge_wear = 0.58
+shader_parameter/paint = Vector3(0.595,0.195,0.108)
+
+[sub_resource type="ShaderMaterial" id="Plug"]
+shader = ExtResource("finish")
+shader_parameter/pitting = ExtResource("wear")
+shader_parameter/metal = 0.62
+shader_parameter/scale_uv = 4
+shader_parameter/edge_wear = 0.58
+shader_parameter/paint = Vector3(0.29,0.248,0.165)
+
+[sub_resource type="ShaderMaterial" id="TapriSkyMaterial"]
+shader = ExtResource("3_sky")
+shader_parameter/moon_surface = ExtResource("4_moon")
+
+[sub_resource type="Sky" id="TapriSky"]
+sky_material = SubResource("TapriSkyMaterial")
+
+[sub_resource type="Environment" id="TapriNight"]
+background_mode = 2
+background_color = Color(0.007843, 0.011765, 0.090196, 1)
+sky = SubResource("TapriSky")
+ambient_light_source = 2
+ambient_light_color = Color(0.68, 0.75, 0.9, 1)
+ambient_light_energy = 0.75
+reflected_light_source = 2
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.035, 0.055, 0.079, 1)
+fog_light_energy = 0.82
+fog_density = 1.0
+fog_depth_begin = 9.0
+fog_depth_end = 53.0
+fog_depth_curve = 1.45
+fog_sky_affect = 0.32
+
+[node name="ProductionTapriRoad" instance=ExtResource("1")]
+script = ExtResource("5_production")
+
+[node name="ShortcutTapri" parent="." instance=ExtResource("2")]
+
+[node name="WorldEnvironment" parent="." index="0"]
+environment = SubResource("TapriNight")
+
+[node name="ShortcutSign" parent="." index="5"]
+visible = false
+
+[node name="MainRoadSign" parent="." index="6"]
+visible = false
+
+[node name="LeftWall" parent="." index="9"]
+visible = false
+
+[node name="RightWallMiddle" parent="." index="11"]
+visible = false
+
+[node name="RightWallFar" parent="." index="12"]
+visible = false
+
+[node name="HandoffEnd" parent="." index="14"]
+visible = false
+
+[node name="ShortcutGate" parent="." index="20"]
+visible = false
+
+[node name="LoopNorth" parent="." index="23"]
+visible = false
+
+[node name="LoopGate" parent="." index="21"]
+visible = false
+
+[node name="Driver" parent="." index="25"]
+visible = false
+
+[node name="BackgroundCarA" parent="." index="26"]
+visible = false
+
+[node name="BackgroundCarB" parent="." index="27"]
+visible = false
+
+[node name="JungleEntry" parent="." instance=ExtResource("6_jungle")]
+position = Vector3(0, 0, -152)
+production_environment = true
+
+[node name="Terrain" parent="JungleEntry" index="0"]
+script = ExtResource("7_terrain")
+baked_geometry = ExtResource("8_geometry")
+
+[node name="Grip" type="Marker3D" parent="JungleEntry/Canister"]
+position = Vector3(-0.024, 0.22, 0)
+
+[node name="Body" parent="JungleEntry/Canister" index="1"]
+mesh = ExtResource("tank")
+material_override = SubResource("PaintedCan")
+
+[node name="Handle" parent="JungleEntry/Canister" index="2"]
+mesh = ExtResource("grip")
+material_override = SubResource("PaintedCan")
+
+[node name="Cap" parent="JungleEntry/Canister" index="3"]
+mesh = ExtResource("cap")
+material_override = SubResource("Plug")
+
+[node name="PetrolDiscovery" parent="JungleEntry" instance=ExtResource("discovery")]
+
+[node name="ReturnEncounter" parent="JungleEntry" instance=ExtResource("return")]
+
+[node name="ChaseIntro" parent="JungleEntry" instance=ExtResource("chase")]
+
+[node name="MountainChase" parent="JungleEntry" instance=ExtResource("pursuit")]
+
+[node name="RabbitRun" parent="JungleEntry" instance=ExtResource("rabbit")]
+
+[node name="LeftGlint" type="MeshInstance3D" parent="JungleEntry/Jeep"]
+position = Vector3(1.44, 0.86, -0.44)
+mesh = SubResource("HeadlampImage")
+cast_shadow = 0
+visibility_range_end = 67.0
+
+[node name="RightGlint" type="MeshInstance3D" parent="JungleEntry/Jeep"]
+position = Vector3(1.44, 0.86, 0.36)
+mesh = SubResource("HeadlampImage")
+cast_shadow = 0
+visibility_range_end = 67.0
+
+[node name="ForestPass" type="Node3D" parent="."]
+script = ExtResource("pass5")
+
+[node name="SafeJungle" type="Node3D" parent="."]
+script = ExtResource("safe5")
+draw_ground_markers = false
+
+[node name="JungleLoop" type="Node3D" parent="."]
+script = ExtResource("loop5")
+
+[node name="Ending" type="Node3D" parent="JungleLoop"]
+script = ExtResource("lost5")
+
+[editable path="JungleEntry"]
+[editable path="JungleEntry/Canister"]

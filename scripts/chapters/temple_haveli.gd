@@ -21,6 +21,9 @@ const WAKE_END := 2.10
 const MAIN_ENTRY := Rect2(5.45, 0.31, 2.10, 1.6)
 const SIDE_ENTRY := Rect2(10.0, 7.30, 1.69, 1.80)
 
+signal permanent_defeat(payload: Dictionary)
+signal fatal_defeat
+
 class Fixture extends StaticBody3D:
 	var prompt := ""
 	var action: Callable
@@ -69,6 +72,8 @@ var restore_player_input := true
 var restore_interaction_physics := true
 var restore_jungle_input := true
 var canister_support_before: Callable
+var perfect_victory := false
+var perfect_exit_open := false
 
 
 func _ready() -> void:
@@ -101,7 +106,7 @@ func _register(store: Checkpoints) -> void:
 
 
 func _route_selected(selected: StringName) -> void:
-	if arrival_reached or not sleep.sanctuary.active or not escape.arrived or _daylight() \
+	if perfect_victory or arrival_reached or not sleep.sanctuary.active or not escape.arrived or _daylight() \
 			or selected not in ROUTES or selected != sleep.get_selected_haveli_route():
 		return
 	if route != &"":
@@ -277,6 +282,20 @@ func _connect_wada() -> void:
 	exploration.name = "HaveliExploration"
 	wada_approach.wada.add_child(exploration)
 	exploration.build(safe)
+	exploration.final_confrontation.final_confrontation_complete.connect(permanent_defeat.emit)
+	exploration.boss.fatal_defeat.connect(fatal_defeat.emit)
+
+
+func set_perfect_victory(value: bool, exit_opened := false) -> void:
+	perfect_victory = value
+	perfect_exit_open = value and exit_opened
+	if is_instance_valid(arrival_gate):
+		arrival_gate.visible = not perfect_exit_open
+		arrival_gate.collision_layer = 0 if perfect_exit_open else 1
+	if is_instance_valid(wada_approach):
+		wada_approach.set_perfect_guard(perfect_exit_open and route != Sleep.TOILET_ROUTE)
+	if value and is_instance_valid(exploration):
+		exploration.enter_peace(perfect_exit_open)
 
 
 func _supports_canister(point: Vector3) -> bool:
@@ -296,7 +315,8 @@ func _capture() -> Dictionary:
 	var held_path := NodePath()
 	if is_instance_valid(held):
 		held_path = get_path_to(held)
-	var snapshot := {"route": route, "held": held_path, "crouched": player.crouched}
+	var snapshot := {"route": route, "held": held_path, "crouched": player.crouched,
+		"perfect_victory": perfect_victory, "perfect_exit_open": perfect_exit_open}
 	if exploration.investigation.complete:
 		snapshot["progress"] = exploration.capture_investigation()
 	if exploration.confrontation.boss_ready:
@@ -334,6 +354,13 @@ func _restore(saved: Dictionary) -> void:
 	_seal_arrival()
 	var progress: Dictionary = saved.get("progress", {})
 	var cinematic: Dictionary = saved.get("confrontation", {})
+	if saved.get("perfect_victory", false):
+		player.restore_stance(saved.crouched)
+		exploration.restore_peace(progress, saved.get("boss", {}))
+		set_perfect_victory(true, saved.get("perfect_exit_open", false))
+		return
+	set_perfect_victory(false)
+	exploration.leave_peace()
 	exploration.final_confrontation.reset()
 	exploration.confrontation.cancel()
 	exploration.awaken(progress)
@@ -374,6 +401,8 @@ func _clear_route() -> void:
 	route = &""
 	arrival_reached = false
 	completed = false
+	perfect_victory = false
+	perfect_exit_open = false
 	revealed = false
 	toilet_used = false
 	exit_open = false

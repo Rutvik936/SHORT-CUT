@@ -20,12 +20,12 @@ signal foundation_ready
 
 @export var draw_ground_markers := true
 
-@onready var finale: Finale = $"../JungleFinalPursuit"
-@onready var jungle := finale.jungle
-@onready var bike := finale.bike
-@onready var player := finale.player
-@onready var state := finale.state
-@onready var road := finale.road
+@onready var finale: Finale = get_node_or_null("../JungleFinalPursuit")
+@onready var jungle: Finale.Pursuit.Escape.Jungle = finale.jungle if finale else $"../JungleEntry"
+@onready var bike: Bike = finale.bike if finale else $"../Motorcycle"
+@onready var player: Finale.Pursuit.Bhakshi.Player = finale.player if finale else $"../Player"
+@onready var state: Finale.Pursuit.Bhakshi.State = finale.state if finale else $"../RunState"
+@onready var road: Node3D = finale.road if finale else $"../ForestPass"
 @onready var interaction = player.interaction
 @onready var subtitle = $"../HUD/OptionalSubtitle"
 
@@ -42,7 +42,10 @@ var relief_areas: Array = POCKETS
 
 func _ready() -> void:
 	jungle.checkpoint_prepared.connect(_register)
-	finale.safe_jungle_ready.connect(_begin)
+	if finale:
+		finale.safe_jungle_ready.connect(_begin)
+	else:
+		road.safe_jungle_ready.connect(_begin)
 	if draw_ground_markers:
 		_mark_ground(parking_area, Color(0.16, 0.16, 0.13))
 		for pocket: Rect2 in relief_areas:
@@ -54,8 +57,8 @@ func _register(store: Checkpoints) -> void:
 func _begin(payload: Dictionary) -> void:
 	if active or jungle.checkpoint == null or not payload.safe_jungle.ready:
 		return
-	if finale.phase != Finale.Phase.COMPLETE or finale.rain_elapsed < finale.rain_fade_seconds \
-			or road.intensity != 0 or finale.ghost.attack != Finale.Pursuit.Attack.NONE:
+	if finale and (finale.phase != Finale.Phase.COMPLETE or finale.rain_elapsed < finale.rain_fade_seconds \
+			or road.intensity != 0 or finale.ghost.attack != Finale.Pursuit.Attack.NONE):
 		return
 	if bike.fuel != 0.0 or bike.engine_running or bike.fallen or not bike.is_stopped() \
 			or bike.mode == Bike.Mode.PUSHING or state.meter_value(&"health") <= state.meter_bounds(&"health").x:
@@ -71,7 +74,11 @@ func _enable_interactions() -> void:
 	interaction.encounter_action = _action
 	interaction.ambient_prompt = _prompt
 	jungle.combat_item_input = _item_input
-	jungle.opening.objective.text = "Safe jungle · Explore on foot"
+	if not finale:
+		interaction.encounter_vehicle_blocked = true
+		road.arrive()
+	else:
+		jungle.opening.objective.text = "Safe jungle · Explore on foot"
 
 func _capture() -> Dictionary:
 	return {"active": active, "restart_attempts": restart_attempts, "parking_noted": parking_noted}
@@ -89,7 +96,7 @@ func _restore(saved: Dictionary) -> void:
 		subtitle.clear()
 		_enable_interactions()
 	elif interaction.encounter_action == _action:
-		interaction.encounter_action = finale.pursuit.escape._interaction
+		interaction.encounter_action = finale.pursuit.escape._interaction if finale else Callable()
 		interaction.ambient_prompt = Callable()
 
 func _item_input(event: InputEventKey) -> bool:
@@ -100,9 +107,13 @@ func _item_input(event: InputEventKey) -> bool:
 func _action(action: StringName) -> bool:
 	if not active:
 		return false
+	if not finale and (road.encounters.active or action == &"bike_engine"):return true
 	if action == &"bike_engine" and interaction.vehicle == bike and bike.mode == Bike.Mode.RIDING \
 			and bike.is_stopped() and bike.fuel == 0 and not bike.engine_running:
 		_restart_attempt()
+		return true
+	if not finale and action == &"interact" and road.encounters.begin():return true
+	if not finale and action == &"interact" and (road.examine.active or road.examine.begin()):
 		return true
 	if action != &"interact":
 		if relief_active:
@@ -146,14 +157,19 @@ func _physics_process(delta: float) -> void:
 			if _pressure() <= 0:
 				relief_active = false
 				relief_pocket = -1
-	if subtitle.text.is_empty() and not pending_lines.is_empty():
+	if not finale:
+		road.listen(delta)
+	elif subtitle.text.is_empty() and not pending_lines.is_empty():
 		jungle._subtitle(pending_lines.pop_front())
-	if not parking_noted and bike.mode == Bike.Mode.PARKED and bike.is_stopped() \
+	if finale and not parking_noted and bike.mode == Bike.Mode.PARKED and bike.is_stopped() \
 			and parking_area.has_point(_surface(bike)) and _surface(player).distance_to(_surface(bike)) < 4.0:
 		parking_noted = true
 		pending_lines.append(PARKING_LINE)
 
 func _prompt() -> String:
+	if not finale and active and road.encounters.available():return "[E] Investigate"
+	if not finale and road.examine.target() != null:
+		return "[E] Examine"
 	if not active or not _can_relieve(_pocket()):
 		return ""
 	if relief_active:
@@ -188,6 +204,6 @@ func _surface(body: Node3D) -> Vector2:
 
 func _mark_ground(area: Rect2, color: Color) -> void:
 	var center := area.get_center()
-	var material := road.terrain._material(color)
+	var material: StandardMaterial3D = road.terrain._material(color)
 	material.roughness = 0.42
 	road.terrain._box(Vector3(center.x, 0.014, center.y), Vector3(area.size.x, 0.02, area.size.y), material, false)

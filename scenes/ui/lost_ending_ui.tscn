@@ -1,0 +1,81 @@
+[gd_scene format=3]
+
+[node name="LostEndingUI" type="CanvasLayer"]
+layer = 60
+
+[node name="Curtain" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0, 0, 0, 0)
+
+[node name="Subtitle" type="Label" parent="."]
+anchor_left = 0.12
+anchor_top = 0.77
+anchor_right = 0.88
+anchor_bottom = 0.91
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 28
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
+
+[node name="Struggle" type="Label" parent="."]
+anchor_top = 0.72
+anchor_right = 1.0
+anchor_bottom = 0.83
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 25
+horizontal_alignment = 1
+
+[node name="Skip" type="Label" parent="."]
+anchor_right = 1.0
+offset_top = 22.0
+offset_right = -28.0
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 17
+horizontal_alignment = 2
+
+[node name="Card" type="CenterContainer" parent="."]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Rows" type="VBoxContainer" parent="Card"]
+custom_minimum_size = Vector2(360, 0)
+theme_override_constants/separation = 13
+
+[node name="Title" type="Label" parent="Card/Rows"]
+theme_override_colors/font_color = Color(0.67, 0.19, 0.22, 1)
+theme_override_font_sizes/font_size = 60
+text = "LOST"
+horizontal_alignment = 1
+
+[node name="Souls" type="Label" parent="Card/Rows"]
+theme_override_colors/font_color = Color(0.92, 0.90, 0.88, 1)
+theme_override_font_sizes/font_size = 23
+text = "99 souls remained trapped."
+horizontal_alignment = 1
+
+[node name="Sacrifice" type="Label" parent="Card/Rows"]
+theme_override_colors/font_color = Color(0.92, 0.90, 0.88, 1)
+theme_override_font_sizes/font_size = 23
+text = "The hundredth set her free."
+horizontal_alignment = 1
+
+[node name="Retry" type="Button" parent="Card/Rows"]
+custom_minimum_size = Vector2(200, 43)
+size_flags_horizontal = 4
+focus_mode = 0
+disabled = true
+text = "Retry"
+
+[node name="MainMenu" type="Button" parent="Card/Rows"]
+custom_minimum_size = Vector2(200, 43)
+size_flags_horizontal = 4
+focus_mode = 0
+disabled = true
+text = "Main Menu"

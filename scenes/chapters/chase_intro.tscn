@@ -1,0 +1,94 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/chase/scare_glow.gd" id="glow"]
+[ext_resource type="Script" path="res://scripts/chapters/chase_intro.gd" id="intro"]
+[ext_resource type="Script" path="res://scripts/chapters/chase_motion.gd" id="motion"]
+[ext_resource type="Script" path="res://scripts/chapters/chase_road.gd" id="road"]
+[ext_resource type="AudioStream" path="res://assets/audio/chase_intro/pursuit.res" id="score"]
+[ext_resource type="AudioStream" path="res://assets/audio/chase_intro/shriek.res" id="shriek"]
+[ext_resource type="AudioStream" path="res://assets/audio/chase_intro/where.res" id="question"]
+[ext_resource type="AudioStream" path="res://assets/audio/forest/bush0.ogg" id="bush"]
+[ext_resource type="AudioStream" path="res://assets/audio/return/launch.res" id="rev"]
+[ext_resource type="AudioStream" path="res://assets/audio/return/bhakshi_departure.res" id="call"]
+[ext_resource type="Shader" path="res://scripts/chapters/launch_shutter.gdshader" id="shutter"]
+
+[sub_resource type="ShaderMaterial" id="ShutterMaterial"]
+resource_local_to_scene = true
+shader = ExtResource("shutter")
+render_priority = 100
+
+[sub_resource type="QuadMesh" id="ShutterQuad"]
+size = Vector2(2, 2)
+
+[node name="ChaseIntro" type="Node3D"]
+script = ExtResource("intro")
+
+[node name="Road" type="Node3D" parent="."]
+script = ExtResource("road")
+
+[node name="Motion" type="Node" parent="."]
+script = ExtResource("motion")
+
+[node name="ScareGlow" type="Node3D" parent="."]
+visible = false
+script = ExtResource("glow")
+
+[node name="Tracking" type="Camera3D" parent="."]
+near = 0.028
+fov = 49.0
+
+[node name="Shutter" type="MeshInstance3D" parent="Tracking"]
+visible = false
+position = Vector3(0, 0, -1)
+cast_shadow = 0
+material_override = SubResource("ShutterMaterial")
+mesh = SubResource("ShutterQuad")
+
+[node name="Rear" type="Marker3D" parent="."]
+position = Vector3(-1.7, 1.74, 3.05)
+
+[node name="Side" type="Marker3D" parent="."]
+position = Vector3(-3.02, 1.16, -1.84)
+
+[node name="Reaction" type="Marker3D" parent="."]
+position = Vector3(1.04, 1.59, -1.44)
+
+[node name="WristOffset" type="Marker3D" parent="."]
+position = Vector3(0.19, 0.16, 0.19)
+
+[node name="Launch" type="Marker3D" parent="."]
+position = Vector3(1.05, 0.91, 2.42)
+
+[node name="Speech" type="AudioStreamPlayer" parent="."]
+volume_db = -6.0
+
+[node name="Question" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("question")
+volume_db = -4.0
+unit_size = 9.0
+max_db = -4.0
+
+[node name="Cry" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("shriek")
+unit_size = 5.0
+volume_db = -4.0
+max_db = -4.0
+
+[node name="Branches" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("bush")
+unit_size = 6.0
+volume_db = -15.0
+
+[node name="Engine" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("rev")
+volume_db = -6.0
+
+[node name="Score" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("score")
+volume_db = -10.0
+
+[node name="Distant" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("call")
+pitch_scale = 0.87
+volume_db = -9.0
+unit_size = 6.0

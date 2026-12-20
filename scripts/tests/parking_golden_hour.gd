@@ -1,6 +1,13 @@
 extends Node3D
 ## Golden Hour visual layer. Existing parking bodies continue to own their collision.
 
+const Models := preload("res://scripts/traffic/street_models.gd")
+var shrubs: Array[Node3D] = []
+var idle: ShaderMaterial
+var elapsed := 0.
+var shift := randf_range(8.,15.)
+var target := Vector2.ZERO
+var pose := Vector2.ZERO
 const SHRUBS := preload("res://assets/ui/menu/environment/shrub_01_menu.gltf")
 const TREES := preload("res://assets/ui/menu/environment/island_tree_01_menu.gltf")
 const ASPHALT := preload("res://assets/ui/menu/environment/textures/asphalt_track_diff_1k.jpg")
@@ -14,8 +21,6 @@ var glass := finish("#405763", .24, .33)
 var stone := finish("#aaa69a", 0.0, .84)
 var warm := finish("#d8cdb5", 0.0, .64)
 var amber := finish("#d58525", .08, .37)
-var red := finish("#8b2a25", .04, .40)
-var mirror := finish("#9ab2bc", .72, .29)
 var random := RandomNumberGenerator.new()
 
 
@@ -36,6 +41,7 @@ func build(parking: Node3D, road: MeshInstance3D) -> void:
 	_facade(parking)
 	_canopy()
 	_gate()
+	_entrance()
 	_vehicles()
 	_planting(parking, road != null)
 	if road != null:
@@ -151,65 +157,117 @@ func _vehicles() -> void:
 	var colors := ["#b5b4ac","#dedbd1","#566979","#4c5158"]
 	for i in 4:
 		var base := anchor(Vector3(9.1,.021,[-.9,1.3,3.5,5.7][i]), PI if i%2 else 0.0)
-		_car(base, finish(colors[i],.28,.39), i % 2 == 0)
+		var kind: String = ["hatchback","sedan","suv","sedan"][i]
+		Models.vehicle(base,kind,Vector3(4.10,[1.45,1.41,1.63,1.43][i],1.73),Color(colors[i]))
 	for i in 5:
 		var base := anchor(Vector3(-9.8,.021,[-.2,1.0,3.4,4.6,5.8][i]),0)
-		_commuter(base, finish(["#42526a","#685750","#343e41","#59616c","#7e4140"][i],.26,.42),i % 2 != 0)
+		var paint := Color(["#42526a","#685750","#343e41","#59616c","#7e4140"][i])
+		Models.vehicle(base,"scooter" if i%2 else "motorcycle",Vector3(1.80,1.16,.62),paint)
 
 
-func _car(base: Node3D, paint: Material, hatch: bool) -> void:
-	var lower := [
-		Vector4(-1.99,.40,.66,.61),Vector4(-1.82,.33,.79,.69),Vector4(-1.15,.32,.82,.77),
-		Vector4(.94,.32,.82,.76),Vector4(1.69,.33,.79,.68),Vector4(2.0,.43,.65,.63)]
-	loft(base,lower,paint)
-	var tail := -1.60 if hatch else -1.19
-	var upper := [Vector4(tail,.66,.70,.67),Vector4(-.90,.69,.70,1.21),
-		Vector4(.44,.69,.71,1.24),Vector4(1.14,.69,.70,.73)]
-	loft(base,upper,glass)
-	loft(base,[Vector4(-.99,1.178,.55,1.229),Vector4(-.79,1.194,.57,1.259),
-		Vector4(.48,1.209,.55,1.268),Vector4(.63,1.162,.53,1.213)],paint)
+func _entrance() -> void:
+	# Open steel leaves run parallel with the existing boundary, clear of the boom.
 	for side in [-1,1]:
-		for x in [-1.29,1.26]:
-			wheel(base,Vector3(x,.298,.69*side),.288,.17)
-		for x in [-.65,.20]:
-			block(base,Vector3(x,.81,.737*side),Vector3(.035,.26,.035),steel)
-			block(base,Vector3(x-.19,.615,.827*side),Vector3(.135,.028,.018),trim)
-		block(base,Vector3(.94,.85,.857*side),Vector3(.215,.096,.116),paint)
-		block(base,Vector3(1.86,.573,.50*side),Vector3(.28,.11,.25),warm)
-		block(base,Vector3(-1.89,.565,.53*side),Vector3(.13,.135,.29),red)
-		block(base,Vector3(0,.369,.811*side),Vector3(2.27,.1,.047),steel)
-	block(base,Vector3(2,.493,0),Vector3(.024,.15,.65),steel)
-	block(base,Vector3(2.015,.405,0),Vector3(.021,.098,.25),warm)
-	block(base,Vector3(-2,.441,0),Vector3(.026,.092,.23),warm)
+		var leaf := anchor(Vector3(4.98*side,.02,9.54 if side < 0 else 10.42),0)
+		for y in [.2,.49,1.70,1.94]:
+			block(leaf,Vector3(0,y,0),Vector3(2.83,.063,.085),steel)
+		for i in 17:
+			var x := (i-8)*.173
+			block(leaf,Vector3(x,1.07,0),Vector3(.038,1.86,.044),steel)
+		block(leaf,Vector3(0,.345,0),Vector3(2.8,.25,.044),trim)
+		for x in [-1.2,1.2]:
+			tube(leaf,Vector3(x,.09,-.04),Vector3(x,.09,.04),.087,rubber)
+		_solid(leaf, Vector3(2.85,1.98,.1))
+		block(self,Vector3(side*3.25,1.41,9.61),Vector3(.61,.33,.04),steel)
+		label(self,"EXIT",Vector3(side*3.25,1.41,9.582),.0046,32,Color("#efe4c4")).rotation.y = PI
+	block(self,Vector3(5.5,2.53,8.64),Vector3(3.47,.105,2.99),steel)
+	block(self,Vector3(5.5,2.47,7.16),Vector3(3.42,.042,.044),amber)
+	label(self,"SECURITY",Vector3(5.5,2.28,7.31),.0053,31,Color("#fff4d3")).rotation.y = PI
+	for x in [4.58,5.5,6.42]:
+		block(self,Vector3(x,1.44,7.35),Vector3(.04,1.33,.05),steel)
+	block(self,Vector3(5.76,.91,7.32),Vector3(2.45,.094,.26),stone)
+	var lamp := OmniLight3D.new()
+	lamp.position = Vector3(4.74,2.31,6.38)
+	lamp.light_color = Color("#ffe2ae")
+	lamp.light_energy = 1.19
+	lamp.omni_range = 3.55
+	lamp.shadow_enabled = false
+	add_child(lamp)
+	var seat := anchor(Vector3(4.73,.021,6.71),PI+.60)
+	seat.name = "GateWatch"
+	Models.contact(seat,1.05,1.13)
+	var chair := preload("res://assets/street/chair.glb").instantiate() as Node3D
+	chair.scale.x = 1.23
+	chair.position.z = -.038
+	seat.add_child(chair)
+	var guard := preload("res://assets/street/guard.glb").instantiate() as Node3D
+	seat.add_child(guard)
+	guard.position.z = .016
+	var mesh: MeshInstance3D = guard.find_children("*","MeshInstance3D",true,false)[0]
+	idle = ShaderMaterial.new()
+	idle.shader = preload("res://assets/street/guard_idle.gdshader")
+	idle.set_shader_parameter("uniform_map",mesh.get_active_material(0).albedo_texture)
+	mesh.material_override = idle
+	_solid(seat, Vector3(.77,1.35,.95),.1)
+	for spot in [Vector2(-8.76,6.92),Vector2(-8.77,-2.33),Vector2(-3.96,-1.92),
+			Vector2(3.96,-1.92),Vector2(6.54,6.86),Vector2(-4.2,8.89)]:
+		var pot := anchor(Vector3(spot.x,.021,spot.y),spot.x)
+		var plant := preload("res://assets/street/plant.glb").instantiate() as Node3D
+		pot.add_child(plant)
+		plant.scale = Vector3.ONE * 1.23
+		Models.contact(pot,.72,.72)
+		_solid(pot,Vector3(.47,.46,.47))
+	# Fill the long existing planters with one instanced layer of broad leaves.
+	var sample := preload("res://assets/street/plant.glb").instantiate()
+	var leaves := MultiMesh.new()
+	leaves.transform_format = MultiMesh.TRANSFORM_3D
+	leaves.mesh = sample.find_child("potted_plant_02_leaves",true,false).mesh
+	sample.free()
+	leaves.instance_count = 32
+	for i in leaves.instance_count:
+		var loc := Vector3((-1 if i < 9 else 1)*(4.61+(i%9)*.48),.06,-2.85)
+		if i >= 18: loc = Vector3(-11.44,.04,-.96+(i-18)*.53)
+		var scale_factor := 1.12+.17*sin(i*2.4)
+		leaves.set_instance_transform(i,Transform3D(Basis(Vector3.UP,i*2.39).scaled(Vector3.ONE*scale_factor),loc))
+	var border := MultiMeshInstance3D.new()
+	border.multimesh = leaves
+	border.visibility_range_end = 45.
+	border.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(border)
+	for x in [-6.9,-5.7,-4.9,4.9,5.7,6.9,-11.48,-11.48]:
+		var shrub := preload("res://assets/street/shrub.glb").instantiate() as Node3D
+		add_child(shrub)
+		shrub.position = Vector3(x,.41,-2.78) if x > -11 else Vector3(x,.37,1.8 if shrubs.size()==6 else 4.4)
+		shrub.scale = Vector3(3.2,1.94,3.2)
+		shrub.rotation.y = x
+		shrubs.append(shrub)
 
 
-func _commuter(base: Node3D, paint: Material, scooter: bool) -> void:
-	for x in [-.62,.65]:
-		wheel(base,Vector3(x,.237,0),.229,.106)
-	for side in [-1,1]:
-		tube(base,Vector3(.65,.24,.055*side),Vector3(.44,.81,.085*side),.020,trim)
-		tube(base,Vector3(-.62,.24,.064*side),Vector3(-.27,.61,.09*side),.022,trim)
-	tube(base,Vector3(-.62,.29,0),Vector3(.43,.64,0),.041,steel)
-	tube(base,Vector3(.39,.8,-.25),Vector3(.39,.8,.25),.018,steel)
-	if scooter:
-		loft(base,[Vector4(-.81,.42,.13,.61),Vector4(-.53,.32,.19,.75),
-			Vector4(-.17,.30,.16,.71),Vector4(.39,.31,.14,.45),Vector4(.57,.4,.14,.74)],paint)
-		block(base,Vector3(.09,.374,0),Vector3(.51,.053,.29),rubber)
-	else:
-		loft(base,[Vector4(-.35,.49,.098,.63),Vector4(-.13,.51,.133,.73),Vector4(.22,.54,.127,.74),
-			Vector4(.48,.52,.064,.67)],paint)
-		block(base,Vector3(-.056,.383,0),Vector3(.26,.26,.21),trim)
-		for i in 4:
-			block(base,Vector3(.036,.409+i*.033,0),Vector3(.125,.013,.237),steel)
-	tube(base,Vector3(-.75,.259,.126),Vector3(-.06,.29,.118),.025,trim)
-	loft(base,[Vector4(-.74,.61,.084,.67),Vector4(-.5,.648,.117,.717),
-		Vector4(-.14,.646,.107,.702),Vector4(.065,.625,.08,.667)],rubber)
-	loft(base,[Vector4(.414,.705,.082,.83),Vector4(.526,.719,.086,.847),Vector4(.58,.73,.067,.83)],paint)
-	block(base,Vector3(.58,.779,0),Vector3(.025,.069,.112),warm)
-	block(base,Vector3(-.78,.601,0),Vector3(.052,.073,.15),red)
-	for side in [-1,1]:
-		tube(base,Vector3(.39,.8,side*.17),Vector3(.37,.95,side*.26),.008,trim)
-		block(base,Vector3(.37,.947,side*.26),Vector3(.027,.06,.099),mirror)
+func _solid(parent: Node3D, size: Vector3, offset := 0.) -> void:
+	var body := StaticBody3D.new()
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	collision.shape = shape
+	collision.position = Vector3(0,size.y*.5,offset)
+	body.add_child(collision)
+	parent.add_child(body)
+
+
+func _process(delta: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if not idle or not camera or camera.global_position.distance_squared_to(global_position) > 40.*40.: return
+	elapsed += delta
+	shift -= delta
+	if shift <= 0.:
+		shift = random.randf_range(8.,15.)
+		target = Vector2(random.randf_range(-.032,.04),random.randf_range(-.36,.31))
+	pose = pose.lerp(target,1.-exp(-1.9*delta))
+	idle.set_shader_parameter("lean",pose.x)
+	idle.set_shader_parameter("glance",pose.y+.084*sin(elapsed*.81))
+	idle.set_shader_parameter("breath",sin(elapsed*1.56))
+	for i in shrubs.size():
+		shrubs[i].rotation.z = .019*sin(elapsed*1.37+i*.87)
 
 
 func _planting(parking: Node3D, standalone_surroundings: bool) -> void:
@@ -305,38 +363,3 @@ func tube(parent: Node3D, a: Vector3, b: Vector3, radius: float, material: Mater
 	mesh.material = material
 	var item := instance(parent,mesh,(a+b)*.5)
 	item.basis = Basis(Quaternion(Vector3.UP,(b-a).normalized()))
-
-
-func wheel(parent: Node3D, center: Vector3, radius: float, width: float) -> void:
-	tube(parent,center+Vector3.BACK*width*.5,center+Vector3.FORWARD*width*.5,radius,rubber)
-	for side in [-1,1]:
-		var origin: Vector3 = center+Vector3.BACK*(width*.5+.002)*side
-		tube(parent,origin,origin+Vector3.BACK*.015*side,radius*.61,trim)
-		tube(parent,origin,origin+Vector3.BACK*.023*side,radius*.25,steel)
-
-
-func loft(parent: Node3D, sections: Array, material: Material) -> void:
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	surface.set_material(material)
-	var rings: Array[PackedVector3Array] = []
-	for section: Vector4 in sections:
-		var x := section.x
-		var lo := section.y
-		var dz := section.z
-		var hi := section.w
-		var quarter := lo+(hi-lo)*.72
-		rings.append(PackedVector3Array([Vector3(x,lo,-dz*.77),Vector3(x,quarter,-dz),
-			Vector3(x,hi,-dz*.78),Vector3(x,hi,dz*.78),Vector3(x,quarter,dz),Vector3(x,lo,dz*.77)]))
-	for row in rings.size()-1:
-		for i in 6:
-			var j := (i+1)%6
-			for position in [rings[row][i],rings[row+1][i],rings[row][j],rings[row][j],rings[row+1][i],rings[row+1][j]]:
-				surface.add_vertex(position)
-	for side in [0,rings.size()-1]:
-		for i in range(1,5):
-			surface.add_vertex(rings[side][0])
-			surface.add_vertex(rings[side][i+1 if side==0 else i])
-			surface.add_vertex(rings[side][i if side==0 else i+1])
-	surface.generate_normals()
-	instance(parent,surface.commit(),Vector3.ZERO)

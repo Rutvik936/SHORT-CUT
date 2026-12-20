@@ -22,7 +22,6 @@ signal accident_completed(branch: StringName)
 const SCRAPE_WAV := "res://assets/audio/accident_scrape.wav"
 const TYRE_WAV := "res://assets/audio/accident_tyre_screech.wav"
 const DOOR_WAV := "res://assets/audio/accident_door.wav"
-const PUNCH_WAV := "res://assets/audio/punch_hit.wav"
 const MAX_PUNCHES := 3
 
 var state := State.IDLE
@@ -62,6 +61,11 @@ var _sedan_departing := false
 var _sedan_parked_in_shop := false
 var _sedan_fading := false
 var _sedan_fade_alpha := 1.0
+var _alley_approach: Marker3D
+var _alley_corner_exit: Marker3D
+var _alley_parking: Marker3D
+var _sedan_alley_curve: Curve3D
+var _sedan_alley_distance := 0.0
 
 var _hud: CanvasLayer
 var _karma_panel: PanelContainer
@@ -72,22 +76,31 @@ var _subtitle_cb: Callable
 var _scrape_sfx: AudioStreamPlayer
 var _tyre_sfx: AudioStreamPlayer
 var _door_sfx: AudioStreamPlayer
-var _punch_sfx: AudioStreamPlayer
-var _punch_arm: Node3D
-var _punch_cooldown_until_usec := 0
+const DRIVER_LAYER := 1 << 22
+var _driver_target: Area3D
+@export_range(.35, 1.5, .01) var driver_punch_cooldown := .35
 
 
 func setup(target_bike: Motorcycle, target_player: CharacterBody3D,
 		target_run_state: RunState, target_traffic: Node3D,
-		subtitle_callback: Callable, auto_activate := true) -> void:
+		subtitle_callback: Callable, auto_activate := true, frontage: Node3D = null,
+		build_legacy_oncoming := true) -> void:
 	bike = target_bike
 	player = target_player
 	run_state = target_run_state
 	traffic = target_traffic
 	_subtitle_cb = subtitle_callback
-	_build_accident_environment()
+	if frontage == null:
+		frontage = preload("res://scenes/chapters/stage_c_frontage.tscn").instantiate()
+		add_child(frontage)
+	_junction_root = frontage.get_node("RightSideJunction")
+	_shop_root = frontage.get_node("LeftShopAndEntrance")
+	_alley_approach = _shop_root.get_node("RearAlley/Approach")
+	_alley_corner_exit = _shop_root.get_node("RearAlley/CornerExit")
+	_alley_parking = _shop_root.get_node("RearAlley/ParkingPosition")
 	_build_faulty_sedan()
-	_build_oncoming_blocker()
+	if build_legacy_oncoming:
+		_build_oncoming_blocker()
 	_build_audio()
 	_build_ui()
 	if auto_activate:
@@ -120,7 +133,6 @@ func _build_audio() -> void:
 	_scrape_sfx = _sfx("AccidentScrape", SCRAPE_WAV, -3.0)
 	_tyre_sfx = _sfx("AccidentTyre", TYRE_WAV, -6.0)
 	_door_sfx = _sfx("AccidentDoor", DOOR_WAV, -4.0)
-	_punch_sfx = _sfx("AccidentPunch", PUNCH_WAV, -3.0)
 
 
 func _sfx(node_name: String, path: String, vol_db: float) -> AudioStreamPlayer:
@@ -205,8 +217,9 @@ func _step_cruising(delta: float) -> void:
 	var active_pos := bike.global_position
 	if player != null and bike.mode == bike.Mode.PARKED:
 		active_pos = player.global_position
-	var dx := active_pos.x - pos.x
-	var in_left_gap := active_pos.z >= 17.35 and dx <= 3.0 and dx >= -2.2
+	var local_pos := to_local(active_pos)
+	var dx := local_pos.x - pos.x
+	var in_left_gap := local_pos.z >= 17.35 and dx <= 3.0 and dx >= -2.2
 	if in_left_gap:
 		_begin_left_turn()
 	elif dx > 3.0 and dx < 18.0:
@@ -328,6 +341,7 @@ func _step_karma_intro(delta: float) -> void:
 func choose_option(ignore: bool) -> void:
 	if state != State.CHOICE_WAIT:
 		return
+	player.interaction.punch_blocked = false
 	_karma_panel.hide()
 	_choice_box.hide()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -383,7 +397,31 @@ func _begin_confrontation() -> void:
 		step_tw.tween_interval(0.25)
 		step_tw.tween_property(_driver, "position", Vector3(0.25, 0.0, -1.45), 0.55)
 		step_tw.parallel().tween_property(_driver, "scale", Vector3.ONE, 0.45)
+		step_tw.finished.connect(_enable_driver_target)
+	player.interaction.punch_override = perform_punch
 	_confront_prompt.show()
+
+
+func _enable_driver_target() -> void:
+	if state != State.CONFRONT or _driver_returning: return
+	# Query-only shapes follow the driver, independently of the sedan collider.
+	_driver_target = Area3D.new()
+	_driver_target.collision_layer = DRIVER_LAYER
+	_driver_target.collision_mask = 0
+	_driver_target.monitoring = false
+	_driver.add_child(_driver_target)
+	var face := CollisionShape3D.new()
+	var sphere := SphereShape3D.new()
+	sphere.radius = .12
+	face.shape = sphere
+	face.position.y = 1.48
+	_driver_target.add_child(face)
+	var chest := CollisionShape3D.new()
+	var torso := BoxShape3D.new()
+	torso.size = Vector3(.26,.56,.38)
+	chest.shape = torso
+	chest.position.y = 1.05
+	_driver_target.add_child(chest)
 
 
 func _step_confront(delta: float) -> void:
@@ -398,35 +436,32 @@ func _step_confront(delta: float) -> void:
 
 
 func perform_punch() -> void:
+	if state == State.CONFRONT and not _driver_returning and punches_landed < MAX_PUNCHES:
+		player.camera.get_node("Hands").start(_driver_contact, driver_punch_cooldown)
+
+
+func _driver_contact() -> void:
 	if state != State.CONFRONT or _driver_returning or punches_landed >= MAX_PUNCHES:
 		return
-	var now_usec := Time.get_ticks_usec()
-	if now_usec < _punch_cooldown_until_usec:
+	if not is_instance_valid(_driver_target) or not _driver.is_visible_in_tree(): return
+	var io = player.interaction
+	var eye: Camera3D = player.camera
+	var ray := PhysicsRayQueryParameters3D.create(eye.global_position,
+		eye.global_position - eye.global_basis.z * io.punch_distance,
+		player.collision_mask | DRIVER_LAYER, [player.get_rid()])
+	ray.collide_with_areas = true
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	if hit.get("collider") != _driver_target:
+		if player.global_position.distance_to(_driver.global_position) > io.punch_distance + .2:
+			_say("Thoda paas ja!")
 		return
-	if player != null and _driver != null and player.global_position.distance_to(_driver.global_position) > 3.2:
-		_say("Thoda paas ja!")
-		return
-	_punch_cooldown_until_usec = now_usec + 350000
 	punches_landed += 1
 	if not _punch_karma_applied and run_state != null:
 		_punch_karma_applied = true
 		run_state.record_decision(RunState.Decision.PUNCH)
-	_play_first_person_punch()
-	if _punch_sfx != null and _punch_sfx.stream != null:
-		_punch_sfx.play()
-	if _driver != null:
-		var push_dir := (_driver.global_position - player.global_position) if player != null else Vector3.BACK
-		push_dir.y = 0.0
-		if push_dir.length_squared() > 0.001:
-			push_dir = push_dir.normalized()
-		var flinch := create_tween()
-		flinch.set_parallel(true)
-		flinch.tween_property(_driver, "rotation:x", 0.28, 0.07)
-		flinch.tween_property(_driver, "position", _driver.position + push_dir * 0.18, 0.10)
-		flinch.chain().tween_property(_driver, "rotation:x", 0.0, 0.22)
-		if _driver_arm_l != null and _driver_arm_r != null:
-			_driver_arm_l.rotation.x = -1.25
-			_driver_arm_r.rotation.x = -1.25
+	io.play_punch_contact(hit, _driver)
+	_driver_arm_l.rotation.x = -1.25
+	_driver_arm_r.rotation.x = -1.25
 	if punches_landed == 1:
 		_say("Arey bhai galti ho gayi, haath mat utha!")
 	elif punches_landed == 2:
@@ -436,54 +471,13 @@ func perform_punch() -> void:
 		_end_confrontation()
 
 
-func _play_first_person_punch() -> void:
-	if player == null or player.get("camera") == null:
-		return
-	var cam: Camera3D = player.camera
-	if _punch_arm == null or not is_instance_valid(_punch_arm):
-		_punch_arm = _build_first_person_arm()
-		cam.add_child(_punch_arm)
-	_punch_arm.show()
-	_punch_arm.position = Vector3(0.28, -0.24, -0.24)
-	_punch_arm.rotation = Vector3(-0.2, 0.15, 0.12)
-
-	var arm_tw := create_tween()
-	arm_tw.tween_property(_punch_arm, "position", Vector3(0.32, -0.27, -0.18), 0.045)
-	arm_tw.tween_property(_punch_arm, "position", Vector3(0.06, -0.09, -0.68), 0.075).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	arm_tw.parallel().tween_property(_punch_arm, "rotation", Vector3(0.12, 0.28, -0.18), 0.075)
-	arm_tw.tween_property(_punch_arm, "position", Vector3(0.26, -0.34, -0.22), 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	arm_tw.finished.connect(func() -> void:
-		if is_instance_valid(_punch_arm):
-			_punch_arm.hide())
-
-	var cam_tw := create_tween()
-	cam_tw.tween_property(cam, "rotation:z", -0.035, 0.06)
-	cam_tw.tween_property(cam, "rotation:z", 0.0, 0.16)
-
-
-func _build_first_person_arm() -> Node3D:
-	var arm := Node3D.new()
-	arm.name = "FirstPersonPunchArm"
-	var sleeve := _mat(Color(0.15, 0.18, 0.24), 0.85)
-	var skin := _mat(Color(0.56, 0.39, 0.28), 0.8)
-	var cuff := _mat(Color(0.10, 0.11, 0.13), 0.6)
-
-	# Forearm sleeve
-	var forearm := _box(Vector3(0.095, 0.095, 0.36), Vector3(0.0, 0.0, 0.20), sleeve)
-	arm.add_child(forearm)
-	# Wrist cuff / watch band
-	arm.add_child(_box(Vector3(0.09, 0.09, 0.035), Vector3(0.0, 0.0, 0.02), cuff))
-	# Clenched fist (palm + curled fingers + thumb)
-	arm.add_child(_box(Vector3(0.088, 0.082, 0.105), Vector3(0.0, 0.0, -0.055), skin))
-	arm.add_child(_box(Vector3(0.086, 0.048, 0.045), Vector3(0.0, -0.018, -0.112), skin))
-	arm.add_child(_box(Vector3(0.032, 0.036, 0.055), Vector3(-0.046, 0.012, -0.065), skin))
-	return arm
-
-
 func _end_confrontation() -> void:
 	if _driver_returning:
 		return
 	_driver_returning = true
+	if is_instance_valid(_driver_target): _driver_target.queue_free()
+	if player.interaction.punch_override == perform_punch:
+		player.interaction.punch_override = Callable()
 	_confront_prompt.hide()
 	if _driver != null:
 		var ret := create_tween()
@@ -543,17 +537,14 @@ func _step_sedan_departure(delta: float) -> void:
 			_sedan_departing = false
 		return
 	if not _sedan_parked_in_shop:
-		var entrance_target := Vector3(-352.5, 0.0, 29.0)
+		var approach := to_local(_alley_approach.global_position)
+		if _sedan_alley_curve != null or _sedan.position.z >= approach.z:
+			_drive_sedan_around_alley_corner(delta)
+			return
+		# Aim beyond the approach marker so the sedan leads into the turn without stopping.
+		var entrance_target := approach + Vector3.BACK * 1.6
 		var to_entrance := entrance_target - _sedan.position
 		to_entrance.y = 0.0
-		if _sedan.position.z >= 26.5 or to_entrance.length() <= 1.2:
-			_sedan_parked_in_shop = true
-			_sedan_speed = 0.0
-			for fw in _front_wheels:
-				fw.rotation.y = move_toward(fw.rotation.y, 0.0, 2.0 * delta)
-			if _brake_mat != null:
-				_brake_mat.emission_energy_multiplier = 0.4
-			return
 		# Steer smoothly into the left-side shop entrance with left indicator blinking.
 		var desired_yaw := atan2(-to_entrance.z, to_entrance.x)
 		var yaw_diff := wrapf(desired_yaw - _sedan.rotation.y, -PI, PI)
@@ -568,9 +559,34 @@ func _step_sedan_departure(delta: float) -> void:
 		return
 
 	# After travelling a reasonable distance into the left entrance, subtly fade out once not right next to Rutvik.
-	var p_pos := bike.global_position if bike != null else (player.global_position if player != null else Vector3(-350.0, 0.0, 18.0))
-	if p_pos.distance_to(_sedan.global_position) >= 8.5:
+	var p_pos := bike.global_position if bike != null else (player.global_position if player != null else to_global(Vector3(-350.0, 0.0, 18.0)))
+	var entrance := to_global(Vector3(to_local(_alley_approach.global_position).x, 0.0, 19.6))
+	if p_pos.distance_to(entrance) >= 8.5:
 		_sedan_fading = true
+
+
+func _drive_sedan_around_alley_corner(delta: float) -> void:
+	if _sedan_alley_curve == null:
+		_sedan_alley_curve = Curve3D.new()
+		var start_direction := _sedan.basis.x
+		_sedan_alley_curve.add_point(_sedan.position, Vector3.ZERO, start_direction * 1.65)
+		_sedan_alley_curve.add_point(to_local(_alley_corner_exit.global_position), Vector3.RIGHT * 1.55)
+		_sedan_alley_curve.add_point(to_local(_alley_parking.global_position))
+	var length := _sedan_alley_curve.get_baked_length()
+	_sedan_speed = move_toward(_sedan_speed, minf(2.6, sqrt(maxf(0.0, length - _sedan_alley_distance) * 4.8)), 2.4 * delta)
+	var previous := _sedan.position
+	_sedan_alley_distance = minf(length, _sedan_alley_distance + maxf(_sedan_speed, 0.12) * delta)
+	_sedan.position = _sedan_alley_curve.sample_baked(_sedan_alley_distance)
+	var forward := _sedan.position - previous
+	if forward.length_squared() > 0.000001:
+		_sedan.rotation.y = atan2(-forward.z, forward.x)
+	_spin_wheels(_sedan_speed * delta)
+	for wheel in _front_wheels:
+		wheel.rotation.y = move_toward(wheel.rotation.y, 0.0, delta * 1.4)
+	if _sedan_alley_distance >= length:
+		_sedan_speed = 0.0
+		_sedan_parked_in_shop = true
+		_brake_mat.emission_energy_multiplier = 0.4
 
 
 func _apply_sedan_alpha(root_node: Node, alpha: float) -> void:
@@ -614,47 +630,6 @@ func _step_oncoming_car(delta: float) -> void:
 		w.rotate_z(-spd * delta * 2.6)
 
 
-func _build_accident_environment() -> void:
-	var asphalt := _mat(Color(0.14, 0.145, 0.16), 0.92)
-	var concrete := _mat(Color(0.36, 0.37, 0.39), 0.90)
-	var curb_mat := _mat(Color(0.45, 0.45, 0.43), 0.88)
-	var dash_mat := _mat(Color(0.84, 0.78, 0.46), 0.85)
-	var shop_wall := _mat(Color(0.62, 0.54, 0.42), 0.86)
-	var shop_trim := _mat(Color(0.20, 0.22, 0.25), 0.82)
-	var shop_glass := _emissive(Color(0.95, 0.84, 0.62), 0.85)
-	var sign_glow := _emissive(Color(1.0, 0.82, 0.36), 1.4)
-	var bollard_yellow := _mat(Color(0.90, 0.68, 0.14), 0.65)
-
-	# 1. Right-side junction (-Z side at x = -359.0, branching from main road edge z = 12.5 to z = -5.5).
-	_junction_root = Node3D.new()
-	_junction_root.name = "RightSideJunction"
-	add_child(_junction_root)
-	_static_box(_junction_root, "JunctionRoad", Vector3(-359.0, -0.10, 3.5), Vector3(6.4, 0.20, 18.0), asphalt)
-	_static_box(_junction_root, "JunctionCurbW", Vector3(-362.35, 0.08, 3.5), Vector3(0.30, 0.20, 18.0), curb_mat)
-	_static_box(_junction_root, "JunctionCurbE", Vector3(-355.65, 0.08, 3.5), Vector3(0.30, 0.20, 18.0), curb_mat)
-	for iz in range(0, 4):
-		var d := _box(Vector3(0.14, 0.012, 2.0), Vector3(-359.0, 0.008, 10.5 - float(iz) * 4.2), dash_mat)
-		_junction_root.add_child(d)
-	# Corner directional pole on right junction edge.
-	var sign_post := _box(Vector3(0.08, 2.2, 0.08), Vector3(-355.3, 1.1, 11.7), shop_trim)
-	_junction_root.add_child(sign_post)
-	var sign_board := _box(Vector3(0.65, 0.35, 0.06), Vector3(-355.3, 2.0, 11.7), _emissive(Color(0.24, 0.48, 0.86), 0.65))
-	_junction_root.add_child(sign_board)
-
-	# 2. Left-side commercial shop + vehicle entrance (+Z side at x = -352.5 entrance, x = -359.2 shop).
-	_shop_root = Node3D.new()
-	_shop_root.name = "LeftShopAndEntrance"
-	add_child(_shop_root)
-	_static_box(_shop_root, "ShopDriveway", Vector3(-352.5, -0.02, 22.8), Vector3(5.2, 0.16, 6.8), concrete)
-	for bx in [-350.0, -355.0]:
-		_static_box(_shop_root, "EntranceBollard", Vector3(bx, 0.42, 20.15), Vector3(0.18, 0.72, 0.18), bollard_yellow)
-	_static_box(_shop_root, "ShopBody", Vector3(-359.2, 2.2, 23.6), Vector3(7.2, 4.4, 5.2), shop_wall)
-	_shop_root.add_child(_box(Vector3(7.4, 0.28, 5.5), Vector3(-359.2, 4.45, 23.6), shop_trim))
-	_shop_root.add_child(_box(Vector3(6.8, 0.16, 1.2), Vector3(-359.2, 2.85, 20.55), shop_trim))
-	_shop_root.add_child(_box(Vector3(5.6, 1.65, 0.08), Vector3(-359.2, 1.45, 20.98), shop_glass))
-	_shop_root.add_child(_box(Vector3(4.6, 0.68, 0.12), Vector3(-359.2, 3.45, 20.92), sign_glow))
-
-
 func _build_oncoming_blocker() -> void:
 	_oncoming_car = AnimatableBody3D.new()
 	_oncoming_car.name = "OncomingBlockerSedan"
@@ -686,19 +661,6 @@ func _build_oncoming_blocker() -> void:
 		_oncoming_car.add_child(_box(Vector3(0.06, 0.14, 0.26), Vector3(-1.97, 0.56, z_s * 0.54), tail))
 		_oncoming_wheels.append(_wheel(0.29, 0.19, Vector3(1.22, 0.29, z_s * 0.75), _oncoming_car))
 		_oncoming_wheels.append(_wheel(0.29, 0.19, Vector3(-1.22, 0.29, z_s * 0.75), _oncoming_car))
-
-
-func _static_box(parent: Node3D, node_name: String, pos: Vector3, size: Vector3, mat: Material) -> void:
-	var body := StaticBody3D.new()
-	body.name = node_name
-	body.position = pos
-	parent.add_child(body)
-	var col := CollisionShape3D.new()
-	var sh := BoxShape3D.new()
-	sh.size = size
-	col.shape = sh
-	body.add_child(col)
-	body.add_child(_box(size, Vector3.ZERO, mat))
 
 
 func _build_faulty_sedan() -> void:

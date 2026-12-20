@@ -80,6 +80,13 @@ func _update_mattress() -> void:
 
 
 func use_target(target: Area3D) -> void:
+	if sanctuary.director.active:
+		if target == mattress and mattress.collision_layer != 0 and sanctuary.protects(player.global_position) and player.is_on_floor():
+			var sequence = sanctuary.director
+			if sequence.stage == sequence.Stage.REST and not sequence.locked:
+				sequence._lock()
+				sequence._change(sequence.Stage.LIE_DOWN)
+		return
 	if target != mattress or mattress.collision_layer == 0 or sleeping or dawn_ready or not seva.rest_permitted \
 			or not sanctuary.protects(player.global_position) or not player.is_on_floor():
 		return

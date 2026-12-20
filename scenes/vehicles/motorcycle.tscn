@@ -1,12 +1,16 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/vehicles/motorcycle.gd" id="1"]
 [ext_resource type="PackedScene" path="res://assets/vehicles/bullet_350_reconstruction_v03.glb" id="2_bullet"]
 [ext_resource type="Script" path="res://scripts/vehicles/bullet_visuals.gd" id="3_visuals"]
+[ext_resource type="Script" path="res://scripts/vehicles/riding_hands.gd" id="4_hands"]
 
-[sub_resource type="CylinderShape3D" id="Proxy"]
+[sub_resource type="BoxShape3D" id="BodyBox"]
+size = Vector3(0.74, 1.9, 1.24)
+
+[sub_resource type="CylinderShape3D" id="WheelCap"]
 height = 1.9
-radius = 1.0
+radius = 0.37
 
 [node name="Motorcycle" type="CharacterBody3D"]
 script = ExtResource("1")
@@ -14,7 +18,15 @@ floor_snap_length = 0.2
 
 [node name="Collision" type="CollisionShape3D" parent="."]
 position = Vector3(0, 0.95, 0)
-shape = SubResource("Proxy")
+shape = SubResource("BodyBox")
+
+[node name="CollisionFront" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.95, -0.62)
+shape = SubResource("WheelCap")
+
+[node name="CollisionRear" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.95, 0.62)
+shape = SubResource("WheelCap")
 
 [node name="Visuals" type="Node3D" parent="."]
 script = ExtResource("3_visuals")
@@ -25,6 +37,10 @@ script = ExtResource("3_visuals")
 rotation = Vector3(0, 3.14159265, 0)
 
 [node name="RidePose" type="Marker3D" parent="."]
+
+[node name="Rider" type="Node3D" parent="."]
+visible = false
+script = ExtResource("4_hands")
 
 [node name="PushPose" type="Marker3D" parent="."]
 position = Vector3(0, 0, 0.59)

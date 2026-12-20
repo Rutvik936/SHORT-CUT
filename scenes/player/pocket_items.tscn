@@ -1,0 +1,184 @@
+[gd_scene format=3]
+
+
+[sub_resource type="StandardMaterial3D" id="water"]
+albedo_color = Color(0.27, 0.5, 0.62, 1)
+roughness = 0.64
+
+[sub_resource type="StandardMaterial3D" id="cap"]
+albedo_color = Color(0.06, 0.16, 0.4, 1)
+roughness = 0.64
+
+[sub_resource type="StandardMaterial3D" id="label"]
+albedo_color = Color(0.84, 0.86, 0.82, 1)
+roughness = 0.64
+
+[sub_resource type="StandardMaterial3D" id="tin"]
+albedo_color = Color(0.39, 0.27, 0.17, 1)
+roughness = 0.64
+
+[sub_resource type="StandardMaterial3D" id="ash"]
+albedo_color = Color(0.69, 0.66, 0.59, 1)
+roughness = 0.64
+
+[sub_resource type="StandardMaterial3D" id="thread"]
+albedo_color = Color(0.3, 0.08, 0.04, 1)
+roughness = 0.64
+
+[sub_resource type="StandardMaterial3D" id="brass"]
+albedo_color = Color(0.64, 0.42, 0.14, 1)
+roughness = 0.64
+metallic = 0.55
+
+[sub_resource type="CylinderMesh" id="Bottle"]
+material = SubResource("water")
+top_radius = 0.029
+bottom_radius = 0.029
+height = 0.137
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Band"]
+material = SubResource("label")
+top_radius = 0.03
+bottom_radius = 0.03
+height = 0.042
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Shoulder"]
+material = SubResource("water")
+top_radius = 0.013
+bottom_radius = 0.029
+height = 0.026
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Cap"]
+material = SubResource("cap")
+top_radius = 0.014
+bottom_radius = 0.014
+height = 0.019
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Tin"]
+material = SubResource("tin")
+top_radius = 0.031
+bottom_radius = 0.03
+height = 0.078
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Rim"]
+material = SubResource("brass")
+top_radius = 0.033
+bottom_radius = 0.032
+height = 0.009
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Powder"]
+material = SubResource("ash")
+top_radius = 0.028
+bottom_radius = 0.028
+height = 0.005
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Pendant"]
+material = SubResource("brass")
+top_radius = 0.017
+bottom_radius = 0.017
+height = 0.083
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Cord"]
+material = SubResource("thread")
+top_radius = 0.019
+bottom_radius = 0.019
+height = 0.013
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Knot"]
+material = SubResource("thread")
+top_radius = 0.019
+bottom_radius = 0.019
+height = 0.013
+radial_segments = 12
+rings = 1
+
+[node name="PocketItems" type="Node3D"]
+
+[node name="water" type="Node3D" parent="."]
+visible = false
+
+[node name="Bottle" type="MeshInstance3D" parent="water"]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, 0, -1.570796)
+cast_shadow = 0
+mesh = SubResource("Bottle")
+
+[node name="Band" type="MeshInstance3D" parent="water"]
+position = Vector3(0.008, 0, 0)
+rotation = Vector3(0, 0, -1.570796)
+cast_shadow = 0
+mesh = SubResource("Band")
+
+[node name="Shoulder" type="MeshInstance3D" parent="water"]
+position = Vector3(0.081, 0, 0)
+rotation = Vector3(0, 0, -1.570796)
+cast_shadow = 0
+mesh = SubResource("Shoulder")
+
+[node name="Cap" type="MeshInstance3D" parent="water"]
+position = Vector3(0.103, 0, 0)
+rotation = Vector3(0, 0, -1.570796)
+cast_shadow = 0
+mesh = SubResource("Cap")
+
+[node name="vibhuti" type="Node3D" parent="."]
+visible = false
+
+[node name="Tin" type="MeshInstance3D" parent="vibhuti"]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, 0, -1.570796)
+cast_shadow = 0
+mesh = SubResource("Tin")
+
+[node name="Rim" type="MeshInstance3D" parent="vibhuti"]
+position = Vector3(0.039, 0, 0)
+rotation = Vector3(0, 0, -1.570796)
+cast_shadow = 0
+mesh = SubResource("Rim")
+
+[node name="Powder" type="MeshInstance3D" parent="vibhuti"]
+position = Vector3(0.044, 0, 0)
+rotation = Vector3(0, 0, -1.570796)
+cast_shadow = 0
+mesh = SubResource("Powder")
+
+[node name="taaviz" type="Node3D" parent="."]
+visible = false
+
+[node name="Pendant" type="MeshInstance3D" parent="taaviz"]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, 0, -1.570796)
+cast_shadow = 0
+mesh = SubResource("Pendant")
+
+[node name="Cord" type="MeshInstance3D" parent="taaviz"]
+position = Vector3(0.026, 0, 0)
+rotation = Vector3(0, 0, -1.570796)
+cast_shadow = 0
+mesh = SubResource("Cord")
+
+[node name="Knot" type="MeshInstance3D" parent="taaviz"]
+position = Vector3(-0.026, 0, 0)
+rotation = Vector3(0, 0, -1.570796)
+cast_shadow = 0
+mesh = SubResource("Knot")
+
+

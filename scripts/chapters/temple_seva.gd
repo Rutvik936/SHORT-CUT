@@ -108,6 +108,9 @@ func _complete_topic(topic: StringName) -> void:
 
 
 func use_target(target: Target) -> void:
+	if sanctuary.director.active:
+		sanctuary.director.use(target)
+		return
 	if not sanctuary.protects(safe.player.global_position) or target.collision_layer == 0:
 		return
 	match target.action:

@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/characters/tapri_seller/tapri_seller.glb" id="1_seller"]
+[ext_resource type="Script" path="res://scripts/chapters/tapri_seller_visual.gd" id="2_idle"]
+
+[node name="TapriSellerVisual" type="Node3D"]
+script = ExtResource("2_idle")
+
+[node name="Rig" parent="." instance=ExtResource("1_seller")]

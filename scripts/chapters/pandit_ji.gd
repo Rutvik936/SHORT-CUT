@@ -84,6 +84,8 @@ func begin_introduction() -> void:
 
 
 func interaction_prompt() -> String:
+	if get_parent().director.active:
+		return get_parent().director.talk_prompt()
 	if morning_farewell.is_valid():
 		return morning_prompt
 	if introduction_started and main_complete and follow_up_prompt.is_valid():
@@ -94,6 +96,9 @@ func interaction_prompt() -> String:
 
 
 func interact(_interaction: Node) -> void:
+	if get_parent().director.active:
+		get_parent().director.talk()
+		return
 	if morning_farewell.is_valid():
 		morning_farewell.call()
 		return
@@ -122,6 +127,8 @@ func _physics_process(_delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if get_parent().director.active:
+		return
 	if not choices.visible or not event is InputEventKey or not event.pressed or event.echo:
 		return
 	if exit_choice.is_valid():

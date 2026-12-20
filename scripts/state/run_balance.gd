@@ -29,4 +29,5 @@ const ItemDefinition := preload("res://scripts/state/run_item_definition.gd")
 	ItemDefinition.new(&"water", "Water", 4),
 	ItemDefinition.new(&"vibhuti", "Vibhuti", 3),
 	ItemDefinition.new(&"bhagwan_sticker", "Bhagwan sticker", 1),
+	ItemDefinition.new(&"lighter", "Lighter", 1),
 ]

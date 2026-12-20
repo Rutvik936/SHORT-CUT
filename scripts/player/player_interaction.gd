@@ -10,25 +10,35 @@ signal hiding_entered(spot: HidingSpot)
 signal prop_released(prop: CarryableProp, release_velocity: Vector3)
 
 @export_range(0.5, 8.0, 0.1) var interaction_distance: float = 2.5
+## Only receivers with explicit punch HP support can take damage.
+@export_range(0., 100., 1.) var punch_damage := 0.
 @export_range(0.5, 3.0, 0.1) var punch_distance: float = 1.4
 @export var carry_offset := Vector3(0.32, -0.34, -1.1)
 @export_range(1.0, 20.0, 0.5) var throw_speed: float = 8.0
 
 @onready var player: CharacterBody3D = get_parent()
 @onready var camera: Camera3D = player.get_node("Camera3D")
+@onready var hold = player.get_node_or_null("Rutvik/Hold")
 @onready var player_collision: CollisionShape3D = player.get_node("Collision")
 @onready var prompt: Label = $HUD/Prompt
+@onready var _prompt_home := Vector3(prompt.anchor_top, prompt.offset_top, prompt.offset_bottom)
 
 var carried_prop: CarryableProp
 var hiding_spot: HidingSpot
 var vehicle: Motorcycle
+var bike_target: Motorcycle
+var punch_override: Callable
+var punch_blocked := false
 var encounter_primary: Callable
 var encounter_action: Callable
 var ambient_prompt: Callable
 var interaction_area_mask := 0
 var encounter_vehicle_blocked := false
 var _vehicle_collision: Vector2i
+var _seated := false
+var _standing_eye: Vector3
 var _pending_actions: Array[StringName] = []
+var _prompt_at_bottom := false
 
 
 func is_hiding() -> bool:
@@ -40,7 +50,7 @@ func has_vehicle() -> bool:
 
 
 func queue_input(event: InputEvent) -> bool:
-	if not is_physics_processing():
+	if not is_physics_processing() or (hold and hold.sequence):
 		return false
 	for action: StringName in INTERACTION_ACTIONS:
 		if event.is_action_pressed(action):
@@ -55,14 +65,20 @@ func queue_input(event: InputEvent) -> bool:
 
 func _physics_process(_delta: float) -> void:
 	for action in _pending_actions:
-		if not is_physics_processing():
+		if not is_physics_processing() or (hold and hold.sequence):
 			break
+		if action == &"punch":
+			if punch_override.is_valid():
+				punch_override.call()
+			else:
+				camera.get_node("Hands").start()
+			continue
 		if encounter_action.is_valid() and encounter_action.call(action):
 			continue
 		if has_vehicle():
 			vehicle.handle_action(action)
 			continue
-		if action in [&"punch", &"throw_prop"] and encounter_primary.is_valid() and encounter_primary.call(action):
+		if action == &"throw_prop" and encounter_primary.is_valid() and encounter_primary.call(action):
 			continue
 		match action:
 			&"interact": _interact()
@@ -70,16 +86,26 @@ func _physics_process(_delta: float) -> void:
 			&"throw_prop":
 				if is_instance_valid(carried_prop) and carried_prop.allows_throwing():
 					_release_prop(-camera.global_basis.z * throw_speed)
-			&"punch": _punch()
 	_pending_actions.clear()
 
 	if not is_physics_processing():
 		return
 	var can_release := is_instance_valid(carried_prop) and _update_carry_pose()
-	prompt.text = _current_prompt(can_release)
+	var was_at_bottom := _prompt_at_bottom
+	_prompt_at_bottom = false
+	bike_target = null
+	prompt.text = "" if hold and hold.sequence else _current_prompt(can_release)
+	if was_at_bottom != _prompt_at_bottom:
+		prompt.anchor_top = 1.0 if _prompt_at_bottom else _prompt_home.x
+		prompt.anchor_bottom = prompt.anchor_top
+		prompt.offset_top = -78.0 if _prompt_at_bottom else _prompt_home.y
+		prompt.offset_bottom = -52.0 if _prompt_at_bottom else _prompt_home.z
 
 
 func _target(distance: float = -1.0, include_interaction_areas := false) -> Object:
+	return _trace(distance, include_interaction_areas).get("collider")
+
+func _trace(distance: float, include_interaction_areas := false) -> Dictionary:
 	var origin := camera.global_position
 	var reach := interaction_distance if distance < 0.0 else distance
 	var end := origin - camera.global_basis.z * reach
@@ -93,16 +119,27 @@ func _target(distance: float = -1.0, include_interaction_areas := false) -> Obje
 		ray.collide_with_areas = true
 		var area_hit := space.intersect_ray(ray)
 		if not area_hit.is_empty():
-			return area_hit.get("collider")
-	return hit.get("collider")
+			return area_hit
+	return hit
 
 
-func _punch() -> void:
-	if is_hiding() or is_instance_valid(carried_prop):
+func resolve_punch() -> void:
+	if encounter_action.is_valid() and encounter_action.call(&"punch"):
 		return
-	var target := _target(punch_distance)
+	if encounter_primary.is_valid() and encounter_primary.call(&"punch"):
+		return
+	var hit := _trace(punch_distance)
+	var target: Object = hit.get("collider")
 	if target != null and target.has_method("receive_punch"):
-		target.receive_punch(self)
+		if target.receive_punch(self):
+			if punch_damage > 0. and target.has_method("apply_punch_damage"):
+				target.apply_punch_damage(punch_damage)
+			play_punch_contact(hit)
+	elif target is StaticBody3D or target is RigidBody3D:
+		camera.get_node("Hands").contact(hit, false)
+
+func play_punch_contact(hit: Dictionary, visual: Node3D = null, spirit := false) -> void:
+	camera.get_node("Hands").contact(hit, true, visual, spirit)
 
 
 func _current_prompt(can_release: bool) -> String:
@@ -119,9 +156,13 @@ func _current_prompt(can_release: bool) -> String:
 			return "G  Drop   ·   Left click  Throw" if carried_prop.allows_throwing() else "G  Drop"
 		return "Prop held  ·  Move or aim into open space"
 	if target != null and target.has_method("interaction_prompt"):
+		if target is Motorcycle:
+			bike_target = target
 		if target is CarryableProp and not _can_pick_up(target):
 			return ""
-		return target.interaction_prompt()
+		var text: String = target.interaction_prompt()
+		_prompt_at_bottom = not text.is_empty() and target.has_meta(&"bottom_interaction_prompt")
+		return text
 	return ambient_prompt.call() if ambient_prompt.is_valid() else ""
 
 
@@ -143,6 +184,8 @@ func pick_up(prop: CarryableProp) -> void:
 		return
 	carried_prop = prop
 	prop.begin_carry()
+	if hold and prop.has_node("Grip"):
+		hold.take(prop)
 
 
 func _can_pick_up(prop: CarryableProp) -> bool:
@@ -183,8 +226,23 @@ func sync_vehicle_pose(pose: Transform3D) -> void:
 	player.velocity = Vector3.ZERO
 
 
+func seat_rider() -> void:
+	if not _seated:
+		_seated = true
+		_standing_eye = camera.position
+		camera.position = Vector3(0, 1.506, 0.029)
+		camera.rotation.x = -0.385
+
+
+func _stand_up() -> void:
+	if _seated:
+		camera.position = _standing_eye
+		_seated = false
+
+
 ## Checkpoint poses have already been validated by the chapter.
 func detach_for_checkpoint() -> void:
+	_stand_up()
 	if has_vehicle():
 		player.collision_layer = _vehicle_collision.x
 		player.collision_mask = _vehicle_collision.y
@@ -194,6 +252,8 @@ func detach_for_checkpoint() -> void:
 
 
 func clear_carried_prop() -> void:
+	if hold:
+		hold.reset()
 	if is_instance_valid(carried_prop):
 		carried_prop.end_carry(Vector3.ZERO)
 		carried_prop = null
@@ -208,12 +268,12 @@ func drop_for_encounter(prop: CarryableProp, position: Vector3) -> void:
 	prop.reset_physics_interpolation()
 
 
-func try_leave_vehicle(exit_position: Vector3) -> bool:
+func vehicle_exit_at(exit_position: Vector3) -> Vector3:
 	var sweep_lift := 0.06
 	if not _can_stand_at(exit_position, _vehicle_collision.y):
 		exit_position = _sloped_vehicle_exit(exit_position)
 		if not exit_position.is_finite() or not _can_stand_at(exit_position, _vehicle_collision.y):
-			return false
+			return Vector3.INF
 		sweep_lift = 0.16
 	var pose := player_collision.global_transform
 	# Raise the sweep above floor contact while still testing the standing capsule width.
@@ -222,12 +282,20 @@ func try_leave_vehicle(exit_position: Vector3) -> bool:
 		[player.get_rid(), vehicle.get_rid()])
 	var space := player.get_world_3d().direct_space_state
 	if not space.intersect_shape(query, 1).is_empty():
-		return false
+		return Vector3.INF
 	query.motion = exit_position - player.global_position
 	query.motion.y -= sweep_lift
 	if space.cast_motion(query)[0] < 1.0:
+		return Vector3.INF
+	return exit_position
+
+
+func try_leave_vehicle(exit_position: Vector3) -> bool:
+	exit_position = vehicle_exit_at(exit_position)
+	if not exit_position.is_finite():
 		return false
 	_move_player_to(exit_position)
+	_stand_up()
 	player.rotate_y(camera.rotation.y)
 	camera.rotation.y = 0.0
 	player.collision_layer = _vehicle_collision.x
@@ -249,6 +317,8 @@ func _sloped_vehicle_exit(wanted: Vector3) -> Vector3:
 
 
 func _update_carry_pose() -> bool:
+	if hold and hold.item == carried_prop:
+		return hold.update_item()
 	var start := Transform3D(camera.global_basis, camera.global_position)
 	var desired := camera.to_global(carry_offset)
 	var motion := desired - start.origin
@@ -277,6 +347,8 @@ func _update_carry_pose() -> bool:
 func _release_prop(release_velocity: Vector3) -> void:
 	if not is_hiding() and is_instance_valid(carried_prop) and _update_carry_pose():
 		var prop := carried_prop
+		if hold and hold.item == prop:
+			hold.release()
 		prop.end_carry(release_velocity)
 		carried_prop = null
 		prop_released.emit(prop, release_velocity)

@@ -39,11 +39,13 @@ func run(scene_fixture: Fixture, assertion: Callable) -> bool:
 
 func _enter_from_opening() -> void:
 	opening = fixture.room
+	opening.conversation_seconds = 0.05
 	chapter = opening.get_node("ShortcutTapri")
 	state = opening.run_state
 	fixture.place_player(Vector3(0, 0.05, -3.55))
 	await fixture.advance(18)
 	opening.choose(0)
+	await fixture.advance(50)
 	_bike_key(KEY_E)
 	await fixture.advance(5)
 	await _ride_to(Vector3(0, 0.05, -11.7))
@@ -111,9 +113,12 @@ func _check_road(crush: bool) -> void:
 	var initial_karma: int = state.snapshot().karma
 	if crush:
 		await _ride_to(Vector3(0, 0.05, -53.36))
+		var decal := chapter.road_decal
+		var material := decal.material_override as StandardMaterial3D
 		check.call(chapter.road_item == TapriChapter.RoadItem.CRUSHED and state.meter_value(&"fear") == 35
-			and chapter.cue.text.contains("whisper") and not chapter.marker.visible,
-			"Wheel contact crushes the charm and applies fear and whisper")
+			and chapter.cue.text.contains("whisper") and decal.is_visible_in_tree()
+			and material.albedo_texture == TapriChapter.CRUSHED_TEXTURE,
+			"Wheel contact leaves the crushed charm on the road and applies fear and whisper")
 		await fixture.advance(185)
 		await _ride_to(Vector3(0, 0.05, -53.36))
 		await _ride_to(Vector3(0, 0.05, -53.36))
@@ -238,6 +243,8 @@ func _check_tapri() -> void:
 		and chapter.gameplay_hud.meter_bars[&"bladder"].value == 0
 		and chapter.gameplay_hud.inventory.text.contains("Water  3 / 4"), "Restroom feedback and HUD reflect bladder reset")
 	await _aim_player(chapter.seller.global_position + Vector3.UP * 0.45, Vector3(3.65, 0.05, -83.55))
+	# Finish the water hand animation before making an empty-hand attack.
+	await fixture.advance(60)
 	await _primary()
 	check.call(chapter.punch_recorded and state.quantity(RunState.TAAVIZ) == 1
 		and state.quantity(RunState.STICKER) == 1 and state.quantity(RunState.VIBHUTI) == 2,
@@ -309,7 +316,9 @@ func _check_punch() -> void:
 	check.call(recapture_handled and not chapter.punch_recorded,
 		"First click recaptures the mouse without punching")
 	opening.player._handle_gameplay_input(_click(), true)
-	await fixture.advance()
+	await fixture.advance(5)
+	check.call(not chapter.punch_recorded, "Windup cannot apply early karma")
+	await fixture.advance(7)
 	check.call(chapter.punch_recorded and state.snapshot().karma == -1
 		and chapter.cue.text.contains("frightened") and chapter.cue.text.contains("Punch landed"),
 		"Captured left-click punches once and displays landed feedback and frightened reaction")
@@ -503,7 +512,8 @@ func _aim_player(target: Vector3, at: Vector3) -> void:
 
 func _primary() -> void:
 	opening.interaction.queue_input(_click())
-	await fixture.advance()
+	# Let the real two-hand swing and cooldown finish before repositioning the fixture.
+	await fixture.advance(48)
 
 
 func _click() -> InputEventMouseButton:

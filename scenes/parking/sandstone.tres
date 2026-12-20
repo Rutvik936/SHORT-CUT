@@ -1,0 +1,14 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://scenes/parking/facade.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://assets/environments/tapri/restroom/cement.jpg" id="2"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu/environment/textures/asphalt_track_diff_1k.jpg" id="3"]
+
+[resource]
+resource_name = "Beige plaster"
+shader = ExtResource("1")
+shader_parameter/mortar = ExtResource("2")
+shader_parameter/grit = ExtResource("3")
+shader_parameter/paint = Color(0.698, 0.639, 0.545, 1)
+shader_parameter/perimeter = false
+shader_parameter/joints = true

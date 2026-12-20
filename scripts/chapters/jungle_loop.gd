@@ -35,7 +35,7 @@ func _ready() -> void:
 	_build_route()
 
 func _sprint_drain() -> float:
-	var safe_start := safe.finale.origin + safe.finale.clearing_distance
+	var safe_start := safe.finale.origin + safe.finale.clearing_distance if safe.finale else 1440.0
 	return safe_sprint_drain if safe.active and -road.to_local(player.global_position).z >= safe_start else -1.0
 
 func _register(store: Checkpoints) -> void:
@@ -70,17 +70,18 @@ func _physics_process(_delta: float) -> void:
 	if port_index < 0:
 		return
 	var port: Vector3 = Layout.PORTS[port_index]
+	var along := (road.global_basis.inverse() * traveller.velocity).z
 	var from_seam := local.z - port.z
-	if from_seam >= 2.5 and traveller.velocity.z < -0.05:
+	if from_seam >= 2.5 and along < -0.05:
 		armed_port = port_index
 		northbound = false
 	if armed_port < 0 or from_seam > 0:
 		return
-	if traveller.velocity.z > 0.05:
+	if along > 0.05:
 		northbound = false
 		return
 	# Keep an armed crossing pending while a parked bike or loose object blocks the return lane.
-	northbound = northbound or traveller.velocity.z < -0.05
+	northbound = northbound or along < -0.05
 	var translation := road.global_basis * (Layout.PORTS[3] - port)
 	if not northbound or not _translation_clear(traveller, on_bike, translation):
 		return

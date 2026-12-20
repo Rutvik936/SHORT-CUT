@@ -39,7 +39,7 @@ func _ready() -> void:
 
 
 func _on_diya_lit(diya: StringName) -> void:
-	if COURTYARD_DIYAS.has(diya):
+	if not sanctuary.director.active and COURTYARD_DIYAS.has(diya):
 		courtyard_diya_lit = true
 
 
@@ -48,7 +48,7 @@ func _on_topic_completed(_topic: StringName) -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if not sanctuary.active or dismissed:
+	if sanctuary.director.active or not sanctuary.active or dismissed:
 		return
 	var player_point: Vector3 = safe.player.global_position
 	var feet: Vector3 = sanctuary.bounds.to_local(player_point)

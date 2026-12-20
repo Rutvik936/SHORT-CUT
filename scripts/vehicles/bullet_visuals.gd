@@ -30,8 +30,10 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	var in_use := bike.mode != Motorcycle.Mode.PARKED
+	var in_use := bike.mode != Motorcycle.Mode.PARKED and not bike.petrol_check and bike.is_physics_processing()
 	var steer_input := Input.get_axis("move_left", "move_right") if in_use else 0.0
+	if bike.cinematic_drive:
+		steer_input = bike.cinematic_input.x
 	var travel := bike.get_position_delta().dot(-bike.global_basis.z)
 	var spin := travel / WHEEL_RADIUS
 	front_axle.rotation.x = wrapf(front_axle.rotation.x + spin, -PI, PI)
@@ -43,7 +45,9 @@ func _physics_process(delta: float) -> void:
 	$Lean.rotation.z = move_toward($Lean.rotation.z, lean, 1.1 * delta)
 	speed_needle.basis = Basis(DIAL_AXIS.normalized(), deg_to_rad(clampf(speed * 3.6 / 160.0, 0.0, 1.0) * 284.0))
 
-	var brake := Input.get_action_strength("move_back") if riding and travel > 0.0 else 0.0
+	var brake := Input.get_action_strength("move_back") if in_use and riding and travel > 0.0 else 0.0
+	if bike.cinematic_drive:
+		brake = 0.
 	brake_lever.rotation.y = brake * -0.22
 	_brake_lens.emission_energy_multiplier = brake * 2.0
 	var light := bike.get_node_or_null("Headlight") as SpotLight3D

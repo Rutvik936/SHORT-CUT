@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/tests/urban_streetlight.tscn" id="1_streetlight"]
+
+[node name="Streetlight" instance=ExtResource("1_streetlight")]
+
+[node name="RoadLight" parent="." index="1"]
+rotation = Vector3(-1.66, 0, 0)
+light_color = Color(1, 0.64, 0.34, 1)
+light_energy = 6.9
+spot_range = 8.0
+spot_attenuation = 1.12
+spot_angle = 35.0
+spot_angle_attenuation = 1.65
+shadow_enabled = false

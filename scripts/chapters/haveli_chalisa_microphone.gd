@@ -7,8 +7,9 @@ const RELEASE := 0.30
 const HYSTERESIS := 4.0
 const BUS := &"HaveliMicrophoneCapture"
 const PREFERENCES := "user://haveli_microphone.cfg"
+const DEFAULT_SENSITIVITY := -42.0
 
-var sensitivity := -42.0
+var sensitivity := DEFAULT_SENSITIVITY
 var noise_floor := -78.0
 var calibrating := 0.0
 var attack_time := 0.0
@@ -28,7 +29,7 @@ var _device_check := 0.0
 func _ready() -> void:
 	var config := ConfigFile.new()
 	if config.load(PREFERENCES) == OK:
-		sensitivity = clampf(float(config.get_value("microphone", "sensitivity_db", -42.0)), -50.0, -26.0)
+		sensitivity = clampf(float(config.get_value("microphone", "sensitivity_db", DEFAULT_SENSITIVITY)), -50.0, -26.0)
 
 
 func set_sensitivity(db: float) -> void:

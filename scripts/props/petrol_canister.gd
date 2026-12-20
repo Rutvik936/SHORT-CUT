@@ -1,5 +1,7 @@
 extends "res://scripts/props/carryable_prop.gd"
 
+signal collected
+
 const FUEL_UNITS := 5.0
 const REFUEL_REACH := 2.5
 
@@ -16,7 +18,10 @@ func interaction_prompt() -> String:
 
 func interact(interactor: Node) -> void:
 	if pickup_enabled and not spent:
+		var held := is_carried
 		super.interact(interactor)
+		if is_carried and not held:
+			collected.emit()
 
 
 func allows_throwing() -> bool:

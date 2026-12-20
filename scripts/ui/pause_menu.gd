@@ -1,201 +1,256 @@
 class_name PauseMenu
 extends CanvasLayer
-## Reusable SHORT CUT pause menu with Recovery (Unstuck Character / Unstuck Motorcycle).
-
+## One pause owner per active production chapter. Chapters supply live objectives and restores.
 const UnstuckRecoveryScript := preload("res://scripts/systems/unstuck_recovery.gd")
+const SettingsPanel := preload("res://scripts/ui/settings_panel.gd")
+const MenuStyle := preload("res://scripts/ui/menu_style.gd")
+const QUESTIONS := {
+	"Restart Checkpoint": ["Restart checkpoint?", "Progress since your last checkpoint will be lost."],
+	"Main Menu": ["Return to main menu?", "Your current run will end."],
+	"Quit Game": ["Quit game?", "Your current run will end and the game will close."],
+}
 
+var gameplay_hud: Array = []
+var _hidden_hud: Array = []
+var encounter_mic: Callable
 var recovery: UnstuckRecoveryScript
 var can_open_cb: Callable
 var checkpoint_fallback_cb: Callable
-
-var _panel: PanelContainer
-var _root_control: Control
-var _status_label: Label
-var _unstuck_char_btn: Button
-var _unstuck_bike_btn: Button
-var _checkpoint_btn: Button
+var _can_restart: Callable
+var _objective: Callable
 var _prev_mouse_mode: Input.MouseMode = Input.MOUSE_MODE_CAPTURED
 var _owns_pause := false
-
+var _root_control := Control.new()
+var _layout := Control.new()
+var _panel := VBoxContainer.new()
+var _objective_box := VBoxContainer.new()
+var _objective_text: Label
+var _settings: SettingsPanel
+var _confirmation := VBoxContainer.new()
+var _question: Label
+var _consequence: Label
+var _cancel: Button
+var _confirm: Button
+var _origin: Button
+var _buttons: Array[Button] = []
+var _checkpoint_btn: Button
+var _hover: AudioStreamPlayer
+var _click: AudioStreamPlayer
 
 func setup(target_recovery: UnstuckRecoveryScript, can_open_callback := Callable(),
-		checkpoint_callback := Callable()) -> void:
+		checkpoint_callback := Callable(), can_restart := Callable(), objective := Callable()) -> void:
 	recovery = target_recovery
 	can_open_cb = can_open_callback
 	checkpoint_fallback_cb = checkpoint_callback
-	layer = 50
+	_can_restart = can_restart
+	_objective = objective
+	layer = 200
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_ui()
 
-
-func _unhandled_input(event: InputEvent) -> void:
+func _input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
-	var key: Key = event.physical_keycode if event.physical_keycode else event.keycode
-	if key != KEY_ESCAPE:
+	if event.physical_keycode != KEY_ESCAPE and event.keycode != KEY_ESCAPE:
 		return
 	if _owns_pause:
-		close_menu()
-		get_viewport().set_input_as_handled()
-	elif not get_tree().paused and (not can_open_cb.is_valid() or bool(can_open_cb.call())):
+		if _settings and not _settings._target.is_empty():
+			return
+		_back()
+	elif not get_tree().paused and visible and get_parent().can_process() \
+			and (not can_open_cb.is_valid() or bool(can_open_cb.call())):
 		open_menu()
-		get_viewport().set_input_as_handled()
-
+	else:
+		return
+	get_viewport().set_input_as_handled()
 
 func open_menu() -> void:
-	if _owns_pause:
+	if _owns_pause or get_tree().paused or get_tree().get_first_node_in_group(&"chapter_loading"):
 		return
 	_prev_mouse_mode = Input.mouse_mode
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_owns_pause = true
 	get_tree().paused = true
-	_refresh_buttons()
-	_status_label.text = ""
-	_checkpoint_btn.hide()
+	_checkpoint_btn.disabled = not _restart_available()
+	_checkpoint_btn.focus_mode = Control.FOCUS_NONE if _checkpoint_btn.disabled else Control.FOCUS_ALL
+	var available := _buttons.filter(func(button): return not button.disabled)
+	for i in available.size():
+		var button: Button = available[i]
+		button.focus_neighbor_top = button.get_path_to(available[i-1])
+		button.focus_neighbor_bottom = button.get_path_to(available[(i+1)%available.size()])
+		button.focus_previous = button.focus_neighbor_top
+		button.focus_next = button.focus_neighbor_bottom
+	_objective_text.text = str(_objective.call()).strip_edges() if _objective.is_valid() else ""
+	_objective_box.visible = not _objective_text.text.is_empty()
+	_hide_hud()
+	_confirmation.hide()
 	_panel.show()
+	_layout.show()
 	_root_control.show()
+	_resize()
+	_focus(_buttons[0])
 
+func _hide_hud() -> void:
+	for item in gameplay_hud:
+		if is_instance_valid(item) and item.visible:
+			_hidden_hud.append(item)
+			item.hide()
+
+
+func _restore_hud() -> void:
+	for item in _hidden_hud:
+		if is_instance_valid(item):
+			item.show()
+	_hidden_hud.clear()
+
+
+func _restart_available() -> bool:
+	return checkpoint_fallback_cb.is_valid() and _can_restart.is_valid() and bool(_can_restart.call())
+
+func _focus(button: Button) -> void:
+	button.grab_focus()
+	_hover.stop()
 
 func close_menu() -> void:
 	if not _owns_pause:
 		return
 	_owns_pause = false
-	_panel.hide()
+	_restore_hud()
+	_remove_settings()
 	_root_control.hide()
 	get_tree().paused = false
 	Input.mouse_mode = _prev_mouse_mode
 
+func _exit_tree() -> void:
+	if _owns_pause:
+		get_tree().paused = false
+		Input.mouse_mode = _prev_mouse_mode
 
-func _refresh_buttons() -> void:
-	var allowed := recovery != null and recovery.is_recovery_allowed()
-	_unstuck_char_btn.disabled = not allowed
-	_unstuck_bike_btn.disabled = not allowed
-	if not allowed:
-		_status_label.text = "Recovery unavailable during active scene."
-
-
-func _on_unstuck_character() -> void:
-	if recovery == null:
-		return
-	var res := recovery.recover_character()
-	if res.get("ok", false):
+func _back() -> void:
+	if not _settings and not _confirmation.visible:
 		close_menu()
-	else:
-		_status_label.text = str(res.get("message", "Recovery failed."))
-		_checkpoint_btn.visible = bool(res.get("offer_checkpoint", false))
-
-
-func _on_unstuck_motorcycle() -> void:
-	if recovery == null:
 		return
-	var res := recovery.recover_motorcycle()
-	if res.get("ok", false):
-		close_menu()
-	else:
-		_status_label.text = str(res.get("message", "Recovery failed."))
-		_checkpoint_btn.visible = bool(res.get("offer_checkpoint", false))
+	_remove_settings()
+	_confirmation.hide()
+	_panel.show()
+	_layout.show()
+	_focus(_origin)
 
+func _remove_settings() -> void:
+	if _settings:
+		_settings.hide()
+		_settings.queue_free()
+		_settings = null
 
-func _on_restore_checkpoint() -> void:
-	if checkpoint_fallback_cb.is_valid():
-		checkpoint_fallback_cb.call()
-	close_menu()
+func _open_settings() -> void:
+	_origin = _buttons[2]
+	_layout.hide()
+	_settings = SettingsPanel.new()
+	_settings.recovery = recovery
+	if encounter_mic.is_valid():
+		_settings.encounter_mic = encounter_mic.call()
+	_settings.recovered.connect(close_menu)
+	_settings.back_requested.connect(_back)
+	_root_control.add_child(_settings)
+	_settings.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
+func _ask(button: Button) -> void:
+	_origin = button
+	_panel.hide()
+	_question.text = QUESTIONS[button.text][0]
+	_consequence.text = QUESTIONS[button.text][1]
+	_confirm.text = button.text
+	_confirmation.show()
+	_focus(_cancel)
 
-func _on_main_menu() -> void:
-	close_menu()
-	get_tree().change_scene_to_file("res://scenes/ui/main_menu.tscn")
-
+func _accept() -> void:
+	match _origin.text:
+		"Restart Checkpoint":
+			# The restore callback owns the new HUD state.
+			_restore_hud()
+			if not _restart_available() or is_same(checkpoint_fallback_cb.call(), false):
+				_hide_hud()
+				_consequence.text = "Checkpoint unavailable. Press Esc to go back."
+				_focus(_cancel)
+				return
+			close_menu()
+		"Main Menu":
+			close_menu()
+			get_tree().change_scene_to_file("res://scenes/ui/main_menu.tscn")
+		"Quit Game":
+			get_tree().quit()
 
 func _build_ui() -> void:
-	_root_control = Control.new()
-	_root_control.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_root_control.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root_control.name = "PauseOverlay"
+	_root_control.theme = MenuStyle.theme()
 	add_child(_root_control)
-	var root := _root_control
-
-	var dimmer := ColorRect.new()
-	dimmer.color = Color(0.0, 0.0, 0.0, 0.45)
-	dimmer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	dimmer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(dimmer)
-
-	_panel = PanelContainer.new()
+	_root_control.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_hover = MenuStyle.sound(self,MenuStyle.HOVER,-21.)
+	_click = MenuStyle.sound(self,MenuStyle.CLICK,-16.)
+	MenuStyle.shade(_root_control)
+	_root_control.add_child(_layout)
 	_panel.name = "PausePanel"
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.03, 0.035, 0.045, 0.94)
-	style.border_color = Color(0.82, 0.84, 0.88, 0.35)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(10)
-	style.content_margin_left = 26.0
-	style.content_margin_right = 26.0
-	style.content_margin_top = 22.0
-	style.content_margin_bottom = 22.0
-	_panel.add_theme_stylebox_override("panel", style)
-	_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_panel.offset_left = -210
-	_panel.offset_top = -205
-	_panel.offset_right = 210
-	_panel.offset_bottom = 205
-	root.add_child(_panel)
-
-	var stack := VBoxContainer.new()
-	stack.add_theme_constant_override("separation", 10)
-	_panel.add_child(stack)
-
-	var title := Label.new()
-	title.text = "PAUSED"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 24)
-	stack.add_child(title)
-
-	var resume_btn := Button.new()
-	resume_btn.text = "Resume"
-	resume_btn.custom_minimum_size.y = 40.0
-	resume_btn.pressed.connect(close_menu)
-	stack.add_child(resume_btn)
-
-	stack.add_child(HSeparator.new())
-	var rec_title := Label.new()
-	rec_title.text = "RECOVERY"
-	rec_title.add_theme_font_size_override("font_size", 13)
-	rec_title.add_theme_color_override("font_color", Color(0.76, 0.80, 0.86))
-	stack.add_child(rec_title)
-
-	_unstuck_char_btn = Button.new()
-	_unstuck_char_btn.name = "UnstuckCharacter"
-	_unstuck_char_btn.text = "Unstuck Character"
-	_unstuck_char_btn.custom_minimum_size.y = 38.0
-	_unstuck_char_btn.pressed.connect(_on_unstuck_character)
-	stack.add_child(_unstuck_char_btn)
-
-	_unstuck_bike_btn = Button.new()
-	_unstuck_bike_btn.name = "UnstuckMotorcycle"
-	_unstuck_bike_btn.text = "Unstuck Motorcycle"
-	_unstuck_bike_btn.custom_minimum_size.y = 38.0
-	_unstuck_bike_btn.pressed.connect(_on_unstuck_motorcycle)
-	stack.add_child(_unstuck_bike_btn)
-
-	_checkpoint_btn = Button.new()
+	_layout.add_child(_panel)
+	_panel.position = Vector2(70,99)
+	_panel.size.x = 450
+	_panel.add_theme_constant_override("separation",8)
+	MenuStyle.logo(_panel)
+	var title := MenuStyle.label(_panel,"PAUSED",62,true)
+	title.custom_minimum_size.y = 88
+	for caption in ["Resume Game","Restart Checkpoint","Settings","Main Menu","Quit Game"]:
+		var button := MenuStyle.action(_panel,caption,60,27,_hover,_click)
+		_buttons.append(button)
+		if caption == "Resume Game":
+			button.pressed.connect(close_menu)
+		elif caption == "Settings":
+			button.pressed.connect(_open_settings)
+		else:
+			button.pressed.connect(_ask.bind(button))
+	_checkpoint_btn = _buttons[1]
 	_checkpoint_btn.name = "RestoreCheckpoint"
-	_checkpoint_btn.text = "Restore Last Checkpoint"
-	_checkpoint_btn.custom_minimum_size.y = 36.0
-	_checkpoint_btn.pressed.connect(_on_restore_checkpoint)
-	_checkpoint_btn.hide()
-	stack.add_child(_checkpoint_btn)
-
-	_status_label = Label.new()
-	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_status_label.add_theme_font_size_override("font_size", 13)
-	_status_label.add_theme_color_override("font_color", Color(0.96, 0.78, 0.42))
-	stack.add_child(_status_label)
-
-	stack.add_child(HSeparator.new())
-	var menu_btn := Button.new()
-	menu_btn.text = "Main Menu"
-	menu_btn.custom_minimum_size.y = 38.0
-	menu_btn.pressed.connect(_on_main_menu)
-	stack.add_child(menu_btn)
-
-	_panel.hide()
+	_layout.add_child(_objective_box)
+	_objective_box.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_objective_box.offset_left = -496
+	_objective_box.offset_right = -70
+	_objective_box.offset_top = 64
+	_objective_box.add_theme_constant_override("separation",7)
+	var heading := MenuStyle.label(_objective_box,"CURRENT OBJECTIVE",14)
+	heading.add_theme_color_override("font_color",Color("#d3cbb6"))
+	_objective_text = MenuStyle.label(_objective_box,"",23,true)
+	_objective_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	for line in [heading,_objective_text]:
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		line.add_theme_color_override("font_shadow_color",Color.BLACK)
+		line.add_theme_constant_override("shadow_outline_size",4)
+	var back := MenuStyle.back_hint(_layout)
+	back.name = "Back"
+	back.focus_mode = Control.FOCUS_NONE
+	back.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	back.offset_left = 64
+	back.offset_top = -78
+	back.pressed.connect(_back)
+	_layout.add_child(_confirmation)
+	_confirmation.position = Vector2(70,189)
+	_confirmation.size.x = 490
+	_confirmation.add_theme_constant_override("separation",10)
+	MenuStyle.logo(_confirmation)
+	_question = MenuStyle.label(_confirmation,"",40,true)
+	_consequence = MenuStyle.label(_confirmation,"",17)
+	_consequence.custom_minimum_size.y = 56
+	_consequence.add_theme_color_override("font_color",MenuStyle.MUTED)
+	_cancel = MenuStyle.action(_confirmation,"Cancel",58,25,_hover,_click)
+	_confirm = MenuStyle.action(_confirmation,"",58,25,_hover,_click)
+	_cancel.pressed.connect(_back)
+	_confirm.pressed.connect(_accept)
+	_confirmation.hide()
 	_root_control.hide()
+	_root_control.resized.connect(_resize)
+
+func _resize() -> void:
+	var viewport := _root_control.size
+	if viewport.x <= 0. or viewport.y <= 0.: return
+	var factor := minf(viewport.x / 1280., viewport.y / 720.)
+	_layout.scale = Vector2.ONE * factor
+	_layout.size = viewport / factor
+	_panel.position.y = (_layout.size.y - 720.) * .5 + 99.
+	_confirmation.position.y = (_layout.size.y - 720.) * .5 + 189.

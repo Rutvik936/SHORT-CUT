@@ -293,24 +293,30 @@ func _on_contact(body: Object) -> void:
 func _tick_lift(delta: float) -> void:
 	if not bike.fallen:
 		return
+	var progress := advance_lift(delta, lift_time)
+	lift_time = progress.elapsed
+	jungle.opening.objective.text = progress.hint
+	if progress.done:
+		lifted = true
+		jungle.opening.objective.text = "Motorcycle upright · Mount, restart and ride around the right end"
+
+
+## The pursuit and the post-victory route own separate hold progress.
+func advance_lift(delta: float, elapsed: float) -> Dictionary:
+	if not bike.fallen:
+		return {"elapsed": 0.0, "done": false, "hint": ""}
 	var interactor = jungle.opening.interaction
 	if interactor.is_hiding() or interactor.carried_prop != null or interactor._target() != bike or not Input.is_action_pressed("interact"):
-		lift_time = 0
-		jungle.opening.objective.text = "Motorcycle down · Aim at it and hold E to lift"
-		return
+		return {"elapsed": 0.0, "done": false, "hint": "Motorcycle down · Aim at it and hold E to lift"}
 	if state.meter_value(&"stamina") < lift_cost:
-		lift_time = 0
-		jungle.opening.objective.text = "Catch your breath · Lifting needs %.0f stamina" % lift_cost
-		return
-	lift_time += delta
-	jungle.opening.objective.text = "Lifting · %d%%" % mini(100, roundi(100 * lift_time / lift_seconds))
-	if lift_time >= lift_seconds - 0.00001:
+		return {"elapsed": 0.0, "done": false, "hint": "Catch your breath · Lifting needs %.0f stamina" % lift_cost}
+	elapsed += delta
+	if elapsed >= lift_seconds - 0.00001:
 		state.change_meter(&"stamina", -lift_cost)
 		bike.fallen = false
 		bike.get_node("Visuals").rotation.z = 0
-		lifted = true
-		lift_time = 0
-		jungle.opening.objective.text = "Motorcycle upright · Mount, restart and ride around the right end"
+		return {"elapsed": 0.0, "done": true, "hint": ""}
+	return {"elapsed": elapsed, "done": false, "hint": "Lifting · %d%%" % mini(100, roundi(100 * elapsed / lift_seconds))}
 
 func _finish() -> void:
 	complete = true

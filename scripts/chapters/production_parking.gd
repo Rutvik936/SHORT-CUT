@@ -1,28 +1,46 @@
 extends Node3D
 """Production New Game parking flow using the approved parking and urban scene."""
 
+signal incoming_started
+signal conversation_finished
+
 const TrafficControllerScript := preload("res://scripts/traffic/traffic_controller.gd")
 const AccidentEventScript := preload("res://scripts/traffic/accident_event.gd")
+const RearImpactScript := preload("res://scripts/traffic/stage_c_rear_impact.gd")
 const StageDJunctionScript := preload("res://scripts/traffic/stage_d_junction.gd")
 const UnstuckRecoveryScript := preload("res://scripts/systems/unstuck_recovery.gd")
 const PauseMenuScript := preload("res://scripts/ui/pause_menu.gd")
 const DevSpectatorScript := preload("res://scripts/systems/dev_spectator_camera.gd")
+const ChapterLoader := preload("res://scripts/ui/parking_loading_screen.gd")
+const TAPRI_CHAPTER := "res://scenes/chapters/production_tapri_road.tscn"
+const TAPRI_LOADING_ART := "res://assets/ui/loading/tapri_loading.png"
+const FOOTPATH_BARRIER_LAYER := 524288
 
 enum CallState { WAITING, RINGING, DECISION, MISSED, MESSAGES, CALLBACK, CONVERSATION, COMPLETE }
 
 const PHONE_RING := "res://assets/audio/phone_ringtone.wav"
 const PHONE_NOTICE := "res://assets/audio/phone_notification.wav"
-const INITIAL_RING_SECONDS := 4.0
-const DECISION_SECONDS := 6.0
+const Phone := preload("res://scripts/player/parking_phone.gd")
+const Display := preload("res://scripts/ui/call_display.gd")
+const IRRITATED := "Arey yaar, yeh hamesha phone karti hai."
+const DECISION_SECONDS := 15.0
+const CHOICE_FADE := .4
 const CALLBACK_DELAY_SECONDS := 2.2
 const MESSAGE_TEXT := ["Called you", "Abe gadhe !!!!", "Phone utha", "Mummy ki tabyat bahot kharab hogai hai"]
 const MESSAGE_GAPS := [0.7, 1.2, 1.8]
-const EMERGENCY := "Shit! Maa ko kya hua?\nMaa Jyada serious hai kya ?!!"
+const CallComic := preload("res://scripts/ui/sister_call_comic.gd")
 const EAST_TURNBACK_LINE := "Meri ma bimar hai, mai samai barbaad nahi kar sakta."
 const BARRIER_HINGE := Vector3(-2.85, 1.02, 9.65)
 const BARRIER_OPEN_DEGREES := 85.0
-const TRAFFIC_ENTRY_X := -100.0
-const STAGE_B_EXIT_X := -326.0
+const TRAFFIC_ENTRY_X := -96.60
+
+var call_film: CallComic
+var phone := Phone.new()
+var speech := AudioStreamPlayer.new()
+var objective := Label.new()
+var _prompt_visible := true
+var _ring_at := 0
+var _paused_at := 0
 
 @onready var environment = $ApprovedParkingAndUrban
 @onready var player: CharacterBody3D = $ApprovedParkingAndUrban/Player
@@ -44,7 +62,7 @@ var exit_reminder_shown := false
 var east_turnback_shown_usec := -10000000
 var east_turnback_clear_timer: Timer
 var traffic: TrafficControllerScript
-var accident: AccidentEventScript
+var accident: RearImpactScript
 var stage_d: StageDJunctionScript
 var _traffic_checkpoint_saved := false
 var _traffic_checkpoint := {}
@@ -53,6 +71,8 @@ var _accident_completed := false
 var _reaction_clear_timer: Timer
 var urban_fuel_locked := true
 var recovery: UnstuckRecoveryScript
+var _tapri_loading := false
+var _bus_dispatched := false
 var pause_menu: PauseMenuScript
 var callback_enabled_at_usec := 0
 var hud: CanvasLayer
@@ -73,6 +93,10 @@ var message_scroll_tween: Tween
 
 
 func _ready() -> void:
+	player.collision_mask |= FOOTPATH_BARRIER_LAYER
+	bike.collision_mask |= FOOTPATH_BARRIER_LAYER
+	$TapriRoadTransition.body_entered.connect(_on_tapri_crossed)
+	$BusDispatchTrigger.body_entered.connect(_on_bus_crossed)
 	set_process(true)
 	set_process_unhandled_key_input(true)
 	phase_timer = _timer("PhonePhaseTimer", _on_phase_timeout)
@@ -81,6 +105,8 @@ func _ready() -> void:
 	east_turnback_clear_timer = _timer("EastTurnbackClearTimer", _on_east_turnback_timeout)
 	_reaction_clear_timer = _timer("TrafficReactionClearTimer", _on_reaction_timeout)
 	_build_hud()
+	speech.bus = &"Dialogue"
+	add_child(speech)
 	ring = AudioStreamPlayer.new()
 	ring.name = "SisterRingtone"
 	ring.stream = load(PHONE_RING) as AudioStream
@@ -109,16 +135,16 @@ func _ready() -> void:
 	traffic = TrafficControllerScript.new()
 	traffic.name = "StageBTraffic"
 	add_child(traffic)
-	traffic.setup(bike, bike.run_state)
-	accident = AccidentEventScript.new()
-	accident.name = "StageCAccident"
-	add_child(accident)
-	accident.setup(bike, player, bike.run_state, traffic, _set_subtitle, false)
+	traffic.setup(bike, bike.run_state, -1, true, true)
+	accident = $StageCAccident
+	accident.setup(bike, player, bike.run_state, null, _set_subtitle, false, $StageCFrontage, false)
+	accident.prepare_movie($StageCWestboundTrigger, [hud, status_hud, player.interaction.get_node("HUD")])
 	accident.accident_completed.connect(_on_accident_completed)
-	stage_d = StageDJunctionScript.new()
-	stage_d.name = "StageDJunction"
-	add_child(stage_d)
+	add_child(preload("res://scripts/player/rutvik_breathing.gd").new())
+	stage_d = $StageDJunction
 	stage_d.setup(bike, player, _on_traffic_reaction)
+	$CityRide.setup(self)
+	$CityAudio.setup(self)
 	if bike.run_state != null and not bike.run_state.dialogue_requested.is_connected(_on_traffic_reaction):
 		bike.run_state.dialogue_requested.connect(_on_traffic_reaction)
 	set_story_fuel_enabled(false)
@@ -135,23 +161,82 @@ func _ready() -> void:
 	pause_menu = PauseMenuScript.new()
 	pause_menu.name = "PauseMenu"
 	add_child(pause_menu)
-	pause_menu.setup(recovery, func() -> bool: return true, restore_traffic_checkpoint)
+	pause_menu.gameplay_hud = [hud, status_hud, player.interaction.get_node("HUD")]
+	pause_menu.setup(recovery, func() -> bool: return not _tapri_loading,
+			restore_traffic_checkpoint, _can_restore_traffic, _pause_objective)
 	if OS.is_debug_build() and not OS.has_feature("release"):
 		var spec := DevSpectatorScript.new()
 		spec.name = "DevSpectatorCamera"
 		add_child(spec)
 		spec.setup(player, bike)
+	var loader := get_tree().get_first_node_in_group(&"chapter_loading")
+	if loader != null and not loader.loading_finished:
+		# The route warms up under the loading art. Keep movement and look
+		# locked until its last fade yields the view to the player.
+		player.encounter_motion_locked = true
+		player.set_process_unhandled_input(false)
+		await loader.finished
+		player.encounter_motion_locked = false
+		player.set_process_unhandled_input(true)
+	# Delta can clamp during first-frame uploads. Count two real playable seconds.
+	_ring_at = Time.get_ticks_msec() + 2000
+
+
+func _notification(what: int) -> void:
+	if _ring_at == 0:
+		return
+	if what == NOTIFICATION_PAUSED:
+		_paused_at = Time.get_ticks_msec()
+	elif what == NOTIFICATION_UNPAUSED and _paused_at:
+		_ring_at += Time.get_ticks_msec() - _paused_at
+		_paused_at = 0
+
+
+func _on_tapri_crossed(body: Node3D) -> void:
+	if _tapri_loading or not _is_active_traveler(body):
+		return
+	_tapri_loading = true
+	_begin_tapri_loading.call_deferred()
+
+
+func _begin_tapri_loading() -> void:
+	var run_snapshot: Dictionary = bike.run_state.snapshot()
+	var bike_snapshot: Dictionary = bike.capture_checkpoint()
+	var loader := ChapterLoader.new()
+	loader.name = "TapriChapterLoadingScreen"
+	get_tree().root.add_child(loader)
+	loader.failed.connect(func(_message: String) -> void: _tapri_loading = false, CONNECT_ONE_SHOT)
+	loader.begin(TAPRI_CHAPTER, _tapri_setup(run_snapshot, bike_snapshot), TAPRI_LOADING_ART)
+
+
+static func _tapri_setup(run_snapshot: Dictionary, bike_snapshot: Dictionary) -> Callable:
+	return func(chapter: Node) -> void:
+		var arrival: Marker3D = chapter.get_node("ShortcutTapri/NightRoad/Arrival")
+		chapter.enter_tapri_from_urban(run_snapshot, bike_snapshot, arrival.global_position)
+
+
+func _on_bus_crossed(body: Node3D) -> void:
+	if _bus_dispatched or traffic == null or not _is_active_traveler(body):
+		return
+	_bus_dispatched = true
+	traffic.queue_event_bus($EventBusSpawn.global_position)
+
+
+func _is_active_traveler(body: Node3D) -> bool:
+	return body == (player if bike.mode == bike.Mode.PARKED else bike)
 
 
 func _process(_delta: float) -> void:
+	if _ring_at and Time.get_ticks_msec() >= _ring_at:
+		_start_incoming_call()
 	if call_state == CallState.DECISION:
-		choice_timer.value = 100.0 * phase_timer.time_left / 15.0
+		choice_timer.value = 100.0 * phase_timer.time_left / DECISION_SECONDS
 	_check_departure_attempt()
 	_check_east_turnback()
 	_check_traffic_checkpoints()
-	if call_state == CallState.WAITING \
-			and player.global_position.distance_to(bike.global_position) <= 3.5:
-		_start_incoming_call()
+	objective.visible = not message_window.visible and call_state not in [CallState.COMPLETE, CallState.CONVERSATION]
+	if objective.visible:
+		objective.text = _pause_objective()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -181,24 +266,53 @@ func choose_call(answer: bool) -> void:
 
 
 func _start_incoming_call() -> void:
+	if call_state != CallState.WAITING:
+		return
+	_ring_at = 0
 	call_state = CallState.RINGING
-	_show_incoming(true)
-	_set_subtitle("Kitna phone karti hai yaar!")
+	_prompt_visible = player.interaction.prompt.visible
+	player.interaction.punch_blocked = true
+	player.interaction.prompt.hide()
 	ring.play()
-	phase_timer.start(INITIAL_RING_SECONDS)
+	phone.raise_phone()
+	incoming_started.emit()
+	await phone.motion.finished
+	await _speak(IRRITATED, preload("res://assets/parking_call/didi.res"))
+	await _fade_choices(true)
+	call_state = CallState.DECISION
+	for button in choice_box.get_children():
+		button.disabled = false
+	phase_timer.start(DECISION_SECONDS)
+
+
+func _speak(line: String, clip: AudioStream) -> void:
+	speech.stream = clip
+	_set_subtitle(line)
+	speech.play()
+	await speech.finished
+	await create_tween().tween_property(subtitle_panel, "modulate:a", 0., .19).finished
+	_set_subtitle("")
+
+
+func _fade_choices(reveal: bool) -> void:
+	var tween := create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+	for button in choice_box.get_children():
+		button.disabled = true
+	for item in [choice_box, choice_timer]:
+		if reveal:
+			choice_timer.value = 100.
+			item.modulate.a = 0.
+			item.show()
+		tween.tween_property(item, "modulate:a", 1. if reveal else 0., CHOICE_FADE if reveal else .19)
+	await tween.finished
+	if not reveal:
+		choice_box.hide()
+		choice_timer.hide()
 
 
 func _on_phase_timeout() -> void:
-	match call_state:
-		CallState.RINGING:
-			_set_subtitle("")
-			call_state = CallState.DECISION
-			choice_box.show()
-			choice_timer.value = 100.0
-			choice_timer.show()
-			phase_timer.start(DECISION_SECONDS)
-		CallState.DECISION:
-			_end_unanswered_call()
+	if call_state == CallState.DECISION:
+		_end_unanswered_call()
 
 
 func _answer_call() -> void:
@@ -207,20 +321,23 @@ func _answer_call() -> void:
 	phase_timer.stop()
 	_stop_ringtone()
 	call_state = CallState.CONVERSATION
-	choice_box.hide()
-	choice_timer.hide()
+	_fade_choices(false)
+	phone.answer()
 	_show_incoming(true, "Calling…")
 	conversation_timer.start(0.7)
 
 
 func _end_unanswered_call() -> void:
-	if call_state not in [CallState.RINGING, CallState.DECISION]:
+	if call_state != CallState.DECISION:
 		return
 	phase_timer.stop()
 	_stop_ringtone()
 	call_state = CallState.MISSED
-	choice_box.hide()
-	choice_timer.hide()
+	_fade_choices(false)
+	phone.decline()
+	phone.motion.finished.connect(func():
+		player.interaction.punch_blocked = false
+		player.interaction.prompt.visible = _prompt_visible, CONNECT_ONE_SHOT)
 	_show_incoming(false)
 	call_state = CallState.MESSAGES
 	message_index = 0
@@ -257,23 +374,49 @@ func _start_callback() -> void:
 		return
 	call_state = CallState.CONVERSATION
 	callback_prompt.hide()
+	_set_subtitle("")
+	_prompt_visible = player.interaction.prompt.visible
+	player.interaction.punch_blocked = true
+	player.interaction.prompt.hide()
+	phone.raise_phone(true)
+	await phone.motion.finished
+	phone.answer(true)
 	_show_incoming(true, "Calling…")
 	conversation_timer.start(0.7)
 
 
 func _on_conversation_timer() -> void:
-	if call_state != CallState.CONVERSATION:
+	if call_state != CallState.CONVERSATION or call_film != null:
 		return
-	if incoming_label.text.ends_with("Calling…"):
-		incoming_label.text = "Sister  ·  Connected"
-		_set_subtitle(EMERGENCY)
-		conversation_timer.start(8.0)
-	else:
-		call_state = CallState.COMPLETE
-		_show_incoming(false)
-		_hide_messages()
-		_set_subtitle("")
-		_set_departure_barrier_open(true)
+	call_film = CallComic.new()
+	if phone.visible:
+		await phone.motion.finished
+	var controls := [player, player.interaction, bike]
+	var active := controls.map(func(node): return node.is_physics_processing())
+	var accepts_input := player.is_processing_unhandled_input()
+	player.set_process_unhandled_input(false)
+	for node in controls:
+		node.set_physics_process(false)
+	_show_incoming(false)
+	_hide_messages()
+	notice.stop()
+	call_film.name = "SisterEmergency"
+	hud_root.add_child(call_film)
+	await call_film.play($ParkingDirector.timing)
+	call_film.queue_free()
+	call_film = null
+	call_state = CallState.COMPLETE
+	player.interaction.punch_blocked = false
+	player.interaction.prompt.visible = _prompt_visible
+	for i in controls.size():
+		controls[i].set_physics_process(active[i])
+	player.set_process_unhandled_input(accepts_input)
+	_set_departure_barrier_open(true)
+	_show_incoming(true, "₹20,000 sent")
+	conversation_finished.emit()
+	var payment := create_tween()
+	payment.tween_interval(3.0)
+	payment.tween_callback(_show_incoming.bind(false))
 
 
 func _check_departure_attempt() -> void:
@@ -294,7 +437,7 @@ func _show_exit_reminder() -> void:
 
 
 func _check_east_turnback() -> void:
-	if call_state in [CallState.RINGING, CallState.CONVERSATION]:
+	if call_state in [CallState.RINGING, CallState.DECISION, CallState.CONVERSATION]:
 		return
 	var active_pos: Vector3 = bike.global_position if player.global_position.distance_to(bike.global_position) < 1.2 else player.global_position
 	if active_pos.x < 16.5 or active_pos.z < 10.0 or active_pos.z > 22.0:
@@ -324,14 +467,30 @@ func _check_traffic_checkpoints() -> void:
 			"bike": bike.capture_checkpoint(),
 			"health": bike.run_state.meter_value(&"health") if bike.run_state != null else 100.0,
 		}
-	if not _stage_c_activated and not _accident_completed and bx <= STAGE_B_EXIT_X:
+	if accident != null and accident.started:
 		_stage_c_activated = true
-		if accident != null:
-			accident.activate()
+
+
+func _pause_objective() -> String:
+	match call_state:
+		CallState.WAITING: return "Reach your motorcycle."
+		CallState.RINGING, CallState.DECISION: return "Answer your sister’s call."
+		CallState.MISSED, CallState.MESSAGES, CallState.CALLBACK: return "Call your sister back."
+		CallState.CONVERSATION: return "Speak with your sister."
+	if _accident_completed:
+		return "Ride towards the junction."
+	if _traffic_checkpoint_saved:
+		return "Find a way through the traffic."
+	return "Leave the parking area and follow the road."
+
+
+func _can_restore_traffic() -> bool:
+	return _traffic_checkpoint_saved and _traffic_checkpoint.has("bike") and _traffic_checkpoint.has("health") \
+			and (accident == null or not accident.cinematic_active)
 
 
 func restore_traffic_checkpoint() -> void:
-	if not _traffic_checkpoint_saved or _traffic_checkpoint.is_empty():
+	if not _can_restore_traffic():
 		return
 	if player != null and player.interaction != null and player.interaction.has_vehicle():
 		player.interaction.detach_for_checkpoint()
@@ -342,8 +501,6 @@ func restore_traffic_checkpoint() -> void:
 		bike.run_state.change_meter(&"health", target_hp - cur_hp)
 	if traffic != null:
 		traffic.reset_traffic()
-	if not _accident_completed:
-		_stage_c_activated = false
 	if urban_fuel_locked:
 		set_story_fuel_enabled(false)
 
@@ -360,27 +517,19 @@ func set_story_fuel_enabled(enabled: bool) -> void:
 func _can_use_recovery() -> bool:
 	if call_state == CallState.CONVERSATION:
 		return false
-	if accident != null and accident.state in [
-		AccidentEventScript.State.TURNING_LEFT,
-		AccidentEventScript.State.IMPACT_STOP,
-		AccidentEventScript.State.DIALOGUE,
-		AccidentEventScript.State.KARMA_INTRO,
-		AccidentEventScript.State.CHOICE_WAIT,
-		AccidentEventScript.State.IGNORE_CLEAR,
-		AccidentEventScript.State.CONFRONT,
-	]:
+	if accident != null and (accident.cinematic_active or accident.state == AccidentEventScript.State.CHOICE_WAIT):
 		return false
 	return true
 
 
 func _ensure_world_loaded(pos: Vector3) -> bool:
-	return pos.x >= -705.0 and pos.x <= 17.5 and pos.z >= -20.0 and pos.z <= 62.0
+	return pos.x >= -705.0 + TrafficControllerScript.URBAN_ROAD_SHIFT and pos.x <= 17.5 and pos.z >= -20.0 and pos.z <= 62.0
 
 
 func _is_recovery_boundary_valid(pos: Vector3, _kind: StringName) -> bool:
 	if call_state != CallState.COMPLETE and pos.z > 9.3:
 		return false
-	if not _accident_completed and pos.x < -335.0:
+	if not _accident_completed and (accident == null or not accident.cinematic_finished) and pos.x < -335.0 + TrafficControllerScript.URBAN_ROAD_SHIFT:
 		return false
 	return true
 
@@ -390,7 +539,7 @@ func _on_accident_completed(_branch: StringName) -> void:
 
 
 func _on_traffic_reaction(line: String) -> void:
-	if call_state in [CallState.RINGING, CallState.CONVERSATION]:
+	if call_state in [CallState.RINGING, CallState.DECISION, CallState.CONVERSATION]:
 		return
 	if accident != null and accident.state != AccidentEventScript.State.IDLE and accident.state != AccidentEventScript.State.COMPLETE:
 		return
@@ -400,7 +549,7 @@ func _on_traffic_reaction(line: String) -> void:
 
 func _on_reaction_timeout() -> void:
 	if accident == null or accident.state in [AccidentEventScript.State.IDLE, AccidentEventScript.State.COMPLETE]:
-		if subtitle_label.text != EAST_TURNBACK_LINE and subtitle_label.text != EMERGENCY:
+		if subtitle_label.text != EAST_TURNBACK_LINE:
 			_set_subtitle("")
 
 
@@ -429,7 +578,7 @@ func _show_incoming(visible: bool, status := "Incoming call") -> void:
 		incoming_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		incoming_tween.tween_property(incoming_card, "modulate:a", 0.0, 0.3)
 		incoming_tween.finished.connect(func() -> void:
-			if call_state != CallState.RINGING and call_state != CallState.DECISION and call_state != CallState.CONVERSATION:
+			if call_state != CallState.RINGING and call_state != CallState.DECISION:
 				incoming_card.hide())
 
 
@@ -442,7 +591,7 @@ func _hide_messages() -> void:
 	message_window_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	message_window_tween.tween_property(message_window, "modulate:a", 0.0, 0.3)
 	message_window_tween.finished.connect(func() -> void:
-		if call_state == CallState.COMPLETE:
+		if call_state in [CallState.COMPLETE, CallState.CONVERSATION]:
 			message_window.hide())
 
 
@@ -458,7 +607,8 @@ func _stop_ringtone() -> void:
 
 func _set_subtitle(text: String) -> void:
 	subtitle_label.text = text
-	subtitle_panel.visible = not text.is_empty()
+	subtitle_panel.modulate.a = 1.
+	subtitle_panel.visible = not text.is_empty() and get_node("/root/InterfaceSettings").values.subtitles
 
 
 func _add_message(_sender: String, message: String) -> void:
@@ -549,6 +699,14 @@ func _build_hud() -> void:
 	hud_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
+	hud_root.add_child(phone)
+	objective.name = "ParkingObjective"
+	hud_root.add_child(objective)
+	objective.position = Vector2(32,32)
+	objective.add_theme_font_size_override("font_size",18)
+	objective.add_theme_constant_override("outline_size",5)
+	objective.add_theme_color_override("font_outline_color",Color(0,0,0,.68))
+	objective.add_theme_color_override("font_color",Color("eeeae1"))
 	message_window = PanelContainer.new()
 	message_window.name = "SisterMessages"
 	message_window.custom_minimum_size = Vector2(350.0, 370.0)
@@ -623,9 +781,11 @@ func _build_hud() -> void:
 	subtitle_panel.add_theme_stylebox_override("panel", _subtitle_style())
 	hud_root.add_child(subtitle_panel)
 	subtitle_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	subtitle_panel.offset_left = 180
+	subtitle_panel.offset_left = 0
+	subtitle_panel.anchor_left = .17
 	subtitle_panel.offset_top = -100
-	subtitle_panel.offset_right = -180
+	subtitle_panel.offset_right = 0
+	subtitle_panel.anchor_right = .83
 	subtitle_panel.offset_bottom = -40
 	subtitle_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	subtitle_label = Label.new()
@@ -643,14 +803,27 @@ func _build_hud() -> void:
 	choice_box.add_theme_constant_override("separation", 16)
 	hud_root.add_child(choice_box)
 	choice_box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	choice_box.offset_left = -180
+	choice_box.offset_left = -210
 	choice_box.offset_top = -173
-	choice_box.offset_right = 180
+	choice_box.offset_right = 210
 	choice_box.offset_bottom = -120
-	for action in [{"label": "[1] Pick up", "answer": true}, {"label": "[2] Ignore", "answer": false}]:
+	for action in [{"label": "[1] Pick Up", "answer": true}, {"label": "[2] Ignore", "answer": false}]:
 		var button := Button.new()
 		button.text = action.label
-		button.custom_minimum_size = Vector2(160, 48)
+		button.custom_minimum_size = Vector2(202, 48)
+		button.focus_mode = Control.FOCUS_NONE
+		button.add_theme_font_size_override("font_size",20)
+		var tint := Display.ACCEPT if action.answer else Display.DECLINE
+		for state in ["normal","disabled","hover","pressed"]:
+			var style := StyleBoxFlat.new()
+			style.bg_color = Color(.018,.022,.024,.70 if state == "hover" else .53)
+			style.set_corner_radius_all(3)
+			style.content_margin_left = 28
+			button.add_theme_stylebox_override(state, style)
+		button.add_theme_color_override("font_disabled_color", Color("f3f1ed"))
+		button.add_theme_color_override("font_color", Color("f3f1ed"))
+		button.add_theme_color_override("font_hover_color", tint)
+		button.draw.connect(func(): Display.handset(button,Vector2(35,button.size.y*.5),12,action.answer,tint))
 		button.pressed.connect(choose_call.bind(action.answer))
 		choice_box.add_child(button)
 	choice_box.hide()
@@ -660,10 +833,15 @@ func _build_hud() -> void:
 	choice_timer.show_percentage = false
 	hud_root.add_child(choice_timer)
 	choice_timer.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	choice_timer.offset_left = -180
+	choice_timer.offset_left = -210
 	choice_timer.offset_top = -116
-	choice_timer.offset_right = 180
-	choice_timer.offset_bottom = -110
+	choice_timer.offset_right = 210
+	choice_timer.offset_bottom = -113
+	choice_timer.step = .01
+	for part in ["background", "fill"]:
+		var line := StyleBoxFlat.new()
+		line.bg_color = Color(0,0,0,.46) if part == "background" else Color("eee8db")
+		choice_timer.add_theme_stylebox_override(part,line)
 	choice_timer.hide()
 
 	callback_prompt = PanelContainer.new()

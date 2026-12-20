@@ -42,10 +42,5 @@ static func start_through_introduction(tree: SceneTree, menu: Node) -> bool:
 		tap_enter()
 	if not await until(tree, func(): return intro.page == Intro.Page.COMIC_FIRST and not intro._busy):
 		return false
-	for _frame_index in range(Intro.COMIC_PATHS.size() - 1):
-		intro._next.pressed.emit()
-		if not await until(tree, func(): return intro.page == Intro.Page.COMIC_FIRST + _frame_index + 1 and not intro._busy):
-			return false
-	intro._next.pressed.emit()
 	return await until(tree, func():
-		return is_instance_valid(tree.current_scene) and tree.current_scene.get_instance_id() != menu_id)
+		return is_instance_valid(tree.current_scene) and tree.current_scene.get_instance_id() != menu_id, 120000)

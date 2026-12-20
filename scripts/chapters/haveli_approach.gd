@@ -32,6 +32,7 @@ const TOILET_PATH := [
 
 var course := PackedVector3Array()
 var wada: Node3D
+var main_guard_opening: Node3D
 
 
 func build(toilet: bool, arrival_floor: float, ghat: Ghat) -> void:
@@ -78,6 +79,45 @@ func build(toilet: bool, arrival_floor: float, ghat: Ghat) -> void:
 	_surface(layout, "TimberGuards", rails, Color(0.26, 0.15, 0.09), true)
 	_supports(layout, ghat)
 	_lamps(layout)
+
+
+func set_perfect_guard(open: bool) -> void:
+	var layout := get_node_or_null("MainConnectingGallery")
+	if layout == null or (not open and not is_instance_valid(main_guard_opening)):
+		return
+	var original: StaticBody3D = layout.get_node("TimberGuardsBody")
+	var visual: MeshInstance3D = layout.get_node("TimberGuards")
+	original.collision_layer = 0 if open else 1
+	visual.visible = not open
+	if not is_instance_valid(main_guard_opening):
+		main_guard_opening = Node3D.new()
+		main_guard_opening.name = "PerfectGuardOpening"
+		layout.add_child(main_guard_opening)
+		var left := PackedVector3Array()
+		var right := PackedVector3Array()
+		for i in course.size():
+			var before := _side(i - 1) if i > 0 else _side(i)
+			var after := _side(i) if i < course.size() - 1 else before
+			var miter := (before + after) * HALF_WIDTH / (1.0 + before.dot(after))
+			left.append(course[i] + miter)
+			right.append(course[i] - miter)
+		var rails := SurfaceTool.new()
+		rails.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var height := Vector3.UP * GUARD_HEIGHT
+		for i in course.size() - 1:
+			var a := left[i]
+			var b := left[i + 1]
+			if i == 6:
+				var first := a.lerp(b, (-1671.93 - to_global(a).z) / (to_global(b).z - to_global(a).z))
+				var second := a.lerp(b, (-1674.22 - to_global(a).z) / (to_global(b).z - to_global(a).z))
+				_quad(rails, a, first, first + height, a + height)
+				_quad(rails, second, b, b + height, second + height)
+			else:
+				_quad(rails, a, b, b + height, a + height)
+			_quad(rails, right[i + 1], right[i], right[i] + height, right[i + 1] + height)
+		_surface(main_guard_opening, "TimberGuards", rails, Color(0.26, 0.15, 0.09), true)
+	main_guard_opening.visible = open
+	main_guard_opening.get_node("TimberGuardsBody").collision_layer = 1 if open else 0
 
 
 func _side(segment: int) -> Vector3:

@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" uid="uid://bl8vrh67lr3xm" path="res://scenes/tests/urban_phase1.tscn" id="1_env"]
+[ext_resource type="Script" path="res://scripts/tests/stage_c_accident_review.gd" id="2_review"]
+
+[node name="StageCAccidentReview" type="Node3D"]
+script = ExtResource("2_review")
+
+[node name="ApprovedParkingAndUrban" parent="." instance=ExtResource("1_env")]

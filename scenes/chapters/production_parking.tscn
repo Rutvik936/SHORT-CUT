@@ -1,9 +1,71 @@
 [gd_scene format=3 uid="uid://c176gsdbyorai"]
 
+[ext_resource type="Script" path="res://scripts/city/sound.gd" id="CityAudio"]
+[ext_resource type="Script" path="res://scripts/city/ride.gd" id="CityRide"]
+[ext_resource type="Script" path="res://scripts/ui/parking_director.gd" id="director"]
 [ext_resource type="Script" uid="uid://gf3q33sivuhu" path="res://scripts/chapters/production_parking.gd" id="1_flow"]
 [ext_resource type="PackedScene" uid="uid://bl8vrh67lr3xm" path="res://scenes/tests/urban_phase1.tscn" id="2_environment"]
+[ext_resource type="PackedScene" path="res://scenes/chapters/stage_c_side_road_closure.tscn" id="3_side_closure"]
+
+[ext_resource type="PackedScene" path="res://scenes/chapters/stage_d_junction.tscn" id="4_junction"]
+
+[ext_resource type="PackedScene" path="res://scenes/chapters/stage_c_frontage.tscn" id="5_frontage"]
+[ext_resource type="PackedScene" path="res://scenes/chapters/urban_footpath_barriers.tscn" id="6_barriers"]
+[ext_resource type="PackedScene" path="res://scenes/chapters/stage_c_rear_impact.tscn" id="7_rear_impact"]
+
+[sub_resource type="BoxShape3D" id="TapriThreshold"]
+size = Vector3(2.2, 4.2, 7.1)
+
+[sub_resource type="BoxShape3D" id="BusThreshold"]
+size = Vector3(2.4, 4.2, 7)
 
 [node name="ProductionParking" type="Node3D" unique_id=322959314]
 script = ExtResource("1_flow")
 
 [node name="ApprovedParkingAndUrban" parent="." unique_id=1797026145 instance=ExtResource("2_environment")]
+
+[node name="StageCSideRoadClosure" parent="." instance=ExtResource("3_side_closure")]
+position = Vector3(-208.64, 0.02, 10.05)
+
+[node name="StageDJunction" parent="." instance=ExtResource("4_junction")]
+
+[node name="StageCFrontage" parent="." instance=ExtResource("5_frontage")]
+position = Vector3(150.36, 0.02, 0)
+
+[node name="StageCAccident" parent="." instance=ExtResource("7_rear_impact")]
+position = Vector3(150.36, 0.02, 0)
+
+[node name="StageCWestboundTrigger" type="Marker3D" parent="."]
+position = Vector3(-213.3, 0.02, 16.1)
+
+[node name="FootpathRestrictions" parent="." instance=ExtResource("6_barriers")]
+
+[node name="TapriRoadTransition" type="Area3D" parent="."]
+position = Vector3(-270.68, 0.02, 6.16)
+collision_layer = 0
+monitorable = false
+
+[node name="Threshold" type="CollisionShape3D" parent="TapriRoadTransition"]
+position = Vector3(0, 1.25, 0)
+shape = SubResource("TapriThreshold")
+
+[node name="BusDispatchTrigger" type="Area3D" parent="."]
+position = Vector3(-118.85, 0.02, 15.60)
+collision_layer = 0
+monitorable = false
+
+[node name="Threshold" type="CollisionShape3D" parent="BusDispatchTrigger"]
+position = Vector3(0, 1.25, 0.5)
+shape = SubResource("BusThreshold")
+
+[node name="EventBusSpawn" type="Marker3D" parent="."]
+position = Vector3(-196.45, 0.02, 13.70)
+
+[node name="ParkingDirector" type="Node" parent="."]
+script = ExtResource("director")
+
+[node name="CityRide" type="Node" parent="."]
+script = ExtResource("CityRide")
+
+[node name="CityAudio" type="Node" parent="."]
+script = ExtResource("CityAudio")

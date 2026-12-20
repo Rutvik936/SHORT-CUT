@@ -1,0 +1,48 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/forest5/final/crossing.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/forest5/final/grove.gd" id="2"]
+[ext_resource type="PackedScene" path="res://glb  files/hemadpanthi_temple_optimized_v1.glb" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/chapters/temple_collision.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/chapters/temple_lighting.tscn" id="5"]
+
+[ext_resource type="PackedScene" path="res://scenes/chapters/forest_escape_trail.tscn" id="6"]
+
+[ext_resource type="Script" path="res://scripts/forest5/final/lamps.gd" id="7"]
+
+[node name="FinalForest" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Grove" type="Node3D" parent="."]
+script = ExtResource("2")
+
+[node name="Trail" parent="Grove" instance=ExtResource("6")]
+
+[node name="Mandir" type="Node3D" parent="."]
+position = Vector3(0, 0, -155)
+
+[node name="Temple" parent="Mandir" instance=ExtResource("3")]
+
+[node name="Collision" parent="Mandir" instance=ExtResource("4")]
+
+[node name="Diyas" parent="Mandir" instance=ExtResource("5")]
+
+[node name="Threshold" type="Node3D" parent="Mandir"]
+script = ExtResource("7")
+
+[node name="WestDoor" type="OmniLight3D" parent="Mandir/Threshold"]
+position = Vector3(-1.73, 1.02, 0.94)
+light_energy = 2.35
+omni_range = 3.45
+
+[node name="EastDoor" type="OmniLight3D" parent="Mandir/Threshold"]
+position = Vector3(1.7, 0.93, 0.82)
+light_energy = 2.86
+omni_range = 3.62
+
+[node name="Shot" type="Camera3D" parent="."]
+near = 0.035
+far = 600.0
+
+[node name="Overlay" type="CanvasLayer" parent="."]
+layer = 70

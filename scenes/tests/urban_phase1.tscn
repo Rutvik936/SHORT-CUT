@@ -5,12 +5,19 @@
 [ext_resource type="PackedScene" path="res://scenes/tests/urban_street.tscn" id="3"]
 [ext_resource type="Environment" path="res://scenes/tests/urban_early_night.tres" id="4"]
 
+[ext_resource type="Material" path="res://scenes/parking/sandstone.tres" id="sandstone"]
+[ext_resource type="Material" path="res://scenes/parking/perimeter.tres" id="perimeter"]
+[ext_resource type="Material" path="res://scenes/parking/limestone.tres" id="limestone"]
+[ext_resource type="Material" path="res://scenes/parking/glazing.tres" id="glazing"]
+[ext_resource type="PackedScene" path="res://scenes/parking/office_forecourt.tscn" id="office_forecourt"]
+[ext_resource type="PackedScene" path="res://scenes/parking/office_lights.tscn" id="office_lights"]
+
 [sub_resource type="StandardMaterial3D" id="GroundMaterial"]
 albedo_color = Color(0.146, 0.154, 0.142, 1)
 
 [sub_resource type="PlaneMesh" id="Ground"]
 material = SubResource("GroundMaterial")
-size = Vector2(640, 110)
+size = Vector2(323.64, 110)
 
 [sub_resource type="StandardMaterial3D" id="Concrete"]
 albedo_color = Color(0.35, 0.35, 0.31, 1)
@@ -54,6 +61,51 @@ size = Vector3(79.676, 10.783, 0.16)
 script = ExtResource("2")
 standalone_surroundings = false
 
+[node name="BoundaryWalls" parent="Parking" index="2"]
+material_override = ExtResource("perimeter")
+
+[node name="Planters" parent="Parking" index="5"]
+material_override = ExtResource("perimeter")
+
+[node name="Shrubs" parent="Parking" index="6"]
+visible = false
+
+[node name="OfficeBuilding" parent="Parking" index="7"]
+material_override = ExtResource("sandstone")
+
+[node name="OfficeWindows" parent="Parking" index="9"]
+material_override = ExtResource("glazing")
+
+[node name="OfficeInteriorGlow" parent="Parking" index="10"]
+visible = false
+
+[node name="InfotexSigns" parent="Parking" index="11"]
+visible = false
+
+[node name="EntryGatePillars" parent="Parking" index="14"]
+material_override = ExtResource("limestone")
+
+[node name="GuardCabin" parent="Parking" index="16"]
+visible = false
+
+[node name="GuardCabinGlass" parent="Parking" index="18"]
+visible = false
+
+[node name="BackgroundBikes" parent="Parking" index="19"]
+visible = false
+
+[node name="BackgroundBikesMetal" parent="Parking" index="20"]
+visible = false
+
+[node name="BackgroundCars_Silver" parent="Parking" index="21"]
+visible = false
+
+[node name="BackgroundCars_White" parent="Parking" index="22"]
+visible = false
+
+[node name="BackgroundCars_Dark" parent="Parking" index="23"]
+visible = false
+
 [node name="Evening" parent="." index="1"]
 environment = ExtResource("4")
 
@@ -61,13 +113,31 @@ environment = ExtResource("4")
 transform = Transform3D(0.66913056, 0.06864473, -0.7399677, 0, 0.9957247, 0.09237059, 0.74314487, -0.061807986, 0.66626984, 0, 0, 0)
 
 [node name="EntranceLight" parent="." index="3"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.25, -2.05)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.07, -2.42)
+light_color = Color(1,0.79,0.55,1)
+light_energy = 2.12
+omni_range = 7.6
+distance_fade_enabled = true
+distance_fade_begin = 32.0
+distance_fade_length = 15.0
 
 [node name="CanopyLight" parent="." index="4"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.5, 2.37, 2.2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.67, 2.32, 2.2)
+light_color = Color(1,0.925,0.835,1)
+light_energy = 1.74
+omni_range = 5.4
+distance_fade_enabled = true
+distance_fade_begin = 32.0
+distance_fade_length = 15.0
 
 [node name="GateLight" parent="." index="5"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.2, 2.95, 10.4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.22, 3.12, 9.91)
+light_color = Color(1,0.81,0.59,1)
+light_energy = 1.17
+omni_range = 5.25
+distance_fade_enabled = true
+distance_fade_begin = 32.0
+distance_fade_length = 15.0
 
 [node name="Player" parent="." index="7"]
 transform = Transform3D(-1, 0, -3.2584137e-07, 0, 1, 0, 3.2584137e-07, 0, -1, 0, 0.06, -1.47)
@@ -82,17 +152,17 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 23.08)
 anchors_preset = 12
 
 [node name="UrbanStreet" parent="." index="11" unique_id=40194237 instance=ExtResource("3")]
-transform = Transform3D(-1, 0, -3.2584137e-07, 0, 1, 0, 3.2584137e-07, 0, -1, 0, 0.02, 16.1)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0.02, 16.1)
 
 [node name="DistantGround" type="MeshInstance3D" parent="." index="12" unique_id=1938842111]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -220, -0.25, 16)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -61.82, -0.25, 16)
 cast_shadow = 0
 mesh = SubResource("Ground")
 
 [node name="TemporaryEndStops" type="Node3D" parent="." index="13" unique_id=1827623286]
 
 [node name="FutureExtensionStop" type="StaticBody3D" parent="TemporaryEndStops" index="0" unique_id=2074004078]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -439.8, 0.345, 16.1)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -223.44, 0.345, 16.1)
 
 [node name="Body" type="MeshInstance3D" parent="TemporaryEndStops/FutureExtensionStop" index="0" unique_id=104703002]
 mesh = SubResource("EndBarrier")
@@ -136,3 +206,9 @@ cast_shadow = 0
 
 [node name="Collision" type="CollisionShape3D" parent="NorthBackdrop"]
 shape = SubResource("NorthBackdropCollision")
+
+[node name="GoldenHourVisuals" parent="." index="17" instance=ExtResource("office_forecourt")]
+
+[node name="OfficeLights" parent="." index="18" instance=ExtResource("office_lights")]
+
+[editable path="Parking"]

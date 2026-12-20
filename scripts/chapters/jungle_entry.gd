@@ -22,6 +22,9 @@ signal checkpoint_prepared(store: Checkpoints)
 @onready var jeep: Marker3D = $Jeep
 @onready var ambience: AudioStreamPlayer = $ForestAmbience
 @onready var sputter: AudioStreamPlayer3D = $EngineSputter
+@onready var discovery = get_node_or_null("PetrolDiscovery")
+
+@export var production_environment := false
 
 var stage := Stage.WAITING
 var checkpoint: Checkpoints
@@ -32,6 +35,7 @@ var fuel_warned := false
 var engine_sputtered := false
 var jeep_seen := false
 var _flags: Dictionary = {}
+var perfect_peace := false
 var _recovery_cooldown := 0.0
 var combat_item_input: Callable
 var supports_placed_canister: Callable
@@ -47,6 +51,8 @@ func _begin(payload: Dictionary) -> void:
 		return
 	var bike := opening.bike
 	entry_fuel = bike.fuel
+	if production_environment:
+		bike.set_collision_mask_value(15, true)
 	_flags = payload.flags.duplicate(true)
 	stage = Stage.RIDING
 	# Meter this leg against distance using only the fuel actually present at the seam.
@@ -55,9 +61,11 @@ func _begin(payload: Dictionary) -> void:
 	tapri.get_node("EndBoundary/Mesh").hide()
 	if DisplayServer.get_name() != "headless":
 		sputter.reparent(bike, false)
-		ambience.stream = _make_audio(false)
+		if not production_environment:
+			ambience.stream = _make_audio(false)
 		sputter.stream = _make_audio(true)
-		ambience.play()
+		if not production_environment:
+			ambience.play()
 	checkpoint = Checkpoints.new(opening.run_state)
 	checkpoint.register_participant(&"jungle", _capture_world, _restore_world)
 	checkpoint_prepared.emit(checkpoint)
@@ -81,6 +89,8 @@ func _physics_process(delta: float) -> void:
 		if retry_jungle():
 			_subtitle("Returned to the last safe point.")
 		return
+	if perfect_peace:
+		return
 	if not daylight_active:
 		_update_lighting()
 	_recovery_cooldown -= delta
@@ -89,14 +99,20 @@ func _physics_process(delta: float) -> void:
 		_recovery_cooldown = 0.25
 	match stage:
 		Stage.RIDING: _update_fuel()
-		Stage.EMPTY: _try_activate_cp1()
+		Stage.EMPTY:
+			if discovery and discovery.running:
+				discovery.tick(delta)
+				if discovery.running:
+					return
+			_try_activate_cp1()
 		Stage.EXPLORING: _update_exploration()
 
 
 func _update_fuel() -> void:
 	var bike := opening.bike
 	if bike.engine_running and bike.mode == Motorcycle.Mode.RIDING:
-		var distance := -to_local(bike.global_position).z
+		var local := to_local(bike.global_position)
+		var distance: float = terrain.call("route_distance", local) if production_environment else -local.z
 		fuel_progress = maxf(fuel_progress, clampf(distance, 0.0, -fuel_stop.position.z))
 		var fraction := fuel_progress / -fuel_stop.position.z
 		bike.drain_fuel(bike.fuel - entry_fuel * (1.0 - fraction))
@@ -110,7 +126,10 @@ func _update_fuel() -> void:
 			_subtitle("The engine sputters.")
 	if bike.fuel == 0.0:
 		stage = Stage.EMPTY
-		_subtitle(FLAT_TANK_LINE)
+		if discovery and bike.mode == Motorcycle.Mode.RIDING:
+			discovery.begin()
+		else:
+			_subtitle(FLAT_TANK_LINE)
 		_refresh_objective()
 
 
@@ -129,7 +148,7 @@ func _update_exploration() -> void:
 		jeep_seen = true
 		_subtitle(JEEP_LINE)
 	var point := to_local(position)
-	if canister.is_carried and point.x >= trail_mouth.position.x and absf(point.z - trail_mouth.position.z) < 6.0:
+	if not production_environment and canister.is_carried and point.x >= trail_mouth.position.x and absf(point.z - trail_mouth.position.z) < 6.0:
 		stage = Stage.HANDOFF
 		_refresh_objective()
 		var payload := _capture_world()
@@ -145,6 +164,9 @@ var final_debug_blocked := false
 func retry_jungle() -> bool:
 	if checkpoint == null:
 		return false
+	var perfect := checkpoint.latest_perfect()
+	if perfect != &"":
+		return checkpoint.retry(perfect)
 	if checkpoint.has_checkpoint(Checkpoints.CP12):
 		return checkpoint.retry(Checkpoints.CP12)
 	if checkpoint.has_checkpoint(Checkpoints.CP11):
@@ -170,6 +192,10 @@ func retry_jungle() -> bool:
 	return checkpoint.retry(Checkpoints.CP1) if cp1_active else checkpoint.retry_entry()
 
 
+func shortcut_history() -> Dictionary:
+	return _flags.get("shortcut", {}).duplicate(true)
+
+
 func _capture_world() -> Dictionary:
 	var camera: Camera3D = opening.player.get_node("Camera3D")
 	return {"player": opening.player.global_transform, "camera": camera.rotation,
@@ -180,6 +206,8 @@ func _capture_world() -> Dictionary:
 
 
 func _restore_world(saved: Dictionary) -> void:
+	if discovery:
+		discovery.finish()
 	opening.interaction.clear_carried_prop()
 	opening.interaction.detach_for_checkpoint()
 	opening.bike.restore_checkpoint(saved.bike, opening.interaction)
@@ -190,6 +218,8 @@ func _restore_world(saved: Dictionary) -> void:
 	canister.restore_checkpoint(saved.canister, opening.interaction)
 	_flags = saved.flags
 	stage = saved.stage
+	if discovery:
+		cp1_active = stage >= Stage.EXPLORING
 	fuel_progress = saved.fuel_progress
 	fuel_warned = saved.fuel_warned
 	engine_sputtered = saved.engine_sputtered
@@ -208,7 +238,7 @@ func _recover_canister() -> void:
 	# A normal drop on the existing B07 road remains where it landed.
 	if point.z > global_position.z and point.z <= -37.0 and absf(point.x) < 6.1:
 		supported = true
-	if supported and point.y >= -0.32 and point.y < 5.0 and (not canister.sleeping or point.y <= 2.15):
+	if supported and point.y >= -0.32 and point.y < 5.0 and (production_environment or not canister.sleeping or point.y <= 2.15):
 		return
 	var safe := terrain.recovery_position(canister, canister.shape)
 	if safe.is_finite():
@@ -219,6 +249,10 @@ func _update_lighting() -> void:
 	var depth := clampf(-to_local(opening.player.global_position).z / 290.0, 0.0, 1.0)
 	var world: WorldEnvironment = opening.get_node("WorldEnvironment")
 	var moon: DirectionalLight3D = opening.get_node("NightLight")
+	if production_environment:
+		world.environment.ambient_light_energy = lerpf(0.11, 0.075, depth)
+		moon.light_energy = lerpf(0.065, 0.038, depth)
+		return
 	world.environment.ambient_light_energy = lerpf(0.24, 0.18, depth)
 	moon.light_energy = lerpf(0.14, 0.085, depth)
 
@@ -227,7 +261,8 @@ func _refresh_objective() -> void:
 	match stage:
 		Stage.RIDING: opening.objective.text = "Jungle Road  ·  Follow the trail"
 		Stage.EMPTY: opening.objective.text = "Tank empty  ·  Let the motorcycle stop"
-		Stage.EXPLORING: opening.objective.text = "Tank empty  ·  Look for fuel on foot"
+		Stage.EXPLORING:
+			opening.objective.text = "Investigate the light in the forest." if discovery else "Tank empty  ·  Look for fuel on foot"
 		Stage.HANDOFF: opening.objective.text = "Petrol recovered  ·  End of B08.2 prototype"
 
 
@@ -236,6 +271,8 @@ func _subtitle(line: String) -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	if discovery and discovery.running:
+		return
 	if stage == Stage.WAITING or not event is InputEventKey or not event.pressed or event.echo:
 		return
 	if combat_item_input.is_valid() and combat_item_input.call(event):

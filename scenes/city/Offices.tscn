@@ -1,0 +1,74 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/tests/urban_phase1/tech_park_building.glb" id="block"]
+[ext_resource type="Script" path="res://scripts/city/block.gd" id="finish"]
+[ext_resource type="PackedScene" path="res://assets/street/shrub.glb" id="plant"]
+[ext_resource type="PackedScene" path="res://scenes/city/CityTree.tscn" id="tree"]
+
+[node name="Offices" instance=ExtResource("block")]
+script = ExtResource("finish")
+
+[node name="OfficeInteriorGlow" parent="." index="7"]
+visible = false
+
+[node name="PlanterShrubsGreen" parent="." index="10"]
+visible = false
+
+[node name="PlanterShrubsBurgundy" parent="." index="11"]
+visible = false
+
+[node name="AvenueTreeTrunks" parent="." index="12"]
+visible = false
+
+[node name="AvenueTreeCanopies" parent="." index="13"]
+visible = false
+
+[node name="Shade0" parent="." instance=ExtResource("tree")]
+position = Vector3(-9.77, 0.03, -1.04)
+rotation = Vector3(0, 0.0, 0)
+scale = Vector3(1.34,1.5,1.34)
+
+[node name="Shade1" parent="." instance=ExtResource("tree")]
+position = Vector3(9.12, 0.03, -1.04)
+rotation = Vector3(0, 2.1, 0)
+scale = Vector3(1.34,1.5,1.34)
+
+[node name="Hedge0" parent="." instance=ExtResource("plant")]
+position = Vector3(-1.6, 0.45, -2.12)
+rotation = Vector3(0, 0.0, 0)
+scale = Vector3(5.7,2.2,5.5)
+
+[node name="Hedge1" parent="." instance=ExtResource("plant")]
+position = Vector3(-0.8, 0.45, -2.12)
+rotation = Vector3(0, 1.77, 0)
+scale = Vector3(5.7,2.2,5.5)
+
+[node name="Hedge2" parent="." instance=ExtResource("plant")]
+position = Vector3(0, 0.45, -2.12)
+rotation = Vector3(0, 3.54, 0)
+scale = Vector3(5.7,2.2,5.5)
+
+[node name="Hedge3" parent="." instance=ExtResource("plant")]
+position = Vector3(6.8, 0.45, -2.12)
+rotation = Vector3(0, 5.3100000000000005, 0)
+scale = Vector3(5.7,2.2,5.5)
+
+[node name="Hedge4" parent="." instance=ExtResource("plant")]
+position = Vector3(7.6, 0.45, -2.12)
+rotation = Vector3(0, 7.08, 0)
+scale = Vector3(5.7,2.2,5.5)
+
+[node name="Hedge5" parent="." instance=ExtResource("plant")]
+position = Vector3(8.4, 0.45, -2.12)
+rotation = Vector3(0, 8.85, 0)
+scale = Vector3(5.7,2.2,5.5)
+
+[node name="Lobby" type="OmniLight3D" parent="."]
+position = Vector3(0, 3.3, -3.47)
+light_color = Color(0.88,0.95,1, 1)
+light_energy = 4.3
+omni_range = 6.5
+omni_attenuation = 1.45
+distance_fade_enabled = true
+distance_fade_begin = 32.0
+distance_fade_length = 16.0

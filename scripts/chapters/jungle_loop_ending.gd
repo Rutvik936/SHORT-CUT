@@ -60,7 +60,10 @@ func begin(chapter: Safe, landmark: Vector3, landscape: Node3D) -> void:
 	safe.interaction.set_physics_process(false)
 	safe.set_physics_process(false)
 	safe.jungle.combat_item_input = _consume_gameplay_key
-	safe.finale.ghost.sound.stop()
+	if safe.finale:
+		safe.finale.ghost.sound.stop()
+	else:
+		safe.road.silence()
 	safe.jungle.opening.objective.text = ""
 	safe.interaction.prompt.text = ""
 	var hud: Control = safe.jungle.tapri.gameplay_hud
@@ -129,6 +132,29 @@ func _pose() -> void:
 func _show_line(line: String) -> void:
 	safe.jungle._subtitle(line)
 
+# The roadside capture uses the chapter's existing card and CP5 button.
+# It does not play the lost-loop story or change the loop counter.
+func show_capture(chapter: Safe) -> void:
+	safe = chapter
+	previous_mouse_mode = Input.mouse_mode
+	hud_was_visible = safe.jungle.tapri.gameplay_hud.visible
+	reticle_was_visible = safe.interaction.get_node("HUD").visible
+	safe.jungle.tapri.gameplay_hud.hide()
+	safe.interaction.get_node("HUD").hide()
+	safe.player.set_physics_process(false)
+	safe.player.set_process_unhandled_input(false)
+	safe.interaction.set_physics_process(false)
+	safe.set_physics_process(false)
+	running = true
+	stage = 5
+	curtain.color.a = 1.0
+	card.get_child(0).text = "YOU DIED"
+	card.get_child(1).hide()
+	canvas.show()
+	card.show()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	retry_button.grab_focus()
+
 func _retry() -> void:
 	if running and stage == 5:
 		safe.jungle.checkpoint.retry(Safe.Checkpoints.CP5)
@@ -149,6 +175,8 @@ func reset() -> void:
 	stage = 0
 	near_motorcycle = false
 	canvas.hide()
+	card.get_child(0).text = TITLE
+	card.get_child(1).show()
 	card.hide()
 	phone.hide()
 	figure.hide()

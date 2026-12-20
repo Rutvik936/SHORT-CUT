@@ -29,12 +29,6 @@ func _ready() -> void:
 	$DuskKey.light_energy = 0.28
 	$DuskKey.directional_shadow_max_distance = 36.0
 	$DuskKey.shadow_blur = 1.35
-	$EntranceLight.light_color = Color(1.0, 0.78, 0.48)
-	$EntranceLight.light_energy = 1.85
-	$CanopyLight.light_color = Color(1.0, 0.82, 0.56)
-	$CanopyLight.light_energy = 1.45
-	$GateLight.light_color = Color(1.0, 0.8, 0.52)
-	$GateLight.light_energy = 1.25
 	var animals := UrbanAnimals.new()
 	add_child(animals)
 	animals.populate(self)
