@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[sub_resource type="Shader" id="CurbBlocks"]
+code = "shader_type spatial;
+varying vec3 world_position;
+void vertex() {
+    world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+    float block = world_position.x / 0.72;
+    float aa = clamp(fwidth(block), 0.008, 0.25);
+    float paint = smoothstep(-aa, aa, sin(block * PI));
+    ALBEDO = mix(vec3(0.078, 0.079, 0.084), vec3(0.49, 0.47, 0.43), paint);
+    ROUGHNESS = 0.88;
+}
+"
+
+[resource]
+shader = SubResource("CurbBlocks")

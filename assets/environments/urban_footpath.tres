@@ -1,0 +1,24 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[sub_resource type="Shader" id="Paving"]
+code = "shader_type spatial;
+uniform vec4 tile_base : source_color = vec4(0.5215686, 0.5058824, 0.4784314, 1.0);
+varying vec3 world_position;
+void vertex() {
+    world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+    vec2 tiles = vec2(world_position.x / 0.30, (world_position.z - 0.02) / 0.20);
+    vec2 grid = min(fract(tiles), 1.0 - fract(tiles));
+    float distance_to_joint = min(grid.x * 0.30, grid.y * 0.20);
+    float aa = max(fwidth(distance_to_joint), 0.001);
+    float paving = smoothstep(0.004 - aa, 0.006 + aa, distance_to_joint);
+    float variation = fract(sin(dot(floor(tiles), vec2(91.7, 58.3))) * 15731.743);
+    ALBEDO = tile_base.rgb * mix(0.43, mix(0.94, 1.06, variation), paving);
+    ROUGHNESS = 0.93;
+}
+"
+
+[resource]
+shader = SubResource("Paving")
+shader_parameter/tile_base = Color(0.5215686, 0.5058824, 0.4784314, 1)

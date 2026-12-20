@@ -1,0 +1,322 @@
+
+prod/package-start
+
+PASS Production menu loads
+PASS New Game opens existing warning flow
+PASS CONTENT WARNING is shown
+PASS CONTENT WARNING confirmation gate
+PASS CONTENT WARNING advances
+PASS DISCLAIMER is shown
+PASS DISCLAIMER confirmation gate
+PASS DISCLAIMER advances
+PASS Skip follows previous viewing
+PASS First viewing cannot skip
+PASS Reached cue 0
+PASS Isolated panel and caption 0
+PASS Playback at cue 0
+PASS Reached cue 1
+PASS Isolated panel and caption 1
+PASS Playback at cue 1
+PASS Reached cue 2
+PASS Isolated panel and caption 2
+PASS Playback at cue 2
+PASS Reached cue 3
+PASS Isolated panel and caption 3
+PASS Playback at cue 3
+PASS Reached cue 4
+PASS Isolated panel and caption 4
+PASS Playback at cue 4
+PASS Reached cue 5
+PASS Isolated panel and caption 5
+PASS Playback at cue 5
+PASS Reached cue 6
+PASS Isolated panel and caption 6
+PASS Playback at cue 6
+PASS Reached cue 7
+PASS Isolated panel and caption 7
+PASS Playback at cue 7
+PASS Reached cue 8
+PASS Isolated panel and caption 8
+PASS Playback at cue 8
+PASS Comic introduction opens the production approved-parking flow before the Sister call
+PASS The shared parking loading screen uses the supplied aspect-preserving artwork and animated label
+PASS Exactly one parking loading screen owns the handoff
+PASS Loading indicator keeps 32 px margins at (1280, 720) (rect [P: (1000.0, 642.0), S: (248.0, 46.0)])
+PASS Loading indicator keeps 32 px margins at (1366, 768) (rect [P: (1086.0, 690.0), S: (248.0, 46.0)])
+PASS Loading indicator keeps 32 px margins at (1920, 1080) (rect [P: (1640.0, 1002.0), S: (248.0, 46.0)])
+PASS Loading dots animate without a fake percentage
+PASS Parking preparation and loading transition finish without getting stuck (stage: freed)
+PASS Loading screen is removed after the prepared parking gameplay is revealed
+PASS Viewing preference is persisted
+STARTUP_INTRO_COMPLETED passed=47 failed=0
+
+city-night/phone-real
+
+PASS Connected urban road
+PASS Spawn outside old trigger
+PASS No early call even at Bullet
+PASS One phone and ringtone
+PASS Call starts after two seconds
+PASS Gate locked
+PASS Phone ready, spoken line before choices
+PASS Fade blocks early input without countdown
+PASS Both choices live together
+PASS Full countdown after 400 ms fade
+PASS Choice labels and order
+PASS Layout (1280.0, 720.0)
+PASS Layout (1366.0, 768.0)
+PASS Layout (1920.0, 1080.0)
+PASS Keyboard pickup suppresses missed messages
+PASS Movement and interaction locked
+PASS Both native panels are 1920 by 1080
+PASS Opening voice and caption match
+PASS Panel and locked player at 0.72
+PASS No competing phone audio or messages
+PASS Panel and locked player at 3.0
+PASS No competing phone audio or messages
+PASS Panel and locked player at 18.5
+PASS No competing phone audio or messages
+PASS Panel and locked player at 22.0
+PASS No competing phone audio or messages
+PASS Panel and locked player at 31.0
+PASS No competing phone audio or messages
+PASS Hospital zoom is continuous and reaches the Inspector setting
+PASS Final reaction finishes before the tutorial
+PASS One-shot director starts with restored control
+PASS All ten dialogue captions played
+PASS Controls restored
+PASS Payment once
+PASS Movement keycaps fade in
+PASS Gate opens on completion
+PASS No proximity retrigger
+PASS No early call even at Bullet
+PASS One phone and ringtone
+PASS Call starts after two seconds
+PASS Gate locked
+PASS Phone ready, spoken line before choices
+PASS Fade blocks early input without countdown
+PASS Both choices live together
+PASS Full countdown after 400 ms fade
+PASS Unanswered call ends ringing
+PASS Callback after four messages
+PASS Preserved message 0 and time
+PASS Preserved message 1 and time
+PASS Preserved message 2 and time
+PASS Preserved message 3 and time
+PASS Existing callback delay
+PASS Exit reminder
+PASS P starts callback
+PASS Movement and interaction locked
+PASS Both native panels are 1920 by 1080
+PASS Opening voice and caption match
+PASS Panel and locked player at 0.72
+PASS No competing phone audio or messages
+PASS Panel and locked player at 3.0
+PASS No competing phone audio or messages
+PASS Panel and locked player at 18.5
+PASS No competing phone audio or messages
+PASS Panel and locked player at 22.0
+PASS No competing phone audio or messages
+PASS Panel and locked player at 31.0
+PASS No competing phone audio or messages
+PASS Hospital zoom is continuous and reaches the Inspector setting
+PASS Final reaction finishes before the tutorial
+PASS One-shot director starts with restored control
+PASS All ten dialogue captions played
+PASS Controls restored
+PASS Payment once
+PASS Gate opens on completion
+PASS No proximity retrigger
+PASS No early call even at Bullet
+PASS One phone and ringtone
+PASS Call starts after two seconds
+PASS Gate locked
+PASS Phone ready, spoken line before choices
+PASS Fade blocks early input without countdown
+PASS Both choices live together
+PASS Full countdown after 400 ms fade
+PASS 15 second timeout
+PASS Unanswered call ends ringing
+PASS Callback after four messages
+PASS Preserved message 0 and time
+PASS Preserved message 1 and time
+PASS Preserved message 2 and time
+PASS Preserved message 3 and time
+PASS Existing callback delay
+PASS Exit reminder
+PASS P starts callback
+PASS Movement and interaction locked
+PASS Both native panels are 1920 by 1080
+PASS Opening voice and caption match
+PASS Panel and locked player at 0.72
+PASS No competing phone audio or messages
+PASS Panel and locked player at 3.0
+PASS No competing phone audio or messages
+PASS Panel and locked player at 18.5
+PASS No competing phone audio or messages
+PASS Panel and locked player at 22.0
+PASS No competing phone audio or messages
+PASS Panel and locked player at 31.0
+PASS No competing phone audio or messages
+PASS Hospital zoom is continuous and reaches the Inspector setting
+PASS Final reaction finishes before the tutorial
+PASS One-shot director starts with restored control
+PASS All ten dialogue captions played
+PASS Controls restored
+PASS Payment once
+PASS Gate opens on completion
+PASS No proximity retrigger
+PRODUCTION_PHONE: 114 passed, 0 failed
+
+city-night/stage_b_traffic_check
+
+PASS All rush-hour vehicle types spawned (15)
+PASS Vehicle mix includes bus, SUV, auto, hatchback, sedan, scooter and delivery rider
+PASS Zero vehicle overlaps in seed 20261208
+PASS Brake lights brighten on stop/deceleration in seed 20261208
+PASS No vehicle recycles inside visible range in seed 20261208
+PASS Zero vehicle overlaps in seed 991122
+PASS Brake lights brighten on stop/deceleration in seed 991122
+PASS No vehicle recycles inside visible range in seed 991122
+PASS Zero vehicle overlaps in seed 445566
+PASS Brake lights brighten on stop/deceleration in seed 445566
+PASS No vehicle recycles inside visible range in seed 445566
+PASS Minor brushing deals 0 HP
+PASS Low-speed bump deals 1-3 HP
+PASS Moderate bump deals 4-7 HP
+PASS High-speed bump deals 8-15 HP
+PASS Cooldown prevents duplicate damage from continuous contact
+PASS Accidental collision does not alter karma
+PASS Playable Bullet rides forward into traffic (x=-98.32)
+PASS Bullet reverses cleanly in traffic
+PASS Player can dismount in traffic
+PASS Checkpoint restoration restores mounted Bullet and resets traffic
+STAGE_B_TRAFFIC: 21 passed, 0 failed
+
+city-night/stage_c_accident_check
+
+PASS Sedan begins cruising ahead with open left gap
+PASS Right-side junction and left-side shop entrance are present
+PASS Oncoming car is active in right lane
+PASS Right indicator is visibly blinking before accident
+PASS Entering left gap triggers unexpected left turn
+PASS Sedan front wheels steer left
+PASS Right indicator remains active during left turn
+PASS Approved Driver and Rutvik accident dialogue lines displayed
+PASS Sequence reaches Karma choice wait
+PASS Sedan curved naturally into left path
+PASS Exactly two Karma choices presented
+PASS Choice 1 (Ignore) grants positive karma (+1)
+PASS Choice 1 keeps Rutvik mounted on Bullet
+PASS Choice 1 completes accident and restores riding
+PASS Sedan activates departure into left entrance while staying visible nearby
+PASS Sedan drives into left-side entrance
+PASS Choice 2 enters confrontation gameplay
+PASS Choice 2 dismounts Rutvik from Bullet
+PASS Verbal confrontation applies mild ABUSE karma (-1)
+PASS No damage before extension
+PASS One contact per swing
+PASS No damage before extension
+PASS One contact per swing
+PASS No damage before extension
+PASS One contact per swing
+PASS Maximum 3 manual punches enforced
+PASS PUNCH karma applied once (-2, total -3 with ABUSE)
+PASS No physical retaliation from driver
+PASS Confrontation completes cleanly
+PASS Fast motorcycle approach (11.5 m/s) triggers left turn cleanly
+PASS Right-side overtake attempt does not trigger left-gap turn
+PASS Oncoming car advances in right lane to block right overtake
+STAGE_C_ACCIDENT: 32 passed, 0 failed
+
+city-night/stage_d_junction_check
+
+PASS Indian highway road sign exists at junction approach
+PASS Main Road has dense bumper-to-bumper traffic jam (35 vehicles)
+PASS Distant traffic jam illusion extends queue (32 silhouettes)
+PASS Alternate Route is completely free of traffic
+PASS Bullet rides seamlessly across the relocated road seam without falling
+PASS Approaching jam triggers Rutvik urgency dialogue
+PASS Subtitle displays during junction approach
+PASS Jam vehicles creep slowly in bumper-to-bumper gridlock
+PASS Entering Main Road jam is tracked naturally
+PASS Returning from Main Road jam triggers frustrated Alternate Route line
+PASS Reaching Alternate Route endpoint completes Stage D cleanly
+STAGE_D_JUNCTION: 11 passed, 0 failed
+
+city-night/driver-contact
+
+PASS Out-of-range swing has no impact
+PASS Turning away before contact misses
+PASS Protected state prevents swing
+PASS Repeated input has no windup damage
+PASS One driver contact and one penalty
+PASS Blood and outline attached to driver
+PASS Spray leaves the driver contact toward the player
+PASS Contact pose held locally
+PASS Physical backward camera recoil
+PASS Shake and recoil clear by 0.20 seconds
+PASS Outline restored during stagger
+PASS Camera and overlays recover
+PASS Consecutive hit uses different sound
+PASS Camera motion preference honored
+PASS Driver stops at three hits and charges karma once
+PASS Conversation protected
+PASS Visible seller recoil before closure
+PASS Seller withdrawal completes
+PASS Invulnerable spirit has no impact
+PASS Vulnerable Bhakshi staggers with dark particles
+PASS Repeated swing cannot defeat or extend stagger
+PASS Temporary stagger ends
+PASS Legacy dismounted driver confirms contact
+PASS Legacy Sister conversation also protects input
+PASS Legacy call completion releases the hands
+PUNCH failures=0
+
+city-night/optimized
+
+FPS road 37.7 p95=42.014 max=49.617 draws=898.0 prim=191952.0
+FPS buildings 46.1 p95=28.073 max=37.983 draws=456.0 prim=116868.0
+FPS people 60.0 p95=17.631 max=18.991 draws=207.0 prim=98072.0
+FPS extension 52.1 p95=27.585 max=32.3 draws=715.0 prim=155880.0
+FPS junction 48.8 p95=27.47 max=34.443 draws=471.0 prim=414701.0
+FPS jam 49.3 p95=24.633 max=32.603 draws=528.0 prim=383553.0
+FPS shortcut 58.9 p95=18.251 max=31.677 draws=163.0 prim=133264.0
+
+city-night/ride-opt
+
+RIDE (-108.104, 0.020352, 17.55) peak=5.9 secs=18.23856 FPS=40.4637208200647 p95=33.564 max=61.782 averages=[956.9972899729, 210726.398373984, 1121.00948509485, 0.03322842547425, 0.00416006233062, 167567941.495935]
+BRAKE (-110.0458, 0.020352, 17.55) speed 0.0 fov 75.0
+
+prod/ward-film
+
+PASS chase shadows off
+PASS face framed (0.5, 0.5) gap 0.6262481212616
+PASS log impact to Ctrl 4 drop 0.35
+PASS slide 4
+PASS face framed (0.5, 0.5) gap 0.63466852903366
+PASS temple lighting restored
+PASS courtyard flames and pain cry
+PASS teleport outside
+PASS Bhakshi gone, fire and teleport cleared
+PASS no continuation behind card
+PASS release ending
+PASS menu focus
+PASS menu return
+ENDING failures=0
+
+prod/ward-original
+
+PASS chase shadows off
+PASS face framed (0.5, 0.5) gap 0.6262481212616
+PASS log impact to Ctrl 4 drop 0.35
+PASS slide 4
+PASS face framed (0.5, 0.5) gap 0.63466852903366
+PASS temple lighting restored
+PASS courtyard flames and pain cry
+PASS teleport outside
+PASS Bhakshi gone, fire and teleport cleared
+PASS temple loading image
+PASS original sanctuary active
+PASS close range through temple
+RESULT failures 0

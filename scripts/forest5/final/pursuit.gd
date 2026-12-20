@@ -739,6 +739,15 @@ func collapse(t):
 		g.blur.show()
 		g.blur.material.set_shader_parameter("drift",smoothstep(4.,6.6,t))
 		g.muffle.cutoff_hz=lerpf(20000.,390.,smoothstep(4.,7.1,t))
+	# The existing ward and dissolve end at 3.55. Only the short edition
+	# branches here. Leave the sanctuary transition and run state intact.
+	if g.short_release_ending_enabled and t>=3.55:
+		var tail=t-3.55
+		if tail>=1.8:g.close_eyes(smoothstep(1.8,2.6,tail))
+		g.dark.modulate.a=smoothstep(2.6,3.6,tail)
+		AudioServer.set_bus_volume_db(g.mix,-80.*smoothstep(1.85,3.6,tail))
+		if tail>=4.25:g.release_end()
+		return
 	g.dark.modulate.a=smoothstep(6.,8.,t)
 	AudioServer.set_bus_volume_db(g.mix,-80.*g.dark.modulate.a)
 	if t>=8.:

@@ -1,6 +1,8 @@
 extends Control
 ## A static closing illustration after the last first-person shot.
 signal menu_requested
+signal fade_finished
+var fade_seconds:=.65
 var heading=Label.new()
 var line=Label.new()
 var button=Button.new()
@@ -51,7 +53,9 @@ func _ready():
 	layout()
 	button.grab_focus()
 	modulate.a=0.
-	create_tween().tween_property(self,"modulate:a",1.,.65)
+	var fade=create_tween()
+	fade.tween_property(self,"modulate:a",1.,fade_seconds)
+	fade.finished.connect(func():fade_finished.emit())
 
 func layout():
 	var unit=minf(size.y,size.x*1.25)

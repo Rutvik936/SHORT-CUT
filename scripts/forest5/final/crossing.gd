@@ -80,7 +80,43 @@ var flight=false
 var velocity=Vector3.ZERO
 var landing=Vector3.ZERO
 var stone_valid=false
+@export var short_release_ending_enabled := true
 var ready_to_leave=false
+var release_card:Control
+var lids:Array[ColorRect]=[]
+
+func close_eyes(amount:float):
+	if lids.is_empty():
+		for top in [true,false]:
+			var lid=ColorRect.new()
+			_full(lid)
+			lid.color=Color.BLACK
+			lids.append(lid)
+	lids[0].anchor_bottom=.57*amount
+	lids[1].anchor_top=1.-.46*amount
+
+func release_end():
+	_enter_stage(Stage.LOAD)
+	set_physics_process(false)
+	Engine.time_scale=1.
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	release_card=preload("res://scripts/chapters/sanctuary/survived.gd").new()
+	release_card.fade_seconds=.95
+	overlay.add_child(release_card)
+	release_card.button.disabled=true
+	release_card.menu_requested.connect(_release_menu)
+	await release_card.fade_finished
+	ready_to_leave=true
+	release_card.button.disabled=false
+	release_card.button.grab_focus()
+
+func _release_menu():
+	if not ready_to_leave:return
+	ready_to_leave=false
+	if get_tree().change_scene_to_file(Loading.MAIN_MENU)!=OK:
+		ready_to_leave=true
+		push_error("Could not reopen the main menu")
+
 var footsteps=0.
 var muffle
 var mix
@@ -238,7 +274,7 @@ func _input(event):
 	if not scene_ready:return
 	if stage==Stage.LOAD and ready_to_leave and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		get_tree().change_scene_to_file(Loading.MAIN_MENU)
+		_release_menu()
 		return
 	if event is InputEventKey and reaction.key and reaction.press(event):
 		answer=true

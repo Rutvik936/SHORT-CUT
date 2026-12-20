@@ -3,6 +3,8 @@ uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D normal_map : hint_normal, filter_linear_mipmap;
 uniform sampler2D contact_map : filter_linear_mipmap, repeat_disable;
 uniform vec4 tint : source_color = vec4(1.0);
+uniform sampler2D aggregate : repeat_enable, filter_linear_mipmap;
+uniform bool night_paving = false;
 uniform bool weather_enabled = false;
 uniform bool contact_enabled = false;
 varying vec3 world_p;
@@ -18,6 +20,14 @@ void fragment(){
 	ROUGHNESS=mix(.83,.69,damp);
 	NORMAL_MAP=texture(normal_map,UV).rgb;
 	NORMAL_MAP_DEPTH=.68;
+	if (night_paving){
+		// Small-scale aggregate and worn mortar break up the regular paver seams.
+		float grain=texture(aggregate,p.xz*.81).r;
+		float stain=texture(aggregate,p.xz*.096).r;
+		ALBEDO=(ALBEDO*.82+vec3(.063,.059,.052))*(.63+.68*grain+.37*stain);
+		NORMAL_MAP_DEPTH=.42;
+		ROUGHNESS=clamp(.72+grain*.26-.19*damp,.54,.94);
+	}
 	AO=contact;
 	AO_LIGHT_AFFECT=.28;
 }
