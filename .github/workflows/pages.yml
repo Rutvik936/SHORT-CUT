@@ -1,0 +1,43 @@
+name: Publish SHORT CUT for browsers
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['web/**', '.github/workflows/pages.yml']
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Assemble the verified WebGL release
+        run: |
+          set -eu
+          curl --retry 3 -fsSL https://github.com/Rutvik936/SHORT-CUT/releases/download/v1.0.0/SHORT-CUT-Windows-x64.zip -o release.zip
+          echo '235a71b7b514f05b58585cea6e6d47faf919dc1d4a8fa9f43a707c255a521d91  release.zip' | sha256sum -c -
+          mkdir site
+          unzip -p release.zip 'SHORT CUT/ShortCut.pck' > site/index.pck
+          echo '6c6004311822919dfe2198a9a3ebea0f62eb3a7c585f82c55f748cffd986c72d  site/index.pck' | sha256sum -c -
+          unzip -j release.zip 'SHORT CUT/Notices/*' -d site/notices
+          unzip web/runtime.zip -d site
+          cp web/index.html site/
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v5
