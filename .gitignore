@@ -36,3 +36,10 @@ secrets.json
 *.p12
 *.keystore
 *.jks
+
+# Keep transcript data private and curated evidence visible
+/evidence/logs/raw/
+/evidence/**/*.jsonl
+!/EVIDENCE_PACK.md
+!/evidence/stages/*.md
+!/evidence/logs/*.md
