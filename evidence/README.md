@@ -46,3 +46,8 @@ The exported startup check passed 47 assertions. Production source tests passed 
 ![The short ending at 720p](ending.png)
 
 </details>
+
+
+## Distribution checks
+
+The [public release](https://github.com/Rutvik936/SHORT-CUT/releases/tag/v1.0.0) downloaded without authentication and matched SHA-256 `235a71b7b514f05b58585cea6e6d47faf919dc1d4a8fa9f43a707c255a521d91`. The replay path passed 25 further startup checks including the call at 2.017 seconds, timeout and callback. The [Pages workflow](../.github/workflows/pages.yml) verifies and reuses the identical game pack for WebGL. The live launcher returned HTTP 200. A local Edge browser run reached the game menu and parking loading screen. The 110-second screenshot timeout during the parking transition means smooth browser gameplay is unverified.

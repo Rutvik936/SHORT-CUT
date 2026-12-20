@@ -8,11 +8,15 @@ Rutvik leaves the office on his Bullet after hearing that his mother is in the I
 
 ![The office district at night](evidence/city.png)
 
+## Browser preview
+
+[Open the WebGL version](https://rutvik936.github.io/SHORT-CUT/) on a desktop with hardware acceleration enabled. The first load is large (349 MB uncompressed). The menu can take several minutes to initialize and the parking transition is particularly demanding. Use the Windows download for the most reliable experience.
+
 ## Play on Windows
 
 1. Download **SHORT-CUT-Windows-x64.zip** under Releases. The automatic source archives contain code only.
 2. Extract the whole ZIP. Keep `ShortCut.exe`, `ShortCut.pck` and the Notices folder together.
-3. Run **ShortCut.exe** and choose **New Game**. Press Enter when prompted. On a first playthrough, the office comic plays before the parking area loads.
+3. Run **ShortCut.exe** and choose **Start Game**. Press Enter when prompted. On a first playthrough, the office comic plays before the parking area loads.
 
 Use WASD and the mouse to move and look, Shift to sprint, E to interact or mount, F to start the bike and Esc to pause. Follow the on-screen prompts for choices and timed actions. Headphones are recommended. The microphone is optional. Includes horror imagery, jumpscares and flashing lights.
 
